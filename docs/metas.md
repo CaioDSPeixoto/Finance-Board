@@ -1,0 +1,70 @@
+# Metas, preferências do dono e estado do projeto
+
+## Objetivo
+
+Uma ferramenta de finanças **simples**: uma visão resumida de tudo, com a possibilidade de abrir o detalhe, e lançamento rápido. Ela substitui o módulo Financeiro da v1, mantém o que a v1 fazia de útil (ver `paridade-com-a-v1.md`), corrige os defeitos conhecidos (ver `requisitos-herdados-da-v1.md`) e acrescenta o que faltava: cartão com fatura e limite, simulador de compra, ordem de pagamento, plano de dívidas e investimentos manuais.
+
+## Como o dono quer que seja
+
+Estas são preferências declaradas pelo dono do projeto. Valem como critério de decisão quando um detalhe não estiver especificado.
+
+**Uso**
+- Funciona no celular e no computador. O celular é o uso principal para lançar.
+- Lançar tem que ser simples e rápido: poucos toques, valor primeiro, o resto com padrão sensato.
+- Resumo na tela inicial, com detalhe ao tocar. Nada de tela cheia de números.
+- Categoria e cartão vêm preenchidos por recomendação (último usado, exceto se o cartão estiver no limite). Lançar sem categoria é permitido, com aviso para classificar depois.
+- No celular, deslizar o lançamento para pagar (futuro).
+- Pagar conta com cartão mostra o custo real e pede confirmação se passar de um teto mensal definido pelo usuário.
+
+**Dados**
+- Só lançamento manual. Sem integração com bancos (Open Finance), sem WhatsApp, sem IA.
+- Começa do zero. Os dados da v1 não são migrados.
+- Dinheiro sempre claro: o app diz de qual olhar vem cada número (competência ou caixa).
+
+**Compartilhamento**
+- Hoje usa só o dono, mas a v2 já permite convidar outras pessoas.
+- Papéis: dono (gerencia e apaga), editor (lança, edita e paga, não apaga) e leitor (só vê). Áreas sensíveis ficam ocultas para o leitor por padrão (futuro).
+- Só o dono apaga.
+
+**Engenharia**
+- Back-end separado. Toda conexão com banco e chaves parte dele. O front só fala com a API.
+- Repositório público: nenhum dado pessoal, chave ou segredo entra nele.
+- Sem testes automatizados por enquanto, só validação manual e o teste de ponta a ponta local (que fica fora do repositório).
+- Produção só com aprovação explícita. O desenvolvimento usa um projeto Firebase separado.
+
+## Estado das fases
+
+| Fase | Escopo | Estado |
+|---|---|---|
+| **v2.0 Base** | Login, família, papéis, contas, categorias, lançamentos, pagamentos, estorno, adiamento, exclusão, resumo, consulta de versão | **Implementada**: API (15 rotas) e front (início, contas, mais, folha de lançar). Validada por 44 casos de ponta a ponta contra o Firestore de desenvolvimento |
+| v2.0, itens que faltam | Recorrências (contas fixas), convites e gestão de membros, atalhos, histórico visível na tela | **Pendente** |
+| **v2.1 Cartões** | Cartão, fatura, limite comprometido, parcelamento no cartão, pagamento de fatura, teto mensal de crédito, alertas | Não iniciada |
+| **v2.2 Decisão** | Simulador de compra, ordem de pagamento, plano de dívidas, previsão por dia, saúde financeira, lembretes anuais, modo reestruturação | Não iniciada |
+| **v2.3 Investimentos** | Aplicações, movimentações, valor atual manual, reserva, patrimônio, metas ligadas | Não iniciada |
+
+A ordem importa: a v2.2 depende de fatura (v2.1) e de pagamentos e contas (v2.0).
+
+## Pendências de publicação
+
+- Hospedagem: a API e o front ficam na Vercel. A configuração está pronta (repasse de `/api/*` para `finance-board-api.vercel.app`), mas nenhum deploy foi feito e o repasse do cookie ainda não foi testado no ar. Passo a passo no `README.md`.
+- Projeto Firebase de produção ainda não existe.
+- Sem licença por decisão atual (todos os direitos reservados por padrão). Reavaliar antes de aceitar contribuições.
+- Regras do Firestore (`firestore.rules` com negação total) ainda precisam ser versionadas.
+
+## Decisões em aberto
+
+Estão listadas em `decisoes.md`, na seção "Em aberto".
+
+## Mapa da documentação
+
+| Quero saber | Abrir |
+|---|---|
+| O que o produto faz e por quê | `produto.md` |
+| Como a tela deve se comportar | `experiencia-de-uso.md` |
+| Como o sistema é construído | `arquitetura.md` |
+| Como os dados são guardados | `modelo-de-dados.md` |
+| Por que escolhemos assim | `decisoes.md` |
+| O que a v1 fazia | `legado-v1/especificacao-v1.md` |
+| O que da v1 virou o quê | `paridade-com-a-v1.md` |
+| Defeitos da v1 e o comportamento correto | `requisitos-herdados-da-v1.md` |
+| Ideias que surgiram e seu destino | `legado-v1/ideias-e-melhorias.md` |

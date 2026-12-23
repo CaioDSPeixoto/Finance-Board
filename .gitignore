@@ -1,0 +1,28 @@
+# dependências
+node_modules/
+
+# segredos e ambientes locais (nunca versionar)
+.env
+.env.*
+!.env.example
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+*service-account*.json
+chaves/
+*.pem
+
+# saídas de build
+dist/
+.vercel/
+*.tsbuildinfo
+
+# dados reais e relatórios de migração
+exports/
+
+# dados pessoais de uso
+docs/perfil-pessoal*
+
+# sistema e editor
+.DS_Store
+Thumbs.db
+*.log

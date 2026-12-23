@@ -1,0 +1,64 @@
+# Registro de decisões
+
+Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, registre a nova aqui e marque a antiga como substituída, em vez de apagar.
+
+## Produto
+
+| Decisão | Motivo | Rejeitado |
+|---|---|---|
+| Começar do zero, sem migrar dados da v1 | O dono é o único usuário e a v1 está desatualizada. Migrar exigiria converter o modelo de parcial e movido para pagamentos | Migração com conferência de saldo por mês |
+| Só lançamento manual | Simplicidade e custo | Open Finance, WhatsApp, IA |
+| Resumo na tela inicial com detalhe ao tocar | Pedido de uso simples | Telas densas por aba, como na v1 |
+| Lançamento sem categoria é aceito e vai para "sem categoria", com aviso | Lançar rápido vem antes de classificar | Obrigar categoria |
+| 18 categorias padrão, algumas marcadas como essenciais | Capacidade de pagamento do plano de dívidas depende de saber o que é essencial | Categorias vazias |
+| Categoria padrão e cartão padrão por recomendação | Menos toques ao lançar | Formulário sempre em branco |
+| Papéis: dono, editor, leitor. Só o dono apaga e gerencia | Segurança com mais de uma pessoa | Todos os membros iguais, como na v1 |
+| Áreas sensíveis ocultas ao leitor por padrão (futuro) | Privacidade dentro da família | |
+| Investimentos só manuais, na v2.3 | Sem custo de integração | Cotações automáticas e renda variável com preço médio |
+| Modo reestruturação e ordem de pagamento entram na v2.2 | Diferencial do produto para quem está endividado | |
+| Teto mensal de crédito para pagar contas, com confirmação (v2.1) | Evita aumentar a dívida sem perceber | |
+
+## Regras de negócio
+
+| Decisão | Motivo |
+|---|---|
+| Dinheiro em centavos inteiros | Corrige D6 e D27 |
+| Vencimento é data `AAAA-MM-DD`, sem hora, no fuso da família | Corrige D2 |
+| Competência e vencimento são datas separadas | Corrige D28 |
+| Pagamento é registro. O valor em aberto é sempre derivado | Corrige D3 e D5 |
+| Estorno não apaga o pagamento: marca como estornado e registra o estorno | Trilha de auditoria (D19, D20) |
+| Adiar muda só o vencimento, sem status "movido" | Corrige D4 |
+| Saldo da conta é guardado em `efeitosAcumuladosCentavos` e atualizado por incremento na mesma transação do pagamento ou estorno | A soma por consulta exigia índice composto e um custo de leitura proporcional ao histórico |
+| Idempotência por cabeçalho `Idempotency-Key` em criação e pagamento | Toque duplo e nova tentativa depois de falha de rede não duplicam |
+| Cada família tem um contador `versao`. O front consulta a cada 20 segundos e recarrega quando muda | Atualização entre aparelhos sem WebSocket |
+
+## Arquitetura
+
+| Decisão | Motivo | Rejeitado |
+|---|---|---|
+| Firebase (Firestore e Auth), acessado só pelo back-end com o Admin SDK | Reaproveita o que o dono já conhece e tem custo baixo | Banco relacional, listeners do Firestore no navegador, WebSocket |
+| Back-end Node 24, TypeScript 5.9, Hono e `@hono/zod-openapi`, na Vercel | Um só idioma nos dois lados e contrato OpenAPI gerado | Python com FastAPI, .NET |
+| TypeScript fixado em 5.9 | A versão 7 quebra o gerador de tipos do OpenAPI | |
+| Front React 19, Vite, PWA, TanStack Query, React Router e Tailwind. Sem SDK do Firebase | O front só conhece a API | |
+| Um repositório com dois projetos (`apps/api`, `apps/web`) e `contrato/openapi.json` | A API gera o contrato e o front gera os tipos a partir dele | Dois repositórios |
+| Sessão por cookie `sessao` httpOnly, SameSite Lax, 14 dias | Segurança básica sem guardar token no navegador | Token em armazenamento local |
+| Login pelo servidor, via REST do Identity Toolkit, e `createSessionCookie` | O navegador nunca recebe a chave do Firebase | Login pelo SDK no navegador |
+| Proteção contra CSRF comparando a origem exata | Cookie de sessão exige | |
+| O front repassa `/api/*` para a API (rewrite da Vercel) | Cookie de mesma origem sem domínio próprio | Domínio próprio |
+| Projeto Firebase de **desenvolvimento** `finance-board-c8563` para todos os testes | Nunca testar contra produção | |
+| Convite por e-mail só com e-mail verificado, e código com aprovação do dono como caminho principal | Evita convidar o endereço errado | |
+| Sem testes automatizados por ora | Decisão do dono | |
+| Repositório público sem dados pessoais, chaves ou `.env` | Segurança. O `.gitignore` bloqueia `.env*`, chaves, `exports/` e `docs/perfil-pessoal*` | |
+
+## Em aberto
+
+| Pergunta | Recomendação, se houver |
+|---|---|
+| O editor pode criar conta bancária? | Sim, porque lançar depende de conta |
+| O editor pode desfazer um lançamento e por quanto tempo? Hoje só o dono desfaz | |
+| Qual licença o repositório terá? Por enquanto **nenhuma**, ou seja, todos os direitos reservados por padrão. Reavaliar antes de pedir contribuições ou reuso | MIT, se o dono quiser permitir reuso |
+| Qual projeto Firebase de produção usar e quando criar | Antes do primeiro uso real |
+| O cartão pertence à família, com titular, ou é pessoal? | Pertence à família, com titular |
+| Quais telas mostram os dois olhares (competência e caixa)? | |
+| Idiomas além do pt-BR | |
+| Canais de notificação além do app | |

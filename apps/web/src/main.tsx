@@ -1,0 +1,40 @@
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter } from "react-router";
+import { App } from "./App";
+import { ErroDaApi } from "./api/cliente";
+import "./estilos.css";
+
+const MAXIMO_DE_TENTATIVAS = 2;
+const CODIGO_DE_SENHA_ERRADA = "credenciais_invalidas";
+
+function aoFalhar(erro: Error) {
+  const sessaoPerdida = erro instanceof ErroDaApi && erro.status === 401 && erro.codigo !== CODIGO_DE_SENHA_ERRADA;
+  if (!sessaoPerdida) return;
+  clienteDeConsultas.clear();
+  clienteDeConsultas.setQueryData(["usuario"], null);
+}
+
+const clienteDeConsultas = new QueryClient({
+  queryCache: new QueryCache({ onError: aoFalhar }),
+  mutationCache: new MutationCache({ onError: aoFalhar }),
+  defaultOptions: {
+    queries: {
+      retry: (tentativas, erro) => !(erro instanceof ErroDaApi && erro.status >= 400 && erro.status < 500) && tentativas < MAXIMO_DE_TENTATIVAS,
+    },
+  },
+});
+
+const raiz = document.getElementById("raiz");
+if (!raiz) throw new Error("Elemento #raiz não encontrado no index.html");
+
+createRoot(raiz).render(
+  <StrictMode>
+    <QueryClientProvider client={clienteDeConsultas}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </QueryClientProvider>
+  </StrictMode>,
+);

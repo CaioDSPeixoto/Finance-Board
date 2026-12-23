@@ -1,0 +1,149 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { chamarApi } from "./cliente";
+import type { components } from "./tipos-gerados";
+
+export type Familia = components["schemas"]["Familia"];
+export type Conta = components["schemas"]["Conta"];
+export type Categoria = components["schemas"]["Categoria"];
+export type Lancamento = components["schemas"]["Lancamento"];
+export type Pagamento = components["schemas"]["Pagamento"];
+export type Resumo = components["schemas"]["Resumo"];
+type DadosDaFamilia = components["schemas"]["DadosDaFamilia"];
+type DadosDaConta = components["schemas"]["DadosDaConta"];
+type DadosDoLancamento = components["schemas"]["DadosDoLancamento"];
+
+const INTERVALO_DA_CONSULTA_DE_VERSAO_EM_MS = 20_000;
+
+export function useFamilias() {
+  return useQuery({
+    queryKey: ["familias"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeFamilias"]>({ caminho: "/api/familias", metodo: "GET" })).familias,
+  });
+}
+
+export function useCriarFamilia() {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: (dados: DadosDaFamilia) => chamarApi<Familia>({ caminho: "/api/familias", metodo: "POST", corpo: dados }),
+    onSuccess: () => {
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
+    },
+  });
+}
+
+export function useVersaoDaFamilia({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["versao", familiaId],
+    queryFn: async () => (await chamarApi<components["schemas"]["VersaoDaFamilia"]>({ caminho: `/api/familias/${familiaId}/versao`, metodo: "GET" })).versao,
+    refetchInterval: INTERVALO_DA_CONSULTA_DE_VERSAO_EM_MS,
+    refetchIntervalInBackground: false,
+  });
+}
+
+export function useResumo({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "resumo"],
+    queryFn: () => chamarApi<Resumo>({ caminho: `/api/familias/${familiaId}/resumo`, metodo: "GET" }),
+  });
+}
+
+export function useContas({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "contas"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeContas"]>({ caminho: `/api/familias/${familiaId}/contas`, metodo: "GET" })).contas,
+  });
+}
+
+export function useCategorias({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "categorias"],
+    queryFn: async () =>
+      (await chamarApi<components["schemas"]["ListaDeCategorias"]>({ caminho: `/api/familias/${familiaId}/categorias`, metodo: "GET" })).categorias,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useLancamentos({ familiaId, mes }: { familiaId: string; mes: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "lancamentos", mes],
+    queryFn: async () =>
+      (await chamarApi<components["schemas"]["ListaDeLancamentos"]>({ caminho: `/api/familias/${familiaId}/lancamentos?mes=${mes}`, metodo: "GET" })).lancamentos,
+  });
+}
+
+export function useCriarConta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: (dados: DadosDaConta) =>
+      chamarApi<Conta>({ caminho: `/api/familias/${familiaId}/contas`, metodo: "POST", corpo: dados, chaveDeIdempotencia: crypto.randomUUID() }),
+    onSuccess: invalidar,
+  });
+}
+
+export function useCriarLancamento({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ dados, chaveDeIdempotencia }: { dados: DadosDoLancamento; chaveDeIdempotencia: string }) =>
+      chamarApi<Lancamento>({ caminho: `/api/familias/${familiaId}/lancamentos`, metodo: "POST", corpo: dados, chaveDeIdempotencia }),
+    onSuccess: invalidar,
+  });
+}
+
+export function usePagarLancamento({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ lancamentoId, data, contaId, chaveDeIdempotencia }: { lancamentoId: string; data: string; contaId?: string | null; chaveDeIdempotencia: string }) =>
+      chamarApi<Lancamento>({
+        caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos`,
+        metodo: "POST",
+        corpo: { data, contaId },
+        chaveDeIdempotencia,
+      }),
+    onSuccess: invalidar,
+  });
+}
+
+export function useEstornarUltimoPagamento({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: async ({ lancamentoId, data }: { lancamentoId: string; data: string }) => {
+      const { pagamentos } = await chamarApi<components["schemas"]["ListaDePagamentos"]>({
+        caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos`,
+        metodo: "GET",
+      });
+      const ativo = pagamentos.filter((pagamento) => pagamento.tipo === "pagamento" && !pagamento.estornado).at(-1);
+      if (!ativo) throw new Error("Não há pagamento para estornar.");
+      return chamarApi<Lancamento>({
+        caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos/${ativo.id}/estorno`,
+        metodo: "POST",
+        corpo: { data },
+      });
+    },
+    onSuccess: invalidar,
+  });
+}
+
+export function useAdiarLancamento({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ lancamentoId, vencimento }: { lancamentoId: string; vencimento: string }) =>
+      chamarApi<Lancamento>({ caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/adiamento`, metodo: "POST", corpo: { vencimento } }),
+    onSuccess: invalidar,
+  });
+}
+
+export function useExcluirLancamento({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ lancamentoId }: { lancamentoId: string }) =>
+      chamarApi<void>({ caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}`, metodo: "DELETE" }),
+    onSuccess: invalidar,
+  });
+}
+
+function useInvalidarFamilia({ familiaId }: { familiaId: string }) {
+  const clienteDeConsultas = useQueryClient();
+  return () => {
+    void clienteDeConsultas.invalidateQueries({ queryKey: ["familia", familiaId] });
+  };
+}

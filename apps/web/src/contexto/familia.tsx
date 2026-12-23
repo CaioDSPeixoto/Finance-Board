@@ -1,0 +1,19 @@
+import { createContext, useContext } from "react";
+import type { Familia } from "../api/financeiro";
+
+export type Aviso = { texto: string; aoDesfazer?: () => Promise<void> };
+
+type ContextoDaFamilia = {
+  familia: Familia;
+  mostrarAviso: (aviso: Aviso) => void;
+};
+
+const Contexto = createContext<ContextoDaFamilia | null>(null);
+
+export const ProvedorDaFamilia = Contexto.Provider;
+
+export function useFamiliaAtual(): ContextoDaFamilia {
+  const valor = useContext(Contexto);
+  if (!valor) throw new Error("useFamiliaAtual precisa estar dentro de ProvedorDaFamilia");
+  return valor;
+}

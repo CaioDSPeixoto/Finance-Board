@@ -1,0 +1,223 @@
+# Modelo de dados no Firestore
+
+Decisão: o banco é o **Firebase (Firestore e Authentication) de um projeto próprio da v2**, acessado só pelo back-end. Os dados da v1 não são migrados. Este documento traduz o escopo (`produto.md`) e a experiência (`experiencia-de-uso.md`) para esse banco.
+As coleções de família, contas, categorias, lançamentos, pagamentos e histórico já existem no código (v2.0). O restante é desenho para as fases seguintes.
+
+> **Atualização de arquitetura:** o back-end é separado e o front-end **nunca** acessa o Firestore nem o Firebase Auth. Onde este documento fala em o cliente ler, assinar tempo real ou aplicar regras de leitura, vale `arquitetura.md`: as coleções ficam fechadas ao cliente e toda leitura passa pela API.
+
+## 1. Consequências de ficar no Firestore
+
+O Firestore não tem junção nem soma ilimitada sem custo, e cobra por leitura. Isso pede quatro regras:
+
+1. **Tudo de uma família fica sob um único documento raiz** (`familias/{familiaId}/...`). Uma regra de segurança só, consultas sempre com escopo, e o custo cresce com o tamanho da família (pequeno).
+2. **Dinheiro em centavos inteiros**, nunca decimal.
+3. **Pouco dado derivado e guardado**, e só quando a leitura ficaria cara. Os poucos campos guardados (por exemplo, `pagoCentavos`) são atualizados **somente dentro de transação**, e há conferência periódica.
+4. **Todo acesso ao banco é do back-end** (Admin SDK). O cliente não lê nem grava direto, e não há assinatura em tempo real no front. Isso mantém regras de negócio, papéis e áreas visíveis no servidor.
+
+Somas que seriam caras de refazer a cada leitura ficam **guardadas e atualizadas na mesma transação** que muda o dado. Exemplo já implementado: o saldo da conta usa `efeitosAcumuladosCentavos`, incrementado ao pagar e ao estornar. A consulta de agregação `sum` do Firestore foi descartada para o saldo porque exige índice composto. Para a fatura (v2.1), decidir entre campo acumulado e agregação quando chegar a hora.
+
+## 2. Estrutura
+
+```
+familias/{familiaId}
+  membros/{uid}                papel, áreas visíveis
+  contas/{contaId}
+  categorias/{categoriaId}
+  cartoes/{cartaoId}
+  faturas/{cartaoId}_{AAAA-MM}
+  lancamentos/{lancamentoId}
+  pagamentos/{pagamentoId}
+  transferencias/{transferenciaId}
+  recorrencias/{recorrenciaId}
+  dividas/{dividaId}
+  pagamentosDivida/{id}
+  aplicacoes/{aplicacaoId}
+  movimentosAplicacao/{id}
+  avaliacoesAplicacao/{id}
+  metas/{metaId}
+  orcamentos/{AAAA-MM}_{categoriaId}
+  lembretes/{lembreteId}
+  atalhos/{atalhoId}
+  historico/{id}
+convites/{conviteId}           (raiz: o destinatário ainda não é membro)
+usuarios/{uid}                 preferências, familia padrão, fuso
+```
+
+Os campos de data de vencimento são **texto `AAAA-MM-DD`** (ordenam e filtram por faixa). Instantes (criação, exclusão) são `Timestamp`. Todo documento tem `criadoEm`, `criadoPor`, `atualizadoEm`, `atualizadoPor` e `excluidoEm` (**sempre presente, `null` quando ativo**, porque o Firestore só filtra campo existente).
+
+## 3. Coleções e campos
+
+### 3.1 Família e membros
+| Coleção | Campos |
+|---|---|
+| `familias` | `nome`, `donoId`, `codigoConvite`, `moeda` ("BRL"), `fuso` |
+| `membros/{uid}` | `papel` (`dono`, `editor`, `leitor`), `areasVisiveis` (lista de: `lancamentos`, `cartoes`, `dividas`, `investimentos`, `saude`), `nomeExibicao`, `entrouEm` |
+
+- **Papéis:** `dono` (tudo e gerencia membros), `editor` (lança, edita, paga, mas não apaga a família nem muda papéis), `leitor` (só vê).
+- **Áreas visíveis:** como o usuário pode querer compartilhar só parte das informações, cada membro tem a lista de áreas que enxerga. Padrão do leitor: `lancamentos`, `cartoes`. Dívidas, investimentos e saúde ficam **ocultas por padrão** e o dono liga se quiser.
+- Há sempre pelo menos um `dono`. O dono não pode ser removido. Transferir a propriedade é uma ação à parte.
+
+### 3.2 Contas e categorias
+| Coleção | Campos |
+|---|---|
+| `contas` | `nome`, `tipo` (corrente, poupanca, carteira, investimento), `saldoInicialCentavos`, `dataSaldoInicial`, `ativa` |
+| `categorias` | `nome`, `tipo` (despesa, entrada), `essencial` (bool), `cor`, `icone`, `sistema` (bool, protegida) |
+
+### 3.3 Cartões e faturas
+| Coleção | Campos |
+|---|---|
+| `cartoes` | `nome`, `ultimosDigitos`, `limiteCentavos`, `limiteExtraCentavos`, `taxaExcedenteMensal` (opcional), `taxaContratualMensal` (opcional), `taxaObservadaMensal` (calculada), `diaFechamento`, `diaVencimento`, `contaPagamentoId`, `titularId`, `ativo`, `visibilidade` |
+| `faturas/{cartaoId}_{AAAA-MM}` | `cartaoId`, `mesReferencia`, `fechamento`, `vencimento`, `status` (aberta, fechada, paga, parcial, vencida) |
+
+- **Id determinístico da fatura** (`{cartaoId}_{AAAA-MM}`): criar a fatura é idempotente, sem consulta prévia.
+- **Total da fatura** = soma de `valorCentavos` dos lançamentos com aquele `faturaId` (consulta de agregação). Não é guardado.
+- `status` da fatura: `paga` e `parcial` são gravados quando há pagamento de fatura. `aberta`, `fechada` e `vencida` são **derivados** pela data.
+- `titularId` e `visibilidade`: **proposta, ainda a decidir** (ver `decisoes.md`). Cartão com titular, visível aos demais em modo "só nome" ou completo, conforme `areasVisiveis`. Resolve o defeito D16 da v1.
+
+### 3.4 Lançamentos e pagamentos
+`lancamentos`:
+
+| Campo | Descrição |
+|---|---|
+| `tipo` | `despesa` ou `entrada` |
+| `titulo` | opcional, usa a categoria se vazio |
+| `valorCentavos` | inteiro > 0 |
+| `vencimento` | `AAAA-MM-DD` (quando o dinheiro sai ou entra) |
+| `competencia` | `AAAA-MM-DD` (quando o gasto aconteceu; igual ao vencimento fora do cartão) |
+| `categoriaId` | pode ser a categoria de sistema "Sem categoria" |
+| `contaId` | conta de origem ou destino (opcional) |
+| `cartaoId`, `faturaId` | quando é compra no cartão |
+| `compraId`, `parcelaNumero`, `parcelaTotal` | agrupam parcelas de uma compra |
+| `origem` | `normal`, `pagamentoDeConta`, `recorrencia`, `juros` |
+| `contaOrigemId` | quando `origem = pagamentoDeConta`: id da conta que foi paga no cartão |
+| `recorrenciaId` | quando veio de recorrência |
+| `valorEstimado` | bool (conta variável, por exemplo luz) |
+| `pagoCentavos` | **guardado**, soma dos pagamentos. Só muda em transação |
+| `quitado` | **guardado**, `pagoCentavos >= valorCentavos` |
+| `observacao`, `tags` | opcionais |
+
+`pagamentos`:
+`lancamentoId`, `valorCentavos`, `data`, `contaId` (opcional), `tipo` (`pagamento` ou `estorno`), `criadoPor`.
+
+Regras:
+- **Aberto** = `valorCentavos - pagoCentavos` (derivado na leitura).
+- **Estorno** é um pagamento do tipo `estorno` que **subtrai**. O histórico dos pagamentos nunca é apagado.
+- **Adiar** altera `vencimento` no **mesmo** lançamento e grava o histórico. O status "movido" da v1 deixa de existir.
+- **Excluir** grava `excluidoEm` (exclusão lógica). Não se exclui lançamento com pagamento sem antes estornar.
+
+### 3.5 Transferências
+`origemContaId`, `destinoContaId` (ou `cartaoId` para pagamento de fatura, ou `aplicacaoId` para aporte), `valorCentavos`, `data`, `tipo` (`entreContas`, `pagamentoDeFatura`, `aporte`, `resgate`).
+Pagamento de fatura: uma transferência que, **na mesma transação**, grava `pagamentos` para cada lançamento da fatura e atualiza `faturas.status`. Se o valor pago for menor que o total, cria uma `dividas` do tipo `cartao` com o restante.
+
+### 3.6 Recorrências
+`modelo` (tipo, título, valor, categoria, conta ou cartão), `frequencia` (mensal, anual, etc.), `diaDoMes` (ou `ultimoDia`, ou `diaUtil`), `inicio`, `fim`, `valorEstimado`, `reajusteAnualPercentual`, `pausada`, `idV1`.
+- **Geração idempotente:** o lançamento tem id `rec_{recorrenciaId}_{AAAA-MM}`. Gerar duas vezes não duplica.
+- **Janela:** ao criar ou editar, materializa os próximos 12 meses. Ao abrir o app, estende a janela se faltar. Sem agendador externo.
+- "Editar a partir de agora" altera a recorrência e **recria só os lançamentos futuros ainda não pagos**.
+
+### 3.7 Dívidas
+`dividas`: `credor`, `tipo` (cartao, financiamento, emprestimo, consignado, fatura, pessoa, outro), `valorOriginalCentavos`, `saldoCentavos`, `taxaMensal`, `parcelaCentavos`, `parcelasRestantes`, `proximoVencimento`, `negativada`, `garantia`, `sistemaAmortizacao` (opcional), `indexador` (opcional), `parteSeguroTarifaCentavos` (opcional), `cartaoId` (se vier de fatura), `renegociadaDeId`, `status` (`ativa`, `renegociada`, `quitada` gravados; "vencida" derivada).
+`pagamentosDivida`: `dividaId`, `valorCentavos`, `data`, `contaId`.
+
+### 3.8 Investimentos, metas, orçamentos e lembretes
+- `aplicacoes`: `nome`, `classe`, `instituicao`, `contaId`, `liquidezImediata` (bool).
+- `movimentosAplicacao`: `aplicacaoId`, `tipo` (aporte, resgate, rendimento), `valorCentavos`, `data`.
+- `avaliacoesAplicacao`: `aplicacaoId`, `data`, `valorCentavos`.
+- `metas`: `nome`, `alvoCentavos`, `prazo`, `vinculoTipo` e `vinculoId` (conta ou aplicação).
+- `orcamentos`: `mes`, `categoriaId`, `limiteCentavos`.
+- `lembretes`: ver seção 4.12 do escopo. `modeloId`, `tipo` (obrigacao ou beneficio), `vencimento`, `valorEstimadoCentavos`, `certeza` (estimado, provavel, confirmado), `cotaUnica`, `diasAntecedencia`.
+- `fgts` (documento único em `lembretes` ou em `familias/{id}/fgts/atual`): `saldoCentavos`, `dataConferencia`, `saqueAniversario` (bool), `mesAniversario`, `ultimoUsoFinanciamento`, `salarioBrutoCentavos` (**dado sensível**, visível só ao dono e a quem tiver a área `saude`).
+- `atalhos`: lançamentos favoritos (`titulo`, `valorCentavos`, `categoriaId`, `cartaoId`, `ordem`).
+- `historico`: `entidade`, `entidadeId`, `acao`, `antes`, `depois`, `por`, `em`. Gravado **na mesma transação** da alteração.
+
+### 3.9 Convites
+Raiz `convites`: `familiaId`, `familiaNome`, `papel`, `areasVisiveis`, `tipo` (`email` ou `codigo`), `email` (minúsculo), `criadoPor`, `status`, `expiraEm`, `respondidoEm`.
+- Um convite pendente por (família, e-mail). Impede convidar quem já é membro. Expira (padrão 7 dias, configurável).
+- Convite por código: o dono aprova. O código é aleatório e fica em `familias.codigoConvite`.
+
+## 4. Segurança
+
+### 4.1 Acesso ao Firestore
+
+O projeto Firestore é criado em **modo produção** e o arquivo `firestore.rules`, na raiz do repositório, **nega todo acesso de cliente** a qualquer caminho. Só a conta de serviço do back-end (Admin SDK) lê e grava, porque ela ignora as regras. A negação total é deliberada: nenhuma coleção da v2 tem regra para usuário final, então ninguém abre uma coleção por engano ao criar outra.
+- **Cliente sem acesso:** as coleções da v2 não têm regra de leitura nem de escrita para usuário final. Só o back-end, com a conta de serviço, acessa. Todo o controle de papel acontece nele.
+- **Áreas visíveis** (dívidas, investimentos, saúde, FGTS) são filtradas pelo back-end em cada resposta. O dado oculto não sai do servidor.
+- A lista da tela atualiza por consulta periódica a um contador de versão (ver `arquitetura.md`, seção 6).
+
+### 4.2 Validação no servidor
+- Papel checado em toda operação de escrita: `leitor` nunca escreve, `editor` não gerencia membros nem exclui a família.
+- Entrada validada: valor inteiro positivo em centavos, data no formato, ids pertencem à mesma família.
+- **Limite de requisições** por usuário e ação, **em armazenamento compartilhado** (não em memória), corrigindo D13.
+- Log estruturado de ações de escrita. Dados sensíveis (salário, saldo) nunca vão para o log.
+
+## 5. Operações que precisam de transação
+
+Todas no servidor, uma transação (ou lote) por operação:
+| Operação | O que muda na mesma transação |
+|---|---|
+| Pagar lançamento | cria `pagamentos`, atualiza `pagoCentavos` e `quitado` do lançamento, grava `historico` |
+| Estornar pagamento | cria `pagamentos` do tipo `estorno`, atualiza `pagoCentavos` e `quitado`, `historico` |
+| Criar compra parcelada | cria N `lancamentos` (cada um com seu `faturaId`) e as `faturas` que ainda não existem |
+| Pagar fatura | cria `transferencias`, N `pagamentos`, atualiza N lançamentos, atualiza `faturas.status`, cria `dividas` se parcial |
+| Pagar conta no cartão | baixa a conta (pagamento), cria o lançamento de compra no cartão (parcelas), cria o lançamento de `juros` |
+| Adiar | atualiza `vencimento`, `historico` |
+| Renegociar dívida | cria a nova `dividas`, marca a antiga como `renegociada` |
+| Convite aceito | cria `membros`, atualiza `convites` |
+
+Conferência periódica: um comando de **reconciliação** compara `pagoCentavos` com a soma real de `pagamentos` e lista divergências. Roda sob demanda, não corrige sozinho.
+
+Lotes de **até 450 operações** por segurança (o limite do Firestore é 500). Parcelamento máximo de 60 parcelas cabe.
+
+## 6. Índices e consultas principais
+
+| Consulta | Índice |
+|---|---|
+| Lançamentos do mês | `excluidoEm == null`, `vencimento` entre início e fim |
+| Lançamentos de uma fatura | `faturaId ==`, `excluidoEm == null` |
+| Em aberto por cartão | `cartaoId ==`, `quitado ==`, `vencimento` |
+| Em aberto geral (próximos vencimentos) | `quitado == false`, `excluidoEm == null`, `vencimento` |
+| Por categoria no mês | `categoriaId ==`, `vencimento` entre |
+| Sem categoria | `categoriaId ==` (id da categoria de sistema), `excluidoEm == null` |
+| Parcelas de uma compra | `compraId ==`, `parcelaNumero` |
+| Pagamentos de um lançamento | `lancamentoId ==`, `data` |
+
+Os índices compostos entram no arquivo de índices do Firebase, versionado no repositório do projeto novo.
+
+## 7. Cálculos
+
+- Todos os cálculos de dinheiro ficam em **um único módulo de funções puras** (sem acesso ao banco), **dentro do back-end**. O front só mostra os resultados (inclusive simuladores). Não há testes automatizados por decisão atual, então a validação é manual e pelo teste de ponta a ponta local.
+- As regras da v1 que mudaram (parcial carregado, `moved`) não são reaproveitadas. Os cálculos da v2 são escritos do zero, a partir de `produto.md`, seção 6.
+
+## 8. Back-end e front-end separados
+
+Decisão: Node com TypeScript, Hono e Admin SDK, em projeto separado (ver `arquitetura.md`, seção 10, e `decisoes.md`). Front-end: aplicação web instalável (PWA) que só conversa com a API por HTTP, sem chaves e sem SDK do Firebase. O login é feito pelo back-end (ver `arquitetura.md`, seção 3), e o servidor valida o cookie de sessão em cada chamada. Hospedagem: Vercel, com o front-end e a API em projetos separados.
+
+### 8.1 API (v2.0 e v2.1), por recurso
+**Estado:** estão implementados hoje os recursos de família, contas, categorias, resumo, versão, lançamentos, pagamentos, estorno e adiamento, mais a autenticação (`entrar`, `sair`, `sair-em-todos`, `eu`). O restante da tabela é desenho para as fases seguintes.
+
+Prefixo `/api/familias/{familiaId}`. Todas exigem usuário autenticado e membro da família. Escrita exige `editor` ou `dono`.
+
+| Recurso | Operações |
+|---|---|
+| Família | criar, ver, renomear (dono), excluir (dono, com confirmação pelo nome) |
+| Membros e convites | convidar por e-mail ou código, aceitar, recusar, mudar papel e áreas visíveis (dono), remover (dono) |
+| Contas | listar, criar, editar, arquivar, ver saldo |
+| Categorias | listar, criar, editar, arquivar, mesclar |
+| Lançamentos | listar por mês ou período, criar, criar parcelado, editar, **pagar**, **estornar**, **adiar**, excluir, ver parcelas da compra |
+| Pagar conta no cartão | informar cartão, total cobrado, parcelas. Retorna o custo e a taxa efetiva |
+| Recorrências | listar, criar, editar a partir de uma data, pausar, encerrar |
+| Cartões | listar, criar, editar, arquivar. Retorna uso do limite em três faixas |
+| Faturas | listar por cartão, ver itens, **pagar fatura** (total ou parcial) |
+| Resumo (Início) | um único retorno com saúde, hoje, próximos vencimentos, cartões, previsão curta e atenção |
+| Histórico | listar por entidade |
+| Reconciliação | rodar a conferência de `pagoCentavos` (dono) |
+
+**Convenções:** valores em centavos inteiros no corpo (`valorCentavos`), datas `AAAA-MM-DD`, erros com código e mensagem em pt-BR, `Idempotency-Key` em criações para o toque duplo no celular não duplicar lançamento.
+Os recursos de v2.2 (simulador, plano de pagamento, saúde completa, modo reestruturação) e v2.3 (investimentos) entram depois, sobre os mesmos dados.
+
+## 9. Hospedagem e limite de requisições
+
+- **API** em Node com TypeScript e Hono, em **projeto separado**, implantada na Vercel (funções serverless). Usa o Admin SDK com as credenciais do projeto Firebase da v2.
+- **Front-end** separado (PWA), também na Vercel, consumindo a API.
+- Os cálculos ficam só na API.
+- **Limite de requisições (planejado):** em funções serverless a memória não é compartilhada, então precisa de armazenamento compartilhado. Opções: um contador no Firestore (sem serviço novo, com custo de escrita) ou um Redis gerenciado (serviço novo, mais barato por chamada). Recomendo contador no Firestore na v2.0 e trocar se virar gargalo.

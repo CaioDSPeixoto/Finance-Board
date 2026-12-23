@@ -1,0 +1,85 @@
+import { OpenAPIHono, z } from "@hono/zod-openapi";
+import { bodyLimit } from "hono/body-limit";
+import { HTTPException } from "hono/http-exception";
+import { secureHeaders } from "hono/secure-headers";
+import { ErroDeConfiguracao, ErroDeNegocio } from "./erros.ts";
+import {
+  exigirOrigemConfiavel,
+  exigirSessaoExcetoRotasPublicas,
+  semCacheNoNavegador,
+  type AmbienteDaRequisicao,
+} from "./middlewares.ts";
+import { rotasDeAutenticacao } from "./rotas/autenticacao.ts";
+import { rotasDeFamilias } from "./rotas/familias.ts";
+import { rotasDeLancamentos } from "./rotas/lancamentos.ts";
+import { rotasDeSaude } from "./rotas/saude.ts";
+
+const TAMANHO_MAXIMO_DO_CORPO_EM_BYTES = 64 * 1024;
+const STATUS_QUE_GERAM_AVISO = new Set([403, 429]);
+const TAMANHO_MAXIMO_DA_MENSAGEM_NO_LOG = 300;
+
+z.config(z.locales.ptBR());
+
+export const app = new OpenAPIHono<AmbienteDaRequisicao>({
+  defaultHook: (resultado, contexto) => {
+    if (resultado.success) return;
+    return contexto.json(
+      {
+        codigo: "entrada_invalida",
+        mensagem: "Dados inválidos.",
+        campos: z.flattenError(resultado.error).fieldErrors as Record<string, string[]>,
+      },
+      400,
+    );
+  },
+});
+
+app.use("*", secureHeaders());
+app.use("/api/*", semCacheNoNavegador);
+app.use(
+  "/api/*",
+  bodyLimit({
+    maxSize: TAMANHO_MAXIMO_DO_CORPO_EM_BYTES,
+    onError: (contexto) => contexto.json({ codigo: "corpo_grande_demais", mensagem: "Requisição grande demais." }, 413),
+  }),
+);
+app.use("/api/*", exigirOrigemConfiavel);
+app.use("/api/*", exigirSessaoExcetoRotasPublicas);
+
+app.route("/", rotasDeSaude);
+app.route("/", rotasDeAutenticacao);
+app.route("/", rotasDeFamilias);
+app.route("/", rotasDeLancamentos);
+
+app.openAPIRegistry.registerComponent("securitySchemes", "cookieDeSessao", {
+  type: "apiKey",
+  in: "cookie",
+  name: "sessao",
+});
+
+app.notFound((contexto) => contexto.json({ codigo: "nao_encontrado", mensagem: "Recurso não encontrado." }, 404));
+
+app.onError((erro, contexto) => {
+  if (erro instanceof ErroDeNegocio) {
+    if (STATUS_QUE_GERAM_AVISO.has(erro.status) || erro.status >= 500) {
+      console.warn(JSON.stringify({ nivel: "aviso", codigo: erro.codigo, status: erro.status }));
+    }
+    return contexto.json({ codigo: erro.codigo, mensagem: erro.message }, erro.status);
+  }
+  if (erro instanceof HTTPException) {
+    return contexto.json({ codigo: "requisicao_invalida", mensagem: "Requisição inválida." }, erro.status as 400);
+  }
+  if (erro instanceof ErroDeConfiguracao) {
+    console.error(JSON.stringify({ nivel: "erro", tipo: "configuracao", mensagem: erro.message }));
+    return contexto.json({ codigo: "servico_indisponivel", mensagem: "Serviço indisponível no momento." }, 500);
+  }
+  console.error(
+    JSON.stringify({
+      nivel: "erro",
+      tipo: erro.name,
+      codigo: (erro as { code?: string | number }).code ?? null,
+      mensagem: erro.message.slice(0, TAMANHO_MAXIMO_DA_MENSAGEM_NO_LOG),
+    }),
+  );
+  return contexto.json({ codigo: "erro_interno", mensagem: "Erro inesperado." }, 500);
+});
