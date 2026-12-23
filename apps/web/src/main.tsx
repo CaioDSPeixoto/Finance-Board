@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { ErroDaApi } from "./api/cliente";
+import { trocarUsuarioDaSessao } from "./api/usuario";
 import "./estilos.css";
 
 const MAXIMO_DE_TENTATIVAS = 2;
@@ -12,8 +13,7 @@ const CODIGO_DE_SENHA_ERRADA = "credenciais_invalidas";
 function aoFalhar(erro: Error) {
   const sessaoPerdida = erro instanceof ErroDaApi && erro.status === 401 && erro.codigo !== CODIGO_DE_SENHA_ERRADA;
   if (!sessaoPerdida) return;
-  clienteDeConsultas.clear();
-  clienteDeConsultas.setQueryData(["usuario"], null);
+  void trocarUsuarioDaSessao({ clienteDeConsultas, usuario: null });
 }
 
 const clienteDeConsultas = new QueryClient({

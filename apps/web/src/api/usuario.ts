@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { chamarApi, ErroDaApi } from "./cliente";
 import type { components } from "./tipos-gerados";
 
@@ -22,10 +22,7 @@ export function useEntrar() {
   return useMutation({
     mutationFn: (dados: DadosDeEntrada) =>
       chamarApi<RespostaDeUsuario>({ caminho: "/api/auth/entrar", metodo: "POST", corpo: dados }),
-    onSuccess: (resposta) => {
-      clienteDeConsultas.clear();
-      clienteDeConsultas.setQueryData(CHAVE_DO_USUARIO, resposta.usuario);
-    },
+    onSuccess: (resposta) => trocarUsuarioDaSessao({ clienteDeConsultas, usuario: resposta.usuario }),
   });
 }
 
@@ -33,13 +30,17 @@ export function useSair() {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
     mutationFn: () => chamarApi<void>({ caminho: "/api/auth/sair", metodo: "POST" }),
-    onSuccess: () => {
-      clienteDeConsultas.clear();
-      clienteDeConsultas.setQueryData(CHAVE_DO_USUARIO, null);
-    },
+    onSuccess: () => trocarUsuarioDaSessao({ clienteDeConsultas, usuario: null }),
   });
 }
 
+export async function trocarUsuarioDaSessao({ clienteDeConsultas, usuario }: { clienteDeConsultas: QueryClient; usuario: Usuario | null }): Promise<void> {
+  // clear() desligaria quem observa a consulta do usuário, e a tela não sairia do login.
+  const hashDoUsuario = hashKey(CHAVE_DO_USUARIO);
+  clienteDeConsultas.removeQueries({ predicate: (consulta) => consulta.queryHash !== hashDoUsuario });
+  await clienteDeConsultas.cancelQueries({ queryKey: CHAVE_DO_USUARIO, exact: true });
+  clienteDeConsultas.setQueryData(CHAVE_DO_USUARIO, usuario);
+}
 async function obterUsuarioAtual(): Promise<Usuario | null> {
   try {
     const resposta = await chamarApi<RespostaDeUsuario>({ caminho: "/api/eu", metodo: "GET" });
