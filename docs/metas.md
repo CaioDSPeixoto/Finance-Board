@@ -17,7 +17,9 @@ Estas são preferências declaradas pelo dono do projeto. Valem como critério d
 - Pagar conta com cartão mostra o custo real e pede confirmação se passar de um teto mensal definido pelo usuário.
 
 **Dados**
-- Só lançamento manual. Sem integração com bancos (Open Finance), sem WhatsApp, sem IA.
+- Só lançamento manual. Sem integração com bancos (Open Finance) e sem WhatsApp.
+- No futuro, um chat com IA para tirar dúvidas, consultar histórico e saldos e sugerir. Ele só lê, e qualquer gravação pede confirmação.
+- Nomes simples e diretos na tela e no código, sem jargão nem metáfora.
 - Começa do zero. Os dados da v1 não são migrados.
 - Dinheiro sempre claro: o app diz de qual olhar vem cada número (competência ou caixa).
 
@@ -37,7 +39,8 @@ Estas são preferências declaradas pelo dono do projeto. Valem como critério d
 | Fase | Escopo | Estado |
 |---|---|---|
 | **v2.0 Base** | Login, família, papéis, contas, categorias, lançamentos, pagamentos, estorno, adiamento, exclusão, resumo, consulta de versão | **Implementada**: API (15 rotas) e front (início, contas, mais, folha de lançar). Validada por 44 casos de ponta a ponta contra o Firestore de desenvolvimento |
-| v2.0, itens que faltam | Recorrências (contas fixas), convites e gestão de membros, atalhos, histórico visível na tela | **Pendente** |
+| v2.0, contas fixas | Contas e entradas fixas com geração de 12 meses, valor aproximado confirmado ao pagar, editar, pausar, retomar e encerrar | **Implementada**, validada no teste de ponta a ponta |
+| v2.0, itens que faltam | Convites e gestão de membros, atalhos, histórico visível na tela | **Pendente** |
 | **v2.1 Cartões** | Cartão, fatura, limite comprometido, parcelamento no cartão, pagamento de fatura, teto mensal de crédito, alertas | Não iniciada |
 | **v2.2 Decisão** | Simulador de compra, ordem de pagamento, plano de dívidas, previsão por dia, saúde financeira, lembretes anuais, modo reestruturação | Não iniciada |
 | **v2.3 Investimentos** | Aplicações, movimentações, valor atual manual, reserva, patrimônio, metas ligadas | Não iniciada |

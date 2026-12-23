@@ -2,6 +2,7 @@ import { z } from "@hono/zod-openapi";
 import { ehDataValida, ehFusoValido, ehMesValido } from "./dominio/datas.ts";
 import {
   PAPEIS_NA_FAMILIA,
+  SITUACOES_DO_FIXO,
   TIPOS_DE_CONTA,
   TIPOS_DE_LANCAMENTO,
   TIPOS_DE_PAGAMENTO,
@@ -24,6 +25,9 @@ export const esquemaParametrosDoPagamento = z.object({
   lancamentoId: esquemaIdentificador,
   pagamentoId: esquemaIdentificador,
 });
+export const esquemaParametrosDoFixo = z.object({ familiaId: esquemaIdentificador, fixoId: esquemaIdentificador });
+const esquemaMes = z.string().refine((mes) => ehMesValido({ mes }), "Mês inválido").openapi({ example: "2026-12" });
+const esquemaDiaDoVencimento = z.number().int().min(1).max(31).openapi({ description: "Em mês mais curto, vale o último dia" });
 export const esquemaCabecalhoDeIdempotencia = z.object({
   "idempotency-key": z.string().regex(/^[A-Za-z0-9_-]{8,100}$/).optional(),
 });
@@ -80,6 +84,8 @@ export const esquemaLancamento = z
     abertoCentavos: z.number().int(),
     quitado: z.boolean(),
     observacao: z.string().nullable(),
+    fixoId: z.string().nullable(),
+    valorEstimado: z.boolean(),
   })
   .openapi("Lancamento");
 export const esquemaListaDeLancamentos = z.object({ lancamentos: z.array(esquemaLancamento) }).openapi("ListaDeLancamentos");
@@ -107,6 +113,7 @@ export const esquemaAlteracoesDoLancamento = z
 export const esquemaDadosDoPagamento = z
   .object({
     valorCentavos: esquemaCentavos.optional().openapi({ description: "Se omitido, paga o que falta" }),
+    valorReal: esquemaCentavos.optional().openapi({ description: "Valor real de uma conta com valor estimado; corrige o valor antes de pagar" }),
     data: esquemaData,
     contaId: esquemaIdentificador.nullable().optional(),
   })
@@ -128,6 +135,49 @@ export const esquemaPagamento = z
   .openapi("Pagamento");
 export const esquemaListaDePagamentos = z.object({ pagamentos: z.array(esquemaPagamento) }).openapi("ListaDePagamentos");
 
+export const esquemaFixo = z
+  .object({
+    id: z.string(),
+    tipo: z.enum(TIPOS_DE_LANCAMENTO),
+    titulo: z.string(),
+    valorCentavos: z.number().int(),
+    valorEstimado: z.boolean(),
+    categoriaId: z.string(),
+    contaId: z.string().nullable(),
+    diaDoVencimento: z.number().int(),
+    primeiroMes: z.string(),
+    ultimoMes: z.string().nullable(),
+    situacao: z.enum(SITUACOES_DO_FIXO),
+  })
+  .openapi("Fixo");
+export const esquemaListaDeFixos = z.object({ fixos: z.array(esquemaFixo) }).openapi("ListaDeFixos");
+export const esquemaDadosDoFixo = z
+  .object({
+    tipo: z.enum(TIPOS_DE_LANCAMENTO),
+    titulo: esquemaTextoCurto,
+    valorCentavos: esquemaCentavos,
+    valorEstimado: z.boolean().openapi({ description: "Valor muda todo mês (luz, água); confirmado ao pagar" }),
+    categoriaId: esquemaIdentificador.optional(),
+    contaId: esquemaIdentificador.nullish(),
+    diaDoVencimento: esquemaDiaDoVencimento,
+    primeiroMes: esquemaMes,
+    ultimoMes: esquemaMes.nullish(),
+  })
+  .openapi("DadosDoFixo");
+export const esquemaAlteracoesDoFixo = z
+  .object({
+    titulo: esquemaTextoCurto.optional(),
+    valorCentavos: esquemaCentavos.optional(),
+    valorEstimado: z.boolean().optional(),
+    categoriaId: esquemaIdentificador.optional(),
+    contaId: esquemaIdentificador.nullable().optional(),
+    diaDoVencimento: esquemaDiaDoVencimento.optional(),
+  })
+  .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos um campo para alterar")
+  .openapi("AlteracoesDoFixo");
+export const esquemaDadosDoEncerramento = z
+  .object({ ultimoMes: esquemaMes.openapi({ description: "Último mês em que a conta ainda vence" }) })
+  .openapi("DadosDoEncerramento");
 export const esquemaResumo = z
   .object({
     hoje: z.string(),

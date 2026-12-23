@@ -5,6 +5,7 @@ import {
   PAPEIS_QUE_ESCREVEM,
   PAPEIS_QUE_EXCLUEM,
   PAPEIS_QUE_LEEM,
+  ORIGENS_DE_LANCAMENTO,
   type TipoDeLancamento,
   type TipoDePagamento,
 } from "../dominio/tipos.ts";
@@ -27,6 +28,8 @@ export type LancamentoDto = {
   abertoCentavos: number;
   quitado: boolean;
   observacao: string | null;
+  fixoId: string | null;
+  valorEstimado: boolean;
 };
 
 export type PagamentoDto = {
@@ -119,7 +122,9 @@ export async function criarLancamento({
     competencia: dados.vencimento,
     categoriaId,
     contaId,
-    origem: "normal",
+    origem: ORIGENS_DE_LANCAMENTO.normal,
+    fixoId: null,
+    valorEstimado: false,
     pagoCentavos: 0,
     quitado: false,
     observacao: dados.observacao ?? null,
@@ -205,6 +210,7 @@ export async function pagarLancamento({
   uid,
   lancamentoId,
   valorCentavos,
+  valorReal,
   data,
   contaId,
   chaveDeIdempotencia,
@@ -213,6 +219,7 @@ export async function pagarLancamento({
   uid: string;
   lancamentoId: string;
   valorCentavos: number | undefined;
+  valorReal: number | undefined;
   data: string;
   contaId: string | null | undefined;
   chaveDeIdempotencia: string | undefined;
@@ -229,7 +236,36 @@ export async function pagarLancamento({
     chaveDeIdempotencia,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
-      const restante = dados.valorCentavos - dados.pagoCentavos;
+      if (valorReal !== undefined && dados.quitado === true) {
+        throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Esta conta já está paga.", status: 409 });
+      }
+      if (valorReal !== undefined && dados.valorEstimado !== true) {
+        throw new ErroDeNegocio({
+          codigo: "valor_nao_estimado",
+          mensagem: "Só é possível informar o valor real de uma conta com valor aproximado.",
+          status: 409,
+        });
+      }
+      if (valorReal !== undefined && valorReal < dados.pagoCentavos) {
+        throw new ErroDeNegocio({ codigo: "valor_abaixo_do_pago", mensagem: "O valor real não pode ser menor que o já pago.", status: 409 });
+      }
+      const valorDoLancamento: number = valorReal ?? dados.valorCentavos;
+      const restante = valorDoLancamento - dados.pagoCentavos;
+      if (valorReal !== undefined && restante === 0 && valorCentavos === undefined) {
+        const confirmado = { valorCentavos: valorReal, valorEstimado: false, quitado: true };
+        transacao.update(lancamentoRef, { ...confirmado, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+        registrarHistorico({
+          transacao,
+          familiaId,
+          uid,
+          entidade: "lancamento",
+          entidadeId: lancamentoId,
+          acao: "valor_confirmado",
+          antes: { valorCentavos: dados.valorCentavos },
+          depois: { valorCentavos: valorReal },
+        });
+        return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, ...confirmado } });
+      }
       const valorDoPagamento = valorCentavos ?? restante;
       if (valorDoPagamento <= 0 || valorDoPagamento > restante) {
         throw new ErroDeNegocio({
@@ -238,14 +274,11 @@ export async function pagarLancamento({
           status: 409,
         });
       }
-
       const contaDoPagamento = contaId === undefined ? dados.contaId : contaId;
       if (contaDoPagamento) await exigirContaAtiva({ transacao, familiaId, contaId: contaDoPagamento });
-
       const sentido = dados.tipo === "entrada" ? 1 : -1;
       const novoPago = dados.pagoCentavos + valorDoPagamento;
-      const quitado = novoPago >= dados.valorCentavos;
-
+      const quitado = novoPago >= valorDoLancamento;
       transacao.set(pagamentoRef, {
         lancamentoId,
         tipo: "pagamento",
@@ -262,7 +295,17 @@ export async function pagarLancamento({
           efeitosAcumuladosCentavos: FieldValue.increment(sentido * valorDoPagamento),
         });
       }
-      transacao.update(lancamentoRef, { pagoCentavos: novoPago, quitado, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      const valorConfirmado = {
+        ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
+        ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
+      };
+      transacao.update(lancamentoRef, {
+        ...valorConfirmado,
+        pagoCentavos: novoPago,
+        quitado,
+        atualizadoPor: uid,
+        atualizadoEm: FieldValue.serverTimestamp(),
+      });
       registrarHistorico({
         transacao,
         familiaId,
@@ -270,10 +313,10 @@ export async function pagarLancamento({
         entidade: "lancamento",
         entidadeId: lancamentoId,
         acao: "pago",
-        antes: { pagoCentavos: dados.pagoCentavos },
-        depois: { pagoCentavos: novoPago, valorDoPagamento },
+        antes: { pagoCentavos: dados.pagoCentavos, valorCentavos: dados.valorCentavos },
+        depois: { pagoCentavos: novoPago, valorDoPagamento, valorCentavos: valorDoLancamento },
       });
-      return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, pagoCentavos: novoPago, quitado } });
+      return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, ...valorConfirmado, pagoCentavos: novoPago, quitado } });
     },
   });
 }
@@ -457,39 +500,7 @@ export async function listarPagamentosDoLancamento({
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm) || a.data.localeCompare(b.data));
 }
 
-function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): LancamentoDto {
-  return {
-    id,
-    tipo: dados.tipo,
-    titulo: dados.titulo ?? null,
-    valorCentavos: dados.valorCentavos,
-    vencimento: dados.vencimento,
-    competencia: dados.competencia,
-    categoriaId: dados.categoriaId,
-    contaId: dados.contaId ?? null,
-    pagoCentavos: dados.pagoCentavos,
-    abertoCentavos: dados.valorCentavos - dados.pagoCentavos,
-    quitado: dados.quitado,
-    observacao: dados.observacao ?? null,
-  };
-}
-
-async function lerLancamento({
-  referencia,
-  transacao,
-}: {
-  referencia: DocumentReference;
-  transacao?: Transaction;
-}): Promise<DocumentData> {
-  const documento = transacao ? await transacao.get(referencia) : await referencia.get();
-  const dados = documento.data();
-  if (!documento.exists || !dados || dados.excluidoEm !== null) {
-    throw new ErroDeNegocio({ codigo: "lancamento_nao_encontrado", mensagem: "Lançamento não encontrado.", status: 404 });
-  }
-  return dados;
-}
-
-async function validarReferencias({
+export async function validarReferencias({
   familiaId,
   tipo,
   categoriaId,
@@ -510,6 +521,40 @@ async function validarReferencias({
     throw new ErroDeNegocio({ codigo: "categoria_incompativel", mensagem: "A categoria não combina com o tipo do lançamento.", status: 400 });
   }
   if (contaId) await exigirContaAtiva({ familiaId, contaId });
+}
+
+function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): LancamentoDto {
+  return {
+    id,
+    tipo: dados.tipo,
+    titulo: dados.titulo ?? null,
+    valorCentavos: dados.valorCentavos,
+    vencimento: dados.vencimento,
+    competencia: dados.competencia,
+    categoriaId: dados.categoriaId,
+    contaId: dados.contaId ?? null,
+    pagoCentavos: dados.pagoCentavos,
+    abertoCentavos: dados.valorCentavos - dados.pagoCentavos,
+    quitado: dados.quitado,
+    observacao: dados.observacao ?? null,
+    fixoId: dados.fixoId ?? null,
+    valorEstimado: dados.valorEstimado === true,
+  };
+}
+
+async function lerLancamento({
+  referencia,
+  transacao,
+}: {
+  referencia: DocumentReference;
+  transacao?: Transaction;
+}): Promise<DocumentData> {
+  const documento = transacao ? await transacao.get(referencia) : await referencia.get();
+  const dados = documento.data();
+  if (!documento.exists || !dados || dados.excluidoEm !== null) {
+    throw new ErroDeNegocio({ codigo: "lancamento_nao_encontrado", mensagem: "Lançamento não encontrado.", status: 404 });
+  }
+  return dados;
 }
 
 async function exigirContaAtiva({

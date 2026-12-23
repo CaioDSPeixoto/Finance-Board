@@ -11,6 +11,7 @@ import {
 } from "./middlewares.ts";
 import { rotasDeAutenticacao } from "./rotas/autenticacao.ts";
 import { rotasDeFamilias } from "./rotas/familias.ts";
+import { rotasDeFixos } from "./rotas/fixos.ts";
 import { rotasDeLancamentos } from "./rotas/lancamentos.ts";
 import { rotasDeSaude } from "./rotas/saude.ts";
 
@@ -50,6 +51,7 @@ app.route("/", rotasDeSaude);
 app.route("/", rotasDeAutenticacao);
 app.route("/", rotasDeFamilias);
 app.route("/", rotasDeLancamentos);
+app.route("/", rotasDeFixos);
 
 app.openAPIRegistry.registerComponent("securitySchemes", "cookieDeSessao", {
   type: "apiKey",

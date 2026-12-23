@@ -1,8 +1,17 @@
 import { useRef, useState, type FormEvent } from "react";
-import { useCategorias, useContas, useCriarLancamento, useEstornarUltimoPagamento, useExcluirLancamento, usePagarLancamento } from "../api/financeiro";
+import {
+  useCategorias,
+  useContas,
+  useCriarFixo,
+  useCriarLancamento,
+  useEstornarUltimoPagamento,
+  useExcluirFixo,
+  useExcluirLancamento,
+  usePagarLancamento,
+} from "../api/financeiro";
 import type { Lancamento } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
-import { obterHojeNoFuso, somarDias } from "../utilidades/datas";
+import { obterHojeNoFuso, obterMesDaData, somarDias } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
 
@@ -13,6 +22,8 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const categorias = useCategorias({ familiaId: familia.id });
   const contas = useContas({ familiaId: familia.id });
   const criar = useCriarLancamento({ familiaId: familia.id });
+  const criarFixo = useCriarFixo({ familiaId: familia.id });
+  const excluirFixo = useExcluirFixo({ familiaId: familia.id });
   const pagar = usePagarLancamento({ familiaId: familia.id });
   const estornar = useEstornarUltimoPagamento({ familiaId: familia.id });
   const excluir = useExcluirLancamento({ familiaId: familia.id });
@@ -28,11 +39,14 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const [vencimento, setVencimento] = useState(hoje);
   const [outraData, setOutraData] = useState(false);
   const [jaPago, setJaPago] = useState(false);
+  const [repeteTodoMes, setRepeteTodoMes] = useState(false);
+  const [valorEstimado, setValorEstimado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [lancamentoCriado, setLancamentoCriado] = useState<Lancamento | null>(null);
 
   const categoriasDoTipo = (categorias.data ?? []).filter((categoria) => categoria.tipo === tipo && !categoria.sistema);
-  const ocupado = criar.isPending || pagar.isPending;
+  const ocupado = criar.isPending || pagar.isPending || criarFixo.isPending;
+  const faltaNomeDoFixo = repeteTodoMes && !titulo.trim();
 
   function trocarTipo(novoTipo: "despesa" | "entrada") {
     setTipo(novoTipo);
@@ -43,6 +57,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     evento.preventDefault();
     setErro(null);
     try {
+      if (repeteTodoMes) {
+        await salvarComoFixo();
+        return;
+      }
       const dados = {
         tipo,
         titulo: titulo.trim() || undefined,
@@ -72,6 +90,26 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     }
   }
 
+  async function salvarComoFixo() {
+    const dados = {
+      tipo,
+      titulo: titulo.trim(),
+      valorCentavos: centavos,
+      valorEstimado,
+      categoriaId,
+      contaId: contaId || undefined,
+      diaDoVencimento: Number(vencimento.slice(8)),
+      primeiroMes: obterMesDaData({ data: vencimento }),
+    };
+    const assinatura = JSON.stringify(dados);
+    if (chaveDaCriacao.current?.assinatura !== assinatura) chaveDaCriacao.current = { assinatura, chave: crypto.randomUUID() };
+    const fixo = await criarFixo.mutateAsync({ dados, chaveDeIdempotencia: chaveDaCriacao.current.chave });
+    mostrarAviso({
+      texto: `${tipo === "entrada" ? "Entrada fixa" : "Conta fixa"} cadastrada para todo dia ${dados.diaDoVencimento}`,
+      aoDesfazer: familia.papel === "dono" ? () => excluirFixo.mutateAsync({ fixoId: fixo.id }) : undefined,
+    });
+    aoFechar();
+  }
   return (
     <div className="fixed inset-0 z-30 flex items-end bg-black/60" onClick={aoFechar}>
       <form
@@ -166,7 +204,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
             value={titulo}
             onChange={(evento) => setTitulo(evento.target.value)}
             maxLength={120}
-            placeholder="Descrição (opcional)"
+            placeholder={repeteTodoMes ? "Nome da conta fixa" : "Descrição (opcional)"}
             className="min-w-0 flex-1 rounded-lg bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-sky-400"
           />
           {(contas.data?.length ?? 0) > 0 && (
@@ -187,10 +225,27 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
         </div>
 
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={jaPago} onChange={(evento) => setJaPago(evento.target.checked)} className="h-4 w-4" />
-          {tipo === "entrada" ? "Já recebi" : "Já paguei"}
+          <input
+            type="checkbox"
+            checked={repeteTodoMes}
+            onChange={(evento) => {
+              setRepeteTodoMes(evento.target.checked);
+              setJaPago(false);
+            }}
+          />
+          {repeteTodoMes ? `Repete todo mês, todo dia ${Number(vencimento.slice(8))}` : "Repete todo mês"}
         </label>
-
+        {repeteTodoMes ? (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
+            O valor muda todo mês (você confirma ao pagar)
+          </label>
+        ) : (
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={jaPago} onChange={(evento) => setJaPago(evento.target.checked)} />
+            {tipo === "entrada" ? "Já recebi" : "Já paguei"}
+          </label>
+        )}
         </fieldset>
         {erro && (
           <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
@@ -200,7 +255,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
 
         <button
           type="submit"
-          disabled={ocupado || centavos <= 0}
+          disabled={ocupado || centavos <= 0 || faltaNomeDoFixo}
           className="rounded-xl bg-sky-500 p-3 text-base font-semibold text-slate-950 disabled:opacity-50"
         >
           {ocupado ? "Salvando..." : lancamentoCriado ? "Tentar pagar de novo" : "Salvar"}

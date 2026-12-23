@@ -109,11 +109,14 @@ Regras:
 `origemContaId`, `destinoContaId` (ou `cartaoId` para pagamento de fatura, ou `aplicacaoId` para aporte), `valorCentavos`, `data`, `tipo` (`entreContas`, `pagamentoDeFatura`, `aporte`, `resgate`).
 Pagamento de fatura: uma transferência que, **na mesma transação**, grava `pagamentos` para cada lançamento da fatura e atualiza `faturas.status`. Se o valor pago for menor que o total, cria uma `dividas` do tipo `cartao` com o restante.
 
-### 3.6 Recorrências
-`modelo` (tipo, título, valor, categoria, conta ou cartão), `frequencia` (mensal, anual, etc.), `diaDoMes` (ou `ultimoDia`, ou `diaUtil`), `inicio`, `fim`, `valorEstimado`, `reajusteAnualPercentual`, `pausada`, `idV1`.
-- **Geração idempotente:** o lançamento tem id `rec_{recorrenciaId}_{AAAA-MM}`. Gerar duas vezes não duplica.
-- **Janela:** ao criar ou editar, materializa os próximos 12 meses. Ao abrir o app, estende a janela se faltar. Sem agendador externo.
-- "Editar a partir de agora" altera a recorrência e **recria só os lançamentos futuros ainda não pagos**.
+### 3.6 Contas fixas (`fixos`)
+`tipo`, `titulo`, `valorCentavos`, `valorEstimado`, `categoriaId`, `contaId`, `diaDoVencimento` (1 a 31), `primeiroMes` e `ultimoMes` (`AAAA-MM`, o último opcional), `pausado`, `geradoAte` (último mês já gerado), `excluidoEm`.
+- **Geração idempotente:** o lançamento gerado tem id `fixo_{fixoId}_{AAAA-MM}` e os campos `origem = fixo`, `fixoId`, `mesDoFixo` e `retiradoPeloFixo`. Gerar duas vezes não duplica. Só volta a valer o lançamento que o próprio fixo retirou (pausa, encerramento ou exclusão do fixo) e que não foi pago. O que o dono excluiu à mão não volta.
+- **Janela:** ao criar ou retomar, gera do mês atual até 11 meses à frente, respeitando início e fim. Ao montar o resumo do Início, a API completa a janela de cada fixo ativo cujo `geradoAte` ficou para trás. Não há agendador externo.
+- **Editar, pausar e encerrar** só mexem em lançamentos do fixo com `pagoCentavos = 0`, não excluídos e com `mesDoFixo` dentro do período afetado. Lançamentos pagos e passados não mudam. Editar só aplica os campos que mudaram, e mudar o dia não mexe em mês adiado.
+- **Retomar** também reabre um fixo encerrado (limpa `ultimoMes`). **Excluir** o fixo é só do dono e retira as contas dele ainda não pagas. Pausar, encerrar e excluir gravam no histórico os ids retirados.
+- **Completar a janela** roda uma transação por fixo, isola o erro de cada um no log e sobe a `versao` da família uma vez só, quando algo foi gerado.
+- O nome no código é `fixo` porque "conta" já é a conta do banco.
 
 ### 3.7 Dívidas
 `dividas`: `credor`, `tipo` (cartao, financiamento, emprestimo, consignado, fatura, pessoa, outro), `valorOriginalCentavos`, `saldoCentavos`, `taxaMensal`, `parcelaCentavos`, `parcelasRestantes`, `proximoVencimento`, `negativada`, `garantia`, `sistemaAmortizacao` (opcional), `indexador` (opcional), `parteSeguroTarifaCentavos` (opcional), `cartaoId` (se vier de fatura), `renegociadaDeId`, `status` (`ativa`, `renegociada`, `quitada` gravados; "vencida" derivada).

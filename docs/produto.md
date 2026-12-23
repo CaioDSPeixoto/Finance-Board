@@ -23,7 +23,7 @@ Fontes consultadas (conteúdo resumido, nenhuma cópia literal). Parte são comp
 Contas e cartões com fatura, categorias, recorrências, metas, orçamento, relatórios por categoria, lembretes, patrimônio (contas mais investimentos menos dívidas).
 
 ### O que é diferencial pago ou caro
-Open Finance (importação automática), registro por WhatsApp, IA que categoriza ou conversa. Dão trabalho, custo e exigência de LGPD. **Ficam fora da v2.**
+Open Finance (importação automática), registro por WhatsApp, IA que categoriza ou conversa. Dão trabalho, custo e exigência de LGPD. Open Finance e WhatsApp **ficam fora da v2**. Um chat com IA está **planejado para depois** (ver `decisoes.md`).
 
 ### Onde o produto pode se destacar
 Nos comparativos que consultei **não vi** simulação de "qual cartão usar para esta compra" nem uma **ordem de pagamento** do mês. Eles focam em registrar e mostrar relatório. Os dois itens abaixo são seu diferencial real:
@@ -47,7 +47,7 @@ contas a pagar e receber, cartões com fatura e limite, parcelamento no cartão,
 - **Pagamentos como registro**, **centavos**, **duas datas** (competência e vencimento), **histórico de alterações**. São a base que elimina os defeitos.
 
 **Sai da v2** (fora do escopo desta versão):
-Open Finance, WhatsApp, IA, despesas compartilhadas com acerto, imposto de renda, anexos, multimoeda, cenários otimista e pessimista, simuladores avulsos (financiamento e aluguel versus compra), cotações automáticas, renda variável com preço médio.
+Open Finance, WhatsApp, chat com IA (planejado para depois), despesas compartilhadas com acerto, imposto de renda, anexos, multimoeda, cenários otimista e pessimista, simuladores avulsos (financiamento e aluguel versus compra), cotações automáticas, renda variável com preço médio.
 
 **Famílias, papéis e convites** (compartilhar com outras pessoas) fazem parte da v2, com os papéis dono, editor e leitor.
 
@@ -69,13 +69,12 @@ Open Finance, WhatsApp, IA, despesas compartilhadas com acerto, imposto de renda
 - Renomear não afeta histórico. Excluir exige mover os lançamentos para outra categoria.
 - O campo "essencial" alimenta a ordem de pagamento (seção 4.8) e o painel (4.7).
 
-### 4.3 Contas fixas (recorrências)
-- Serve para aluguel, condomínio, internet, celular, escola, plano de saúde, assinaturas e **também receitas** (salário, aluguel recebido).
-- Campos: título, valor, categoria, dia do vencimento (ou "último dia" ou "dia útil N"), frequência (mensal como padrão; anual para IPVA, seguro; opcional bimestral, trimestral), início, fim opcional, cartão ou conta, **valor fixo ou estimado**.
-- **Valor estimado** (luz, água): o lançamento nasce como estimativa e o usuário confirma o valor real ao pagar. A previsão usa a estimativa até lá.
-- Editar "a partir de agora" (não altera o passado), pausar, encerrar. Reajuste anual opcional por percentual.
-- Os lançamentos aparecem na lista e na previsão dos próximos meses, gerados numa janela (por exemplo, 12 meses).
-- Assinaturas no cartão: a recorrência pode estar ligada a um cartão e cai na fatura certa todo mês.
+### 4.3 Contas fixas
+- Serve para aluguel, condomínio, luz, água, internet, celular, escola, plano de saúde, assinaturas e **também entradas** (salário, aluguel recebido).
+- **Feito (v2.0):** título, gasto ou entrada, valor, "o valor muda todo mês", categoria, conta, dia do vencimento (dia 31 em mês curto vira o último dia), mês de início e mês de fim opcional. O app gera as contas do mês atual e dos 11 seguintes, e completa a janela ao abrir o Início.
+- **Valor que muda** (luz, água): a conta nasce com o valor aproximado. Ao pagar, o app pede o valor real, corrige a conta e registra o pagamento. Os meses seguintes continuam com o valor aproximado.
+- **Editar** vale do mês atual em diante, só nas contas ainda não pagas e só no que mudou. **Pausar** retira as contas futuras não pagas, **retomar** recria e também reabre um fixo encerrado. **Encerrar** (com confirmação) define o último mês e retira as não pagas depois dele. **Excluir** é só do dono. Conta que você excluiu à mão não volta.
+- **Depois:** frequência anual, bimestral e trimestral, "dia útil N", reajuste anual por percentual e conta fixa paga no cartão (entra com os cartões).
 
 ### 4.4 Cartões, fatura e limite
 Regras que **não existem hoje** e precisam existir:

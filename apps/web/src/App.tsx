@@ -5,6 +5,7 @@ import { Layout } from "./componentes/Layout";
 import { Contas } from "./paginas/Contas";
 import { CriarFamilia } from "./paginas/CriarFamilia";
 import { Entrar } from "./paginas/Entrar";
+import { Fixos } from "./paginas/Fixos";
 import { Inicio } from "./paginas/Inicio";
 import { Mais } from "./paginas/Mais";
 
@@ -21,6 +22,7 @@ export function App() {
         <Route path="/" element={<Inicio />} />
         <Route path="/contas" element={<Contas />} />
         <Route path="/mais" element={<Mais />} />
+        <Route path="/fixos" element={<Fixos />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

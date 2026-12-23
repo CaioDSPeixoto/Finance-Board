@@ -176,12 +176,13 @@ export const rotasDeLancamentos = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaPagarLancamento, async (contexto) => {
     const { familiaId, lancamentoId } = contexto.req.valid("param");
-    const { valorCentavos, data, contaId } = contexto.req.valid("json");
+    const { valorCentavos, valorReal, data, contaId } = contexto.req.valid("json");
     const lancamento = await pagarLancamento({
       familiaId,
       uid: contexto.get("usuario").uid,
       lancamentoId,
       valorCentavos,
+      valorReal,
       data,
       contaId,
       chaveDeIdempotencia: contexto.req.valid("header")["idempotency-key"],

@@ -31,6 +31,24 @@ export function obterIntervaloDoMes({ mes }: { mes: string }): { inicio: string;
   return { inicio: `${mes}-01`, fim: `${mes}-${String(ultimoDia).padStart(2, "0")}` };
 }
 
+export function obterMesDaData({ data }: { data: string }): string {
+  return data.slice(0, 7);
+}
+export function somarMeses({ mes, meses }: { mes: string; meses: number }): string {
+  const [ano, numeroDoMes] = mes.split("-").map(Number) as [number, number];
+  const resultado = new Date(Date.UTC(ano, numeroDoMes - 1 + meses, 1));
+  return `${resultado.getUTCFullYear()}-${String(resultado.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+export function listarMesesEntre({ primeiro, ultimo }: { primeiro: string; ultimo: string }): string[] {
+  const meses: string[] = [];
+  for (let mes = primeiro; mes <= ultimo; mes = somarMeses({ mes, meses: 1 })) meses.push(mes);
+  return meses;
+}
+export function montarDataNoMes({ mes, dia }: { mes: string; dia: number }): string {
+  const { fim } = obterIntervaloDoMes({ mes });
+  const ultimoDia = Number(fim.slice(8));
+  return `${mes}-${String(Math.min(dia, ultimoDia)).padStart(2, "0")}`;
+}
 export function somarDias({ data, dias }: { data: string; dias: number }): string {
   const [ano, mes, dia] = separarData({ data });
   const resultado = new Date(Date.UTC(ano, mes - 1, dia + dias));

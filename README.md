@@ -12,7 +12,8 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 | Famílias com papéis (dono, editor, leitor), contas bancárias, categorias | Pronto. Validado por 44 casos de ponta a ponta contra o Firestore de desenvolvimento |
 | Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
 | Telas: entrar, início, contas do mês, lançar rápido, mais (contas bancárias) | Compilam e geram build. Ainda não usadas em um navegador de verdade |
-| Recorrências (contas fixas), convites e gestão de membros, atalhos | Planejados para completar a v2.0 |
+| Contas fixas e entradas fixas (Mais > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
+| Convites e gestão de membros, atalhos | Planejados para completar a v2.0 |
 | Cartões, fatura, parcelamento, simulador, ordem de pagamento, investimentos, lembretes | Planejados (ver `docs/produto.md`) |
 | Testes automatizados | Nenhum, por decisão do autor, por enquanto |
 
@@ -45,7 +46,7 @@ docs/          Documentação de produto, experiência de uso, arquitetura e dad
 Pré-requisitos: Node 24 e um projeto Firebase **de desenvolvimento** com Authentication (e-mail e senha) e Firestore criados. Nunca aponte o ambiente local para um projeto de produção.
 
 1. Prepare o projeto Firebase de desenvolvimento:
-   - Crie o Firestore em **modo produção** (nega todo acesso de cliente). O arquivo `firestore.rules` na raiz tem a mesma regra e deve ser publicado nele (console do Firebase, ou `firebase deploy --only firestore:rules`).
+   - Crie o Firestore em **modo produção** (nega todo acesso de cliente). O arquivo `firestore.rules` na raiz tem a mesma regra e deve ser publicado nele (console do Firebase, ou `firebase deploy --only firestore:rules`). **Nunca publique esse arquivo no projeto do Retro-board (`retro-board-fa638`)**: ele nega tudo e derrubaria as salas do Retroboard.
    - Ative Authentication com e-mail e senha. **Não há tela de cadastro**: crie o usuário à mão, em Authentication > Usuários do console.
    - Gere a chave da conta de serviço e guarde o JSON fora do repositório.
 2. Em `apps/api`, copie `.env.example` para `.env` e preencha todas as variáveis. **Não há valores padrão no código**: se faltar algo, a API não sobe.

@@ -8,6 +8,9 @@ export type Categoria = components["schemas"]["Categoria"];
 export type Lancamento = components["schemas"]["Lancamento"];
 export type Pagamento = components["schemas"]["Pagamento"];
 export type Resumo = components["schemas"]["Resumo"];
+export type Fixo = components["schemas"]["Fixo"];
+export type DadosDoFixo = components["schemas"]["DadosDoFixo"];
+export type AlteracoesDoFixo = components["schemas"]["AlteracoesDoFixo"];
 type DadosDaFamilia = components["schemas"]["DadosDaFamilia"];
 type DadosDaConta = components["schemas"]["DadosDaConta"];
 type DadosDoLancamento = components["schemas"]["DadosDoLancamento"];
@@ -92,11 +95,23 @@ export function useCriarLancamento({ familiaId }: { familiaId: string }) {
 export function usePagarLancamento({ familiaId }: { familiaId: string }) {
   const invalidar = useInvalidarFamilia({ familiaId });
   return useMutation({
-    mutationFn: ({ lancamentoId, data, contaId, chaveDeIdempotencia }: { lancamentoId: string; data: string; contaId?: string | null; chaveDeIdempotencia: string }) =>
+    mutationFn: ({
+      lancamentoId,
+      data,
+      contaId,
+      valorReal,
+      chaveDeIdempotencia,
+    }: {
+      lancamentoId: string;
+      data: string;
+      contaId?: string | null;
+      valorReal?: number;
+      chaveDeIdempotencia: string;
+    }) =>
       chamarApi<Lancamento>({
         caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos`,
         metodo: "POST",
-        corpo: { data, contaId },
+        corpo: { data, contaId, valorReal },
         chaveDeIdempotencia,
       }),
     onSuccess: invalidar,
@@ -141,6 +156,47 @@ export function useExcluirLancamento({ familiaId }: { familiaId: string }) {
   });
 }
 
+export function useFixos({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "fixos"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeFixos"]>({ caminho: `/api/familias/${familiaId}/fixos`, metodo: "GET" })).fixos,
+  });
+}
+export function useCriarFixo({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ dados, chaveDeIdempotencia }: { dados: DadosDoFixo; chaveDeIdempotencia: string }) =>
+      chamarApi<Fixo>({ caminho: `/api/familias/${familiaId}/fixos`, metodo: "POST", corpo: dados, chaveDeIdempotencia }),
+    onSuccess: invalidar,
+  });
+}
+export function useEditarFixo({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ fixoId, alteracoes }: { fixoId: string; alteracoes: AlteracoesDoFixo }) =>
+      chamarApi<Fixo>({ caminho: `/api/familias/${familiaId}/fixos/${fixoId}`, metodo: "PATCH", corpo: alteracoes }),
+    onSuccess: invalidar,
+  });
+}
+export function useMudarSituacaoDoFixo({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ fixoId, acao, ultimoMes }: { fixoId: string; acao: "pausa" | "retomada" | "reabertura" | "encerramento"; ultimoMes?: string }) =>
+      chamarApi<Fixo>({
+        caminho: `/api/familias/${familiaId}/fixos/${fixoId}/${acao}`,
+        metodo: "POST",
+        corpo: acao === "encerramento" ? { ultimoMes } : undefined,
+      }),
+    onSuccess: invalidar,
+  });
+}
+export function useExcluirFixo({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ fixoId }: { fixoId: string }) => chamarApi<void>({ caminho: `/api/familias/${familiaId}/fixos/${fixoId}`, metodo: "DELETE" }),
+    onSuccess: invalidar,
+  });
+}
 function useInvalidarFamilia({ familiaId }: { familiaId: string }) {
   const clienteDeConsultas = useQueryClient();
   return () => {

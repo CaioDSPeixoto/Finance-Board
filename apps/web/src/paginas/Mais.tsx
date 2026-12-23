@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { useContas, useCriarConta } from "../api/financeiro";
 import { useSair } from "../api/usuario";
 import { CampoDeValor } from "../componentes/CampoDeValor";
@@ -36,6 +37,13 @@ export function Mais() {
         <h1 className="text-xl font-bold">Mais</h1>
       </header>
 
+      <Link to="/fixos" className="flex items-center justify-between rounded-xl bg-slate-800/70 p-3">
+        <span>
+          <span className="block font-semibold">Contas fixas</span>
+          <span className="block text-xs text-slate-400">Aluguel, luz, água, internet, salário e o que se repete todo mês</span>
+        </span>
+        <span className="text-slate-400">›</span>
+      </Link>
       <section>
         <h2 className="mb-2 font-semibold">Contas bancárias</h2>
         {contas.data && contas.data.length === 0 && <p className="text-sm text-slate-400">Nenhuma conta cadastrada.</p>}

@@ -7,7 +7,10 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | Decisão | Motivo | Rejeitado |
 |---|---|---|
 | Começar do zero, sem migrar dados da v1 | O dono é o único usuário e a v1 está desatualizada. Migrar exigiria converter o modelo de parcial e movido para pagamentos | Migração com conferência de saldo por mês |
-| Só lançamento manual | Simplicidade e custo | Open Finance, WhatsApp, IA |
+| Só lançamento manual | Simplicidade e custo | Open Finance, WhatsApp |
+| Chat com IA planejado para depois da v2: tirar dúvidas, consultar histórico e saldos, sugerir. A IA é mais um cliente da API (mesmas rotas e papéis), começa só lendo, e qualquer gravação exige confirmação na tela. A chave do provedor fica só no back-end | Pedido do dono. As rotas novas já devolvem nomes claros, totais calculados e filtros por período para facilitar | IA que grava sozinha, IA acessando o banco direto |
+| Contas fixas geram as contas dos próximos 12 meses, e o Início completa a janela | Sem agendador externo e sem custo extra | Projeção sem gravar (não dá para pagar o que não existe) |
+| O editor pode pausar, retomar, encerrar e reabrir contas fixas. Só o dono exclui o fixo | Tudo é reversível pela tela e os lançamentos retirados ficam no histórico | Restringir pausar e encerrar ao dono |
 | Resumo na tela inicial com detalhe ao tocar | Pedido de uso simples | Telas densas por aba, como na v1 |
 | Lançamento sem categoria é aceito e vai para "sem categoria", com aviso | Lançar rápido vem antes de classificar | Obrigar categoria |
 | 18 categorias padrão, algumas marcadas como essenciais | Capacidade de pagamento do plano de dívidas depende de saber o que é essencial | Categorias vazias |
@@ -61,4 +64,5 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | O cartão pertence à família, com titular, ou é pessoal? | Pertence à família, com titular |
 | Quais telas mostram os dois olhares (competência e caixa)? | |
 | Idiomas além do pt-BR | |
+| Chat com IA: qual provedor, custo por mês e aceite de enviar dados financeiros a um serviço externo | Decidir antes de implementar |
 | Canais de notificação além do app | |

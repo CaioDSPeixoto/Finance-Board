@@ -10,6 +10,7 @@ import {
 import { useFamiliaAtual } from "../contexto/familia";
 import { formatarDataCurta, obterHojeNoFuso, somarDias } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { CampoDeValor } from "./CampoDeValor";
 
 export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lancamento; categorias: Categoria[] }) {
   const { familia, mostrarAviso } = useFamiliaAtual();
@@ -20,6 +21,8 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const [aberta, setAberta] = useState(false);
   const chaveDoPagamento = useRef(crypto.randomUUID());
   const podeEscrever = familia.papel !== "leitor";
+  const [confirmandoValor, setConfirmandoValor] = useState(false);
+  const [valorReal, setValorReal] = useState(lancamento.valorCentavos);
   const [novoVencimento, setNovoVencimento] = useState(somarDias({ data: obterHojeNoFuso({ fuso: familia.fuso }), dias: 1 }));
 
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
@@ -44,6 +47,8 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
           <span className="block truncate font-medium">{lancamento.titulo ?? nomeDaCategoria}</span>
           <span className="block text-xs text-slate-400">
             {formatarDataCurta({ data: lancamento.vencimento })} · {nomeDaCategoria}
+            {lancamento.fixoId && " · fixa"}
+            {lancamento.valorEstimado && " · valor aproximado"}
           </span>
         </span>
         <span className="shrink-0 text-right">
@@ -56,19 +61,43 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
 
       {aberta && podeEscrever && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-700 p-3">
+          {!lancamento.quitado && confirmandoValor && (
+            <span className="flex w-full items-center gap-2">
+              <span className="text-sm text-slate-400">Valor real</span>
+              <span className="flex-1">
+                <CampoDeValor centavos={valorReal} aoMudar={setValorReal} tamanho="normal" />
+              </span>
+            </span>
+          )}
           {!lancamento.quitado && (
             <button
               type="button"
-              disabled={ocupado}
-              onClick={() =>
+              disabled={ocupado || (confirmandoValor && valorReal <= 0)}
+              onClick={() => {
+                if (lancamento.valorEstimado && !confirmandoValor) {
+                  setValorReal(lancamento.valorCentavos);
+                  setConfirmandoValor(true);
+                  return;
+                }
                 executar(async () => {
-                  await pagar.mutateAsync({ lancamentoId: lancamento.id, data: hoje, chaveDeIdempotencia: chaveDoPagamento.current });
+                  await pagar.mutateAsync({
+                    lancamentoId: lancamento.id,
+                    data: hoje,
+                    valorReal: confirmandoValor ? valorReal : undefined,
+                    chaveDeIdempotencia: chaveDoPagamento.current,
+                  });
                   chaveDoPagamento.current = crypto.randomUUID();
-                })
-              }
+                  setConfirmandoValor(false);
+                });
+              }}
               className="rounded-lg bg-sky-500 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
             >
-              {ehEntrada ? "Receber" : "Pagar"}
+              {confirmandoValor ? `${ehEntrada ? "Receber" : "Pagar"} ${formatarCentavos(valorReal)}` : ehEntrada ? "Receber" : "Pagar"}
+            </button>
+          )}
+          {confirmandoValor && (
+            <button type="button" onClick={() => setConfirmandoValor(false)} className="rounded-lg bg-slate-700 px-3 py-2 text-sm">
+              Cancelar
             </button>
           )}
           {lancamento.pagoCentavos > 0 && (

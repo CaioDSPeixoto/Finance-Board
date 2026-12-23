@@ -1,7 +1,8 @@
 import { obterHojeNoFuso, somarDias } from "../dominio/datas.ts";
-import { PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
+import { PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
 import { obterBanco } from "../firebase.ts";
 import { listarContasDaFamilia, type ContaDto } from "./contas.ts";
+import { completarMesesDosFixos } from "./fixos.ts";
 import { listarLancamentosPorVencimento, type LancamentoDto } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
@@ -20,11 +21,12 @@ const DIAS_PARA_TRAS_DOS_VENCIDOS = 365;
 const QUANTIDADE_DE_PROXIMOS_VENCIMENTOS = 8;
 
 export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ResumoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
+  const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
 
   const familia = await obterBanco().doc(`familias/${familiaId}`).get();
   const hoje = obterHojeNoFuso({ fuso: familia.data()?.fuso });
   const fimDaJanela = somarDias({ data: hoje, dias: DIAS_DA_JANELA_DE_VENCIMENTOS });
+  if (PAPEIS_QUE_ESCREVEM.includes(papel)) await completarMesesDosFixos({ familiaId, uid, hoje });
 
   const [contas, lancamentos] = await Promise.all([
     listarContasDaFamilia({ familiaId }),
