@@ -66,7 +66,7 @@ Comandos úteis: `npm run typecheck` (api e web), `npm run build` (web), `npm ru
 
 São dois projetos da Vercel a partir deste repositório. **Nenhum deploy foi feito ainda**, e o passo 4 abaixo só se confirma no ar.
 
-1. **Projeto da API.** Importe o repositório com **Root Directory** `apps/api`. O nome do projeto deve ser `finance-board-api`, porque o front aponta para `https://finance-board-api.vercel.app`. Se a Vercel der outro endereço, ajuste o `destination` em `apps/web/vercel.json`. A Vercel detecta o Hono pelo `src/index.ts` (preset Hono, sem comando de build). Node 24.
+1. **Projeto da API.** Importe o repositório com **Root Directory** `apps/api`. O endereço que a Vercel der ao projeto precisa estar no `destination` de `apps/web/vercel.json` (hoje `https://api-seven-mu-56.vercel.app`). Esse nome não pode ser suposto: confira o endereço real depois de criar o projeto. A Vercel detecta o Hono pelo `src/index.ts` (preset Hono, sem comando de build). Node 24.
 2. **Variáveis da API** (Settings > Environment Variables, todas obrigatórias, sem valor padrão no código). Use `apps/api/.env.example` como lista. Em produção: `COOKIE_SEGURO=true`, `ORIGEM_PERMITIDA` com o endereço exato do front (sem barra no fim), `AMBIENTE` e `PROJETO_FIREBASE_ESPERADO` do projeto Firebase correspondente. `PORTA_LOCAL` só vale localmente.
 3. **Projeto do front.** Importe o mesmo repositório com **Root Directory** `apps/web` (preset Vite). Não há variável obrigatória: `API_LOCAL_URL` só vale no `npm run dev`.
 4. **Conferir no ar:** entrar com o usuário de teste e confirmar que o cookie `sessao` é gravado e enviado nas chamadas seguintes (o front repassa `/api/*` à API, então o navegador só vê um endereço).
@@ -112,7 +112,7 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 4. **Projeto Firebase de produção:** reaproveitar um projeto existente ou criar um só para este produto?
 5. **Desfazer pelo editor:** janela de desfazer de 5 minutos para o que ele acabou de lançar.
 6. **Cobertura da CSP em previews da Vercel:** a política restritiva bloqueia scripts externos da barra de comentários; confirmar se importa.
-7. **Rewrite de `/api/*` na Vercel:** configurado para `finance-board-api.vercel.app`. Confirmar o nome do projeto e o repasse do cookie no primeiro deploy.
+7. **Rewrite de `/api/*` na Vercel:** configurado para `api-seven-mu-56.vercel.app`. Se o projeto da API for recriado, atualizar o `destination` em `apps/web/vercel.json`. O repasse do cookie ainda precisa ser confirmado no ar.
 
 ## O que não vai neste repositório
 

@@ -25,7 +25,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://finance-board-api.vercel.app/api/:path*"
+      "destination": "https://api-seven-mu-56.vercel.app/api/:path*"
     },
     {
       "source": "/((?!api/).*)",

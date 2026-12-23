@@ -46,7 +46,7 @@ A ordem importa: a v2.2 depende de fatura (v2.1) e de pagamentos e contas (v2.0)
 
 ## Pendências de publicação
 
-- Hospedagem: a API e o front ficam na Vercel. A configuração está pronta (repasse de `/api/*` para `finance-board-api.vercel.app`), mas nenhum deploy foi feito e o repasse do cookie ainda não foi testado no ar. Passo a passo no `README.md`.
+- Hospedagem: a API e o front ficam na Vercel. A configuração está pronta (repasse de `/api/*` para `api-seven-mu-56.vercel.app`), e os dois projetos já foram criados na Vercel, mas a API ainda falha ao iniciar e o repasse do cookie não foi confirmado. Passo a passo no `README.md`.
 - Projeto Firebase de produção ainda não existe.
 - Sem licença por decisão atual (todos os direitos reservados por padrão). Reavaliar antes de aceitar contribuições.
 - Regras do Firestore (`firestore.rules` com negação total) ainda precisam ser versionadas.
