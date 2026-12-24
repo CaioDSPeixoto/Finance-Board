@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
 import { Icone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
+import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -11,7 +12,8 @@ import { deslocarMes, formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from 
 export function Lancamentos() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
-  const [mes, setMes] = useState(() => obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) }));
+  const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
+  const [mes, setMes] = useState(mesAtual);
   const lancamentos = useLancamentos({ familiaId: familia.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
@@ -19,60 +21,64 @@ export function Lancamentos() {
   const quitados = (lancamentos.data ?? []).filter((lancamento) => lancamento.quitado);
   return (
     <main className={classes.pagina}>
-      <header className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => setMes(deslocarMes({ mes, deslocamento: -1 }))}
-          aria-label={textos.lancamentos.mesAnterior}
-          className="flex w-11 items-center justify-center rounded-full bg-superficie"
-        >
-          <Icone nome="voltar" />
-        </button>
-        <h1 className="text-lg font-bold capitalize">{formatarNomeDoMes({ mes })}</h1>
-        <button
-          type="button"
-          onClick={() => setMes(deslocarMes({ mes, deslocamento: 1 }))}
-          aria-label={textos.lancamentos.proximoMes}
-          className="flex w-11 items-center justify-center rounded-full bg-superficie"
-        >
-          <Icone nome="seguir" />
-        </button>
+      <header className="flex flex-col gap-4">
+        <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1>
+        <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
+          <button type="button" onClick={() => setMes(deslocarMes({ mes, deslocamento: -1 }))} aria-label={textos.lancamentos.mesAnterior} className={classes.botaoDeIcone}>
+            <Icone nome="voltar" />
+          </button>
+          <span className="flex flex-col items-center">
+            <span className="font-semibold first-letter:uppercase">{formatarNomeDoMes({ mes })}</span>
+            {mes !== mesAtual && (
+              <button type="button" onClick={() => setMes(mesAtual)} className={classes.linkDeAcao}>
+                {textos.lancamentos.voltarParaEsteMes}
+              </button>
+            )}
+          </span>
+          <button type="button" onClick={() => setMes(deslocarMes({ mes, deslocamento: 1 }))} aria-label={textos.lancamentos.proximoMes} className={classes.botaoDeIcone}>
+            <Icone nome="seguir" />
+          </button>
+        </div>
       </header>
-      {lancamentos.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
-      {lancamentos.isError && <p className={classes.alertaDeErro}>{textos.geral.naoFoiPossivelCarregar(lancamentos.error.message)}</p>}
       {(faturas.data?.length ?? 0) > 0 && (
-        <section>
-          <h2 className={classes.tituloDaSecao}>{textos.lancamentos.faturas}</h2>
+        <Secao titulo={textos.lancamentos.faturas}>
           <ul className="flex flex-col gap-2">
             {faturas.data?.map((fatura) => (
               <LinhaDeFatura key={fatura.id} fatura={fatura} />
             ))}
           </ul>
-        </section>
+        </Secao>
+      )}
+      {lancamentos.isPending && <EsqueletoDeLista linhas={4} />}
+      {lancamentos.isError && (
+        <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(lancamentos.error.message)} aoTentarDeNovo={() => void lancamentos.refetch()} />
       )}
       {lancamentos.data && (
         <>
-          <Secao titulo={textos.lancamentos.emAberto} vazio={textos.lancamentos.nadaEmAberto}>
-            {emAberto.map((lancamento) => (
-              <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
-            ))}
+          <Secao titulo={textos.lancamentos.emAberto}>
+            {emAberto.length === 0 ? (
+              <EstadoVazio icone="confirmar" titulo={textos.lancamentos.nadaEmAberto} texto={textos.lancamentos.nadaEmAbertoDetalhe} />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {emAberto.map((lancamento) => (
+                  <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
+                ))}
+              </ul>
+            )}
           </Secao>
-          <Secao titulo={textos.lancamentos.pagosERecebidos} vazio={textos.lancamentos.nadaPago}>
-            {quitados.map((lancamento) => (
-              <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
-            ))}
+          <Secao titulo={textos.lancamentos.pagosERecebidos}>
+            {quitados.length === 0 ? (
+              <EstadoVazio icone="vazio" titulo={textos.lancamentos.nadaPago} />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {quitados.map((lancamento) => (
+                  <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
+                ))}
+              </ul>
+            )}
           </Secao>
         </>
       )}
     </main>
-  );
-}
-
-function Secao({ titulo, vazio, children }: { titulo: string; vazio: string; children: ReactNode[] }) {
-  return (
-    <section>
-      <h2 className={classes.tituloDaSecao}>{titulo}</h2>
-      {children.length === 0 ? <p className={classes.textoSuave}>{vazio}</p> : <ul className="flex flex-col gap-2">{children}</ul>}
-    </section>
   );
 }

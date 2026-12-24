@@ -107,7 +107,7 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 | Datas de vencimento | Texto `AAAA-MM-DD`, no fuso da família |
 | Papéis | Dono apaga e gerencia; editor lança, edita e paga; leitor só vê |
 | Lançamento sem categoria | Permitido; vira "Sem categoria" e o app lembra de classificar |
-| Convites | Código ou link gerado pelo dono, vale 24 horas e uma pessoa, dá acesso direto. Conta nova só pelo link do convite |
+| Convites | Código ou link gerado pelo dono, vale 24 horas e uma pessoa, dá acesso direto. Conta nova só pelo link ou pelo código de um convite válido |
 | Migração de dados da v1 | Não haverá; a v2 começa do zero |
 | Testes automatizados | Fora do escopo por enquanto |
 

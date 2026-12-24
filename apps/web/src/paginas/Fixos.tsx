@@ -12,7 +12,9 @@ import {
 } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeValor } from "../componentes/CampoDeValor";
+import { Icone } from "../componentes/Icone";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -41,6 +43,7 @@ export function Fixos() {
           podeEscrever &&
           !formularioAberto && (
             <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
+              <Icone nome="mais" tamanho={18} />
               {textos.geral.adicionar}
             </button>
           )
@@ -49,26 +52,38 @@ export function Fixos() {
 
       {fixos.data && (
         <section className="grid grid-cols-2 gap-3">
-          <div className={classes.cartao}>
+          <div className={`${classes.cartao} flex flex-col gap-2`}>
+            <IconeEmCirculo icone="saida" tom="aviso" tamanho="pequeno" />
             <p className={classes.textoPequenoSuave}>{textos.fixos.saiTodoMes}</p>
-            <p className={`text-lg font-semibold ${classes.valorDeSaida}`}>{formatarCentavos(totalQueSai)}</p>
+            <p className={`${classes.valorMedio} ${classes.valorDeSaida}`}>{formatarCentavos(totalQueSai)}</p>
           </div>
-          <div className={classes.cartao}>
+          <div className={`${classes.cartao} flex flex-col gap-2`}>
+            <IconeEmCirculo icone="entrada" tom="sucesso" tamanho="pequeno" />
             <p className={classes.textoPequenoSuave}>{textos.fixos.entraTodoMes}</p>
-            <p className={`text-lg font-semibold ${classes.valorDeEntrada}`}>{formatarCentavos(totalQueEntra)}</p>
+            <p className={`${classes.valorMedio} ${classes.valorDeEntrada}`}>{formatarCentavos(totalQueEntra)}</p>
           </div>
         </section>
       )}
 
       {formularioAberto && <FormularioDeFixo aoTerminar={() => setFormularioAberto(false)} />}
 
-      {fixos.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
-      {fixos.isError && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {textos.fixos.naoFoiPossivelCarregar(fixos.error.message)}
-        </p>
+      {fixos.isPending && <EsqueletoDeLista />}
+      {fixos.isError && <EstadoDeErro mensagem={textos.fixos.naoFoiPossivelCarregar(fixos.error.message)} aoTentarDeNovo={() => void fixos.refetch()} />}
+      {fixos.data && lista.length === 0 && !formularioAberto && (
+        <EstadoVazio
+          icone="fixos"
+          titulo={textos.fixos.nenhumaAinda}
+          texto={textos.fixos.nenhumaAindaDetalhe}
+          acao={
+            podeEscrever && (
+              <button type="button" onClick={() => setFormularioAberto(true)} className={classes.botaoPrimario}>
+                <Icone nome="mais" tamanho={18} />
+                {textos.geral.adicionar}
+              </button>
+            )
+          }
+        />
       )}
-      {fixos.data && lista.length === 0 && !formularioAberto && <p className={classes.textoSuave}>{textos.fixos.nenhumaAinda}</p>}
 
       <ListaDeFixos titulo={textos.fixos.gastosFixos} fixos={lista.filter((fixo) => fixo.tipo === "despesa")} categorias={categorias.data ?? []} />
       <ListaDeFixos titulo={textos.fixos.entradasFixas} fixos={lista.filter((fixo) => fixo.tipo === "entrada")} categorias={categorias.data ?? []} />
@@ -79,14 +94,13 @@ export function Fixos() {
 function ListaDeFixos({ titulo, fixos, categorias }: { titulo: string; fixos: Fixo[]; categorias: Categoria[] }) {
   if (fixos.length === 0) return null;
   return (
-    <section>
-      <h2 className={classes.tituloDaSecao}>{titulo}</h2>
+    <Secao titulo={titulo}>
       <ul className="flex flex-col gap-2">
         {fixos.map((fixo) => (
           <ItemDeFixo key={fixo.id} fixo={fixo} categorias={categorias} />
         ))}
       </ul>
-    </section>
+    </Secao>
   );
 }
 
@@ -137,8 +151,9 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
 
   return (
     <li className={classes.itemDeLista}>
-      <button type="button" onClick={alternarDetalhes} className="flex w-full items-center justify-between gap-3 p-4 text-left">
-        <span className="min-w-0">
+      <button type="button" onClick={alternarDetalhes} aria-expanded={aberto} className={`${classes.linhaClicavel} rounded-2xl`}>
+        <IconeEmCirculo icone={fixo.tipo === "entrada" ? "entrada" : "saida"} tom={fixo.situacao !== "ativo" ? "neutro" : fixo.tipo === "entrada" ? "sucesso" : "aviso"} />
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{fixo.titulo}</span>
           <span className={`block ${classes.textoPequenoSuave}`}>
             {textos.fixos.todoDia(fixo.diaDoVencimento)}
@@ -288,7 +303,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
   }
 
   return (
-    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-3`}>
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <div className={classes.segmentado}>
         {(["despesa", "entrada"] as const).map((opcao) => (
           <button
@@ -298,33 +313,43 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
               setTipo(opcao);
               setCategoriaId("");
             }}
-            className={`${classes.opcaoDoSegmentado} ${tipo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
+            aria-pressed={tipo === opcao}
+                className={`${classes.opcaoDoSegmentado} ${tipo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
           >
             {opcao === "despesa" ? textos.geral.gasto : textos.geral.entrada}
           </button>
         ))}
       </div>
-      <input
-        value={titulo}
-        onChange={(evento) => setTitulo(evento.target.value)}
-        maxLength={120}
-        required
-        placeholder={tipo === "despesa" ? textos.fixos.nomeDoGasto : textos.fixos.nomeDaEntrada}
-        className={classes.campo}
-      />
-      <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
+      <label className={classes.rotuloDeCampo}>
+        {textos.fixos.nome}
+        <input
+          value={titulo}
+          onChange={(evento) => setTitulo(evento.target.value)}
+          maxLength={120}
+          required
+          placeholder={tipo === "despesa" ? textos.fixos.nomeDoGasto : textos.fixos.nomeDaEntrada}
+          className={classes.campo}
+        />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.fixos.valor}
+        <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
+      </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
         {textos.folha.valorMudaTodoMes}
       </label>
-      <select aria-label={textos.fixos.categoria} value={categoriaId} onChange={(evento) => setCategoriaId(evento.target.value)} className={`${classes.selecao} w-full`}>
-        <option value="">{textos.geral.semCategoria}</option>
-        {categoriasDoTipo.map((categoria) => (
-          <option key={categoria.id} value={categoria.id}>
-            {categoria.nome}
-          </option>
-        ))}
-      </select>
+      <label className={classes.rotuloDeCampo}>
+        {textos.fixos.categoria}
+        <select value={categoriaId} onChange={(evento) => setCategoriaId(evento.target.value)} className={`${classes.selecao} w-full`}>
+          <option value="">{textos.geral.semCategoria}</option>
+          {categoriasDoTipo.map((categoria) => (
+            <option key={categoria.id} value={categoria.id}>
+              {categoria.nome}
+            </option>
+          ))}
+        </select>
+      </label>
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
@@ -349,11 +374,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
           />
         </label>
       </div>
-      {criar.error && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {criar.error.message}
-        </p>
-      )}
+      {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
         <button
           type="submit"

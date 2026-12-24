@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useContas, useCriarConta, type Conta } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeValor } from "../componentes/CampoDeValor";
+import { Icone } from "../componentes/Icone";
+import { EsqueletoDeLista, EstadoDeErro, IconeEmCirculo, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -24,31 +26,42 @@ export function Contas() {
           podeEscrever &&
           !formularioAberto && (
             <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
+              <Icone nome="mais" tamanho={18} />
               {textos.geral.adicionar}
             </button>
           )
         }
       />
-      {contas.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
-      {contas.isError && <p className={classes.alertaDeErro}>{textos.geral.naoFoiPossivelCarregar(contas.error.message)}</p>}
+      {contas.isPending && <EsqueletoDeLista />}
+      {contas.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(contas.error.message)} aoTentarDeNovo={() => void contas.refetch()} />}
       {contas.data && (
-        <section className={classes.cartao}>
-          <p className={classes.textoSuave}>{textos.contas.saldoTotal}</p>
-          <p className="text-3xl font-bold">{formatarCentavos(saldoTotal)}</p>
+        <section className={`${classes.cartaoDestaque} flex flex-col gap-2`}>
+          <p className="flex items-center gap-2 text-sm font-medium text-texto-suave">
+            <Icone nome="carteira" tamanho={18} />
+            {textos.contas.saldoTotal}
+          </p>
+          <p className={`${classes.valorGrande} ${saldoTotal < 0 ? classes.valorDeFalta : ""}`}>{formatarCentavos(saldoTotal)}</p>
         </section>
       )}
       {formularioAberto && <FormularioDeConta aoTerminar={() => setFormularioAberto(false)} />}
-      <ul className="flex flex-col gap-2">
-        {contas.data?.map((conta) => (
-          <li key={conta.id} className={`${classes.itemDeLista} flex items-center justify-between gap-3 p-4`}>
-            <span className="min-w-0">
-              <span className="block truncate font-medium">{conta.padrao ? textos.contas.padrao : conta.nome}</span>
-              <span className={`block ${classes.textoPequenoSuave}`}>{conta.padrao ? textos.contas.descricaoDaPadrao : textos.contas.tipos[conta.tipo]}</span>
-            </span>
-            <span className="shrink-0 font-semibold">{formatarCentavos(conta.saldoCentavos)}</span>
-          </li>
-        ))}
-      </ul>
+      {contas.data && (
+        <Secao titulo={textos.contas.suasContas}>
+          <ul className={classes.listaAgrupada}>
+            {contas.data.map((conta) => (
+              <li key={conta.id} className="flex items-center gap-3 p-4">
+                <IconeEmCirculo icone="carteira" tom={conta.padrao ? "neutro" : "destaque"} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{conta.padrao ? textos.contas.padrao : conta.nome}</span>
+                  <span className={`block ${classes.textoPequenoSuave}`}>{conta.padrao ? textos.contas.descricaoDaPadrao : textos.contas.tipos[conta.tipo]}</span>
+                </span>
+                <span className={`shrink-0 font-semibold ${classes.numero} ${conta.saldoCentavos < 0 ? classes.valorDeFalta : ""}`}>
+                  {formatarCentavos(conta.saldoCentavos)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Secao>
+      )}
     </main>
   );
 }
@@ -67,23 +80,28 @@ function FormularioDeConta({ aoTerminar }: { aoTerminar: () => void }) {
   }
 
   return (
-    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-3`}>
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <h2 className="font-semibold">{textos.contas.novaConta}</h2>
-      <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.contas.nomeDaConta} className={classes.campo} />
-      <select aria-label={textos.contas.tipoDaConta} value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoDeConta)} className={`${classes.selecao} w-full`}>
-        {(Object.keys(textos.contas.tipos) as TipoDeConta[]).map((opcao) => (
-          <option key={opcao} value={opcao}>
-            {textos.contas.tipos[opcao]}
-          </option>
-        ))}
-      </select>
-      <CampoDeValor centavos={saldoInicialCentavos} aoMudar={setSaldoInicialCentavos} tamanho="normal" />
-      <p className={classes.textoPequenoSuave}>{textos.contas.saldoAtualExplicacao}</p>
-      {criarConta.error && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {criarConta.error.message}
-        </p>
-      )}
+      <label className={classes.rotuloDeCampo}>
+        {textos.contas.nomeDaConta}
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.contas.tipoDaConta}
+        <select value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoDeConta)} className={`${classes.selecao} w-full`}>
+          {(Object.keys(textos.contas.tipos) as TipoDeConta[]).map((opcao) => (
+            <option key={opcao} value={opcao}>
+              {textos.contas.tipos[opcao]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.contas.saldoAtual}
+        <CampoDeValor centavos={saldoInicialCentavos} aoMudar={setSaldoInicialCentavos} tamanho="normal" />
+      </label>
+      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.contas.saldoAtualExplicacao}</p>
+      {criarConta.error && <EstadoDeErro mensagem={criarConta.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={criarConta.isPending || !nome.trim()} className={`${classes.botaoPrimario} flex-1`}>
           {criarConta.isPending ? textos.geral.salvando : textos.contas.adicionarConta}

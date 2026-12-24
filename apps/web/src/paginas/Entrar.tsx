@@ -2,6 +2,9 @@ import { useState, type FormEvent } from "react";
 import { ErroDaApi } from "../api/cliente";
 import { useEntrar } from "../api/usuario";
 import { CampoDeCodigoDeConvite } from "../componentes/CampoDeCodigoDeConvite";
+import { Icone } from "../componentes/Icone";
+import { MarcaDoApp } from "../componentes/MarcaDoApp";
+import { EstadoDeErro } from "../componentes/Visual";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
@@ -21,8 +24,8 @@ export function Entrar() {
 
   return (
     <main className={classes.paginaCentralizada}>
-      <h1 className={classes.tituloDaPagina}>{textos.geral.nomeDoApp}</h1>
-      <form onSubmit={aoEnviar} className="flex flex-col gap-4">
+      <MarcaDoApp subtitulo={textos.entrar.subtitulo} />
+      <form onSubmit={aoEnviar} className={`${classes.cartao} flex flex-col gap-4 p-5`}>
         <label className={classes.rotuloDeCampo}>
           {textos.entrar.email}
           <input type="email" autoComplete="username" required value={email} onChange={(evento) => setEmail(evento.target.value)} className={classes.campo} />
@@ -38,12 +41,8 @@ export function Entrar() {
             className={classes.campo}
           />
         </label>
-        {mensagemDeErro && (
-          <p role="alert" className={classes.alertaDeErro}>
-            {mensagemDeErro}
-          </p>
-        )}
-        <button type="submit" disabled={entrar.isPending} className={classes.botaoPrimario}>
+        {mensagemDeErro && <EstadoDeErro mensagem={mensagemDeErro} />}
+        <button type="submit" disabled={entrar.isPending} className={`${classes.botaoPrimario} h-12`}>
           {entrar.isPending ? textos.entrar.entrando : textos.entrar.entrar}
         </button>
       </form>
@@ -53,7 +52,8 @@ export function Entrar() {
           <CampoDeCodigoDeConvite />
         </section>
       ) : (
-        <button type="button" onClick={() => setUsandoConvite(true)} className={classes.botaoSecundario}>
+        <button type="button" onClick={() => setUsandoConvite(true)} className={`${classes.botaoSecundario} h-12`}>
+          <Icone nome="convite" tamanho={18} />
           {textos.convite.recebiUmConvite}
         </button>
       )}

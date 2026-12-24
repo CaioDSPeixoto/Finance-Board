@@ -63,7 +63,7 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | O front repassa `/api/*` para a API (rewrite da Vercel) | Cookie de mesma origem sem domínio próprio | Domínio próprio |
 | Projeto Firebase de **desenvolvimento** `finance-board-c8563` para todos os testes | Nunca testar contra produção | |
 | Convite por **código ou link**, gerado só pelo dono, com o papel escolhido (editor ou leitor). O código **vale 24 horas, serve para uma pessoa e dá acesso direto**, sem aprovação | Pedido do dono: simples de usar pelo WhatsApp, e o uso único com prazo curto limita o estrago se o link vazar | Aprovação do dono depois do uso (decisão anterior, substituída), convite por e-mail |
-| Cadastro de conta só pelo link de um convite válido. Não há cadastro aberto na tela de entrar | Ninguém de fora cria conta no app | Cadastro aberto, contas criadas à mão no console |
+| Cadastro de conta só pelo link ou pelo código de um convite válido (o código é digitado em "Recebi um convite", na tela de entrar). Não há cadastro aberto | Ninguém de fora cria conta no app | Cadastro aberto, contas criadas à mão no console |
 | Com um código válido, o cadastro avisa quando o e-mail já tem conta ("entre com ela") | O link vai para alguém conhecido, e o aviso evita criar conta duplicada. Quem não tem código não consegue testar e-mails | Mensagem genérica para todo erro de cadastro |
 | Código de convite com 12 caracteres e limite de 20 tentativas por hora por origem nas rotas públicas | Torna inviável adivinhar um código ativo | 8 caracteres sem limite |
 | A tela abre na última família escolhida no aparelho, e dá para trocar, criar outras ou entrar com código em Menu > Família | Um login pode ter várias famílias | Abrir sempre a primeira da lista |

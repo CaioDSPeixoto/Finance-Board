@@ -19,9 +19,11 @@ import { BarraDeLimite } from "../componentes/BarraDeLimite";
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Icone } from "../componentes/Icone";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao } from "../componentes/Visual";
+import { VISUAL_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
-import { useTextos } from "../textos";
+import { obterMensagemDeErro, useTextos } from "../textos";
 import { deslocarMes, formatarDataCurta, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
@@ -42,15 +44,30 @@ export function Cartao() {
     setParametros({ mes: deslocarMes({ mes, deslocamento }) }, { replace: true });
   }
 
-  if (cartoes.isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
-  if (cartoes.isError) return <p className={`m-4 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(cartoes.error.message)}</p>;
-  if (!cartao) return <p className={`m-4 ${classes.alertaDeErro}`}>{textos.erros.cartao_nao_encontrado}</p>;
+  if (cartoes.isPending)
+    return (
+      <main className={classes.pagina}>
+        <EsqueletoDeLista linhas={3} />
+      </main>
+    );
+  if (cartoes.isError)
+    return (
+      <main className={classes.pagina}>
+        <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(cartoes.error.message)} aoTentarDeNovo={() => void cartoes.refetch()} />
+      </main>
+    );
+  if (!cartao)
+    return (
+      <main className={classes.pagina}>
+        <EstadoDeErro mensagem={obterMensagemDeErro({ codigo: "cartao_nao_encontrado", mensagemDoServidor: undefined })} />
+      </main>
+    );
 
   return (
     <main className={classes.pagina}>
       <header className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-1">
-          <Link to="/cartoes" aria-label={textos.cartoes.titulo} className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-texto-suave">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link to="/cartoes" aria-label={textos.geral.voltar} className={classes.botaoDeIcone}>
             <Icone nome="voltar" />
           </Link>
           <div className="min-w-0">
@@ -60,27 +77,18 @@ export function Cartao() {
         </div>
         {podeEscrever && !editando && (
           <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} text-sm`}>
-            {textos.cartoes.editarCartao}
+            <Icone nome="editar" tamanho={18} />
+            <span className="sr-only sm:not-sr-only">{textos.cartoes.editarCartao}</span>
           </button>
         )}
       </header>
       {editando ? <FormularioDeEdicao cartao={cartao} aoTerminar={() => setEditando(false)} /> : <BarraDeLimite cartao={cartao} />}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={() => irParaMes(-1)}
-          aria-label={textos.cartoes.faturaAnterior}
-          className="flex w-11 items-center justify-center rounded-full bg-superficie"
-        >
+      <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
+        <button type="button" onClick={() => irParaMes(-1)} aria-label={textos.cartoes.faturaAnterior} className={classes.botaoDeIcone}>
           <Icone nome="voltar" />
         </button>
-        <h2 className="text-lg font-bold capitalize">{formatarNomeDoMes({ mes })}</h2>
-        <button
-          type="button"
-          onClick={() => irParaMes(1)}
-          aria-label={textos.cartoes.proximaFatura}
-          className="flex w-11 items-center justify-center rounded-full bg-superficie"
-        >
+        <h2 className="font-semibold first-letter:uppercase">{textos.cartoes.faturaDoMes(formatarNomeDoMes({ mes }))}</h2>
+        <button type="button" onClick={() => irParaMes(1)} aria-label={textos.cartoes.proximaFatura} className={classes.botaoDeIcone}>
           <Icone nome="seguir" />
         </button>
       </div>
@@ -95,22 +103,22 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
   const detalhe = useFatura({ familiaId: familia.id, cartaoId: cartao.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
   const [pagando, setPagando] = useState(false);
-  if (detalhe.isPending) return <p className={classes.textoSuave}>{textos.geral.carregando}</p>;
-  if (detalhe.isError) return <p className={classes.alertaDeErro}>{textos.geral.naoFoiPossivelCarregar(detalhe.error.message)}</p>;
+  if (detalhe.isPending) return <EsqueletoDeLista linhas={3} />;
+  if (detalhe.isError) return <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(detalhe.error.message)} aoTentarDeNovo={() => void detalhe.refetch()} />;
   const { fatura, itens } = detalhe.data;
   const podePagar = familia.papel !== "leitor" && fatura.abertoCentavos > 0;
   return (
     <>
-      <section className={`${classes.cartao} flex flex-col gap-3`}>
+      <section className={`${classes.cartaoDestaque} flex flex-col gap-3`}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className={classes.textoSuave}>{fatura.abertoCentavos > 0 ? textos.cartoes.emAberto : textos.cartoes.total}</p>
-            <p className="text-3xl font-bold">{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</p>
+            <p className={classes.valorGrande}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</p>
           </div>
           <span className={`text-right ${classes.textoPequenoSuave}`}>
             <span className="block">{textos.cartoes.fechaEm(formatarDataCurta({ data: fatura.fechamento }))}</span>
             <span className="block">{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
-            <span className="block font-semibold">{textos.cartoes.situacao[fatura.situacao]}</span>
+            <span className={`mt-1 ${VISUAL_DA_SITUACAO_DA_FATURA[fatura.situacao].etiqueta}`}>{textos.cartoes.situacao[fatura.situacao]}</span>
           </span>
         </div>
         {fatura.pagoCentavos > 0 && (
@@ -122,16 +130,16 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
         )}
         {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</p>}
         {podePagar && !pagando && (
-          <button type="button" onClick={() => setPagando(true)} className={classes.botaoPrimario}>
+          <button type="button" onClick={() => setPagando(true)} className={`${classes.botaoPrimario} h-12`}>
+            <Icone nome="confirmar" />
             {textos.cartoes.pagarFatura}
           </button>
         )}
         {pagando && <FormularioDePagamento cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}
       </section>
-      <section>
-        <h2 className={classes.tituloDaSecao}>{textos.cartoes.compras}</h2>
+      <Secao titulo={textos.cartoes.compras}>
         {itens.length === 0 ? (
-          <p className={classes.textoSuave}>{textos.cartoes.nenhumaCompra}</p>
+          <EstadoVazio icone="vazio" titulo={textos.cartoes.nenhumaCompra} />
         ) : (
           <ul className="flex flex-col gap-2">
             {itens.map((item) => (
@@ -139,7 +147,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
             ))}
           </ul>
         )}
-      </section>
+      </Secao>
       <Pagamentos cartaoId={cartao.id} mes={mes} pagamentos={detalhe.data.pagamentos} />
     </>
   );
@@ -156,7 +164,8 @@ function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cart
   const ehCredito = item.tipo === "entrada";
   const conteudo = (
     <>
-      <span className="min-w-0">
+      <IconeEmCirculo icone={ehCredito ? "entrada" : item.origem === "jurosDaFatura" ? "alerta" : "saida"} tom={ehCredito ? "sucesso" : item.origem === "jurosDaFatura" ? "perigo" : "neutro"} />
+      <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{item.titulo ?? rotuloDaOrigem ?? nomeDaCategoria}</span>
         <span className={`block ${classes.textoPequenoSuave}`}>
           {formatarDataCurta({ data: item.competencia })}
@@ -174,11 +183,11 @@ function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cart
   return (
     <li className={classes.itemDeLista}>
       {podeExcluir ? (
-        <button type="button" onClick={() => setAberto(!aberto)} className="flex w-full items-center justify-between gap-3 p-4 text-left">
+        <button type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} className={`${classes.linhaClicavel} rounded-2xl`}>
           {conteudo}
         </button>
       ) : (
-        <div className="flex w-full items-center justify-between gap-3 p-4">{conteudo}</div>
+        <div className="flex w-full items-center gap-3 p-4">{conteudo}</div>
       )}
       {aberto && podeExcluir && (
         <div className={`${classes.painelInterno} flex flex-col gap-2 text-sm`}>
@@ -192,6 +201,7 @@ function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cart
             }
             className={`${classes.botaoPerigoSuave} self-start`}
           >
+            <Icone nome="lixeira" tamanho={18} />
             {textos.cartoes.excluirCompra}
           </button>
         </div>
@@ -234,6 +244,7 @@ function Pagamentos({ cartaoId, mes, pagamentos }: { cartaoId: string; mes: stri
                 }
                 className={`${classes.botaoSecundario} text-sm`}
               >
+                <Icone nome="estornar" tamanho={18} />
                 {textos.cartoes.estornar}
               </button>
             )}
@@ -300,6 +311,7 @@ function FormularioDePagamento({
             key={opcao}
             type="button"
             onClick={() => setModo(opcao)}
+            aria-pressed={modo === opcao}
             className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
           >
             {textos.cartoes.modos[opcao]}
@@ -314,11 +326,7 @@ function FormularioDePagamento({
       {diferencaCentavos > 0 && <p className={classes.situacaoAtencao}>{textos.cartoes.previaDeJuros(formatarCentavos(diferencaCentavos))}</p>}
       {diferencaCentavos < 0 && <p className={classes.situacaoAtencao}>{textos.cartoes.previaDeCredito(formatarCentavos(-diferencaCentavos))}</p>}
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
-      {pagar.error && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {pagar.error.message}
-        </p>
-      )}
+      {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={pagar.isPending || !valorValido} className={`${classes.botaoPrimario} flex-1`}>
           {pagar.isPending ? textos.geral.salvando : textos.cartoes.pagarFatura}
@@ -350,26 +358,28 @@ function FormularioDeEdicao({ cartao, aoTerminar }: { cartao: DadosDoCartao; aoT
   }
 
   return (
-    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-3`}>
-      <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.cartoes.nome} className={classes.campo} />
-      <input
-        value={titular}
-        onChange={(evento) => setTitular(evento.target.value)}
-        maxLength={60}
-        required
-        placeholder={textos.cartoes.titular}
-        className={classes.campo}
-      />
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.rotuloDoNome}
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.rotuloDoTitular}
+        <input
+          value={titular}
+          onChange={(evento) => setTitular(evento.target.value)}
+          maxLength={60}
+          required
+          placeholder={textos.cartoes.exemploDoTitular}
+          className={classes.campo}
+        />
+      </label>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.limite}
         <CampoDeValor centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
       </label>
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
-      {editar.error && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {editar.error.message}
-        </p>
-      )}
+      {editar.error && <EstadoDeErro mensagem={editar.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={editar.isPending || !nome.trim() || !titular.trim() || limiteCentavos <= 0} className={`${classes.botaoPrimario} flex-1`}>
           {editar.isPending ? textos.geral.salvando : textos.geral.salvar}

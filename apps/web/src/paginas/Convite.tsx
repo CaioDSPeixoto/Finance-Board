@@ -2,6 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ErroDaApi } from "../api/cliente";
 import { useAceitarConvite, useCadastrar, useConsultaDeConvite, useEntrar, useSair, type Usuario } from "../api/usuario";
+import { MarcaDoApp } from "../componentes/MarcaDoApp";
+import { EstadoDeErro } from "../componentes/Visual";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { guardarFamiliaEscolhida } from "../utilidades/familiaEscolhida";
@@ -68,13 +70,11 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
 
   return (
     <main className={classes.paginaCentralizada}>
-      <h1 className={classes.tituloDaPagina}>{textos.geral.nomeDoApp}</h1>
+      <MarcaDoApp />
       {consulta.isPending && <p className={classes.textoSuave}>{textos.convite.conferindo}</p>}
       {consulta.isError && (
         <div className="flex flex-col gap-3">
-          <p role="alert" className={classes.alertaDeErro}>
-            {consulta.error.message}
-          </p>
+          <EstadoDeErro mensagem={consulta.error.message} />
           <button type="button" onClick={() => navegar("/", { replace: true })} className={classes.botaoSecundario}>
             {textos.convite.irParaOInicio}
           </button>
@@ -82,15 +82,11 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
       )}
       {consulta.data && (
         <>
-          <p>{textos.convite.convidadoPara(consulta.data.familiaNome, textos.convite.papelNoConvite[consulta.data.papel])}</p>
+          <p className={`${classes.cartao} text-base`}>{textos.convite.convidadoPara(consulta.data.familiaNome, textos.convite.papelNoConvite[consulta.data.papel])}</p>
           {usuario ? (
             <div className="flex flex-col gap-3">
               <p className={`break-all ${classes.textoSuave}`}>{textos.convite.entrandoComo(usuario.email)}</p>
-              {erro && (
-                <p role="alert" className={classes.alertaDeErro}>
-                  {erro}
-                </p>
-              )}
+              {erro && <EstadoDeErro mensagem={erro} />}
               <button
                 type="button"
                 disabled={ocupado}
@@ -104,7 +100,7 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
               </button>
             </div>
           ) : (
-            <form onSubmit={aoEnviar} className="flex flex-col gap-4">
+            <form onSubmit={aoEnviar} className={`${classes.cartao} flex flex-col gap-4 p-5`}>
               <div className={classes.segmentado}>
                 {(["criar", "entrar"] as const).map((opcao) => (
                   <button
@@ -114,7 +110,8 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                       setModo(opcao);
                       setErro(null);
                     }}
-                    className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
+                    aria-pressed={modo === opcao}
+                className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
                   >
                     {opcao === "criar" ? textos.convite.criarConta : textos.convite.jaTenhoConta}
                   </button>
@@ -149,11 +146,7 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                   />
                 </label>
               )}
-              {erro && (
-                <p role="alert" className={classes.alertaDeErro}>
-                  {erro}
-                </p>
-              )}
+              {erro && <EstadoDeErro mensagem={erro} />}
               {contaCriadaSemSessao ? (
                 <button type="button" onClick={() => navegar("/entrar", { replace: true })} className={classes.botaoPrimario}>
                   {textos.convite.irParaEntrar}

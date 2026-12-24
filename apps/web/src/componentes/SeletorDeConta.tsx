@@ -7,13 +7,16 @@ export function SeletorDeConta({ contas, valor, aoMudar }: { contas: Conta[]; va
   const contasEscolhiveis = contas.filter((conta) => !conta.padrao);
   if (contasEscolhiveis.length === 0) return null;
   return (
-    <select aria-label={textos.folha.conta} value={valor} onChange={(evento) => aoMudar(evento.target.value)} className={`${classes.selecao} w-full`}>
-      <option value="">{textos.contas.padrao}</option>
-      {contasEscolhiveis.map((conta) => (
-        <option key={conta.id} value={conta.id}>
-          {conta.nome}
-        </option>
-      ))}
-    </select>
+    <label className={classes.rotuloDeCampo}>
+      {textos.folha.conta}
+      <select value={valor} onChange={(evento) => aoMudar(evento.target.value)} className={`${classes.selecao} w-full`}>
+        <option value="">{textos.contas.padrao}</option>
+        {contasEscolhiveis.map((conta) => (
+          <option key={conta.id} value={conta.id}>
+            {conta.nome}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

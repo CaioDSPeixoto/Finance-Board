@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
@@ -11,6 +11,7 @@ export function JanelaDeConfirmacao({
   ocupado,
   podeConfirmar,
   perigosa,
+  erro,
   children,
 }: {
   titulo: string;
@@ -21,21 +22,56 @@ export function JanelaDeConfirmacao({
   ocupado: boolean;
   podeConfirmar: boolean;
   perigosa: boolean;
+  erro: string | null;
   children?: ReactNode;
 }) {
   const textos = useTextos();
+  const janela = useRef<HTMLDialogElement>(null);
+  const idDoTitulo = useId();
+
+  useEffect(() => {
+    const elemento = janela.current;
+    elemento?.showModal();
+    const rolagemAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = rolagemAnterior;
+      elemento?.close();
+    };
+  }, []);
+
+  function cancelarSeLivre() {
+    if (!ocupado) aoCancelar();
+  }
+
+  function aoApertarEsc(evento: SyntheticEvent) {
+    evento.preventDefault();
+    cancelarSeLivre();
+  }
+
+  function aoClicarNoFundo(evento: MouseEvent<HTMLDialogElement>) {
+    if (evento.target === janela.current) cancelarSeLivre();
+  }
+
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-sobreposicao sm:items-center" onClick={aoCancelar}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
-        onClick={(evento) => evento.stopPropagation()}
-        className="flex w-full max-w-md flex-col gap-4 rounded-t-3xl bg-fundo p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:rounded-3xl"
-      >
-        <h2 className="text-lg font-bold">{titulo}</h2>
+    <dialog
+      ref={janela}
+      aria-labelledby={idDoTitulo}
+      onCancel={aoApertarEsc}
+      onClick={aoClicarNoFundo}
+      className="m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border-0 bg-fundo p-0 text-texto backdrop:bg-sobreposicao sm:m-auto sm:max-w-md sm:rounded-3xl"
+    >
+      <div className="flex flex-col gap-4 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <h2 id={idDoTitulo} className="text-lg font-bold">
+          {titulo}
+        </h2>
         <p className={classes.textoSuave}>{texto}</p>
         {children}
+        {erro && (
+          <p role="alert" className={classes.alertaDeErro}>
+            {erro}
+          </p>
+        )}
         <div className="flex gap-2">
           <button
             type="button"
@@ -45,11 +81,11 @@ export function JanelaDeConfirmacao({
           >
             {ocupado ? textos.geral.aguarde : rotuloDeConfirmar}
           </button>
-          <button type="button" onClick={aoCancelar} className={`${classes.botaoSecundario} flex-1`}>
+          <button type="button" disabled={ocupado} onClick={aoCancelar} className={`${classes.botaoSecundario} flex-1`}>
             {textos.geral.cancelar}
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

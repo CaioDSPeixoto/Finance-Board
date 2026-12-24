@@ -8,14 +8,19 @@
   --color-superficie: var(--cor-superficie);
   --color-superficie-alta: var(--cor-superficie-alta);
   --color-borda: var(--cor-borda);
+  --color-borda-do-campo: var(--cor-borda-do-campo);
   --color-texto: var(--cor-texto);
   --color-texto-suave: var(--cor-texto-suave);
   --color-texto-apagado: var(--cor-texto-apagado);
   --color-destaque: var(--cor-destaque);
   --color-destaque-claro: var(--cor-destaque-claro);
+  --color-destaque-fundo: var(--cor-destaque-fundo);
   --color-texto-sobre-destaque: var(--cor-texto-sobre-destaque);
+  --color-foco: var(--cor-foco);
   --color-sucesso: var(--cor-sucesso);
+  --color-sucesso-fundo: var(--cor-sucesso-fundo);
   --color-aviso: var(--cor-aviso);
+  --color-aviso-fundo: var(--cor-aviso-fundo);
   --color-perigo: var(--cor-perigo);
   --color-perigo-forte: var(--cor-perigo-forte);
   --color-perigo-fundo: var(--cor-perigo-fundo);
@@ -33,6 +38,8 @@ body {
   background-color: var(--cor-fundo);
   color: var(--cor-texto);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -49,6 +56,28 @@ body {
     min-height: 44px;
   }
 
+  button,
+  a {
+    transition:
+      background-color 150ms,
+      color 150ms,
+      opacity 150ms,
+      transform 100ms;
+  }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--cor-foco);
+    outline-offset: 2px;
+  }
+
   input[type="checkbox"] {
     width: 20px;
     height: 20px;
@@ -57,5 +86,14 @@ body {
 
   label:has(> input[type="checkbox"]) {
     min-height: 44px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
   }
 }

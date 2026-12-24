@@ -5,6 +5,8 @@ import { BarraDeLimite } from "../componentes/BarraDeLimite";
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Icone } from "../componentes/Icone";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo } from "../componentes/Visual";
+import { VISUAL_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -26,15 +28,30 @@ export function Cartoes() {
         <h1 className={classes.tituloDaPagina}>{textos.cartoes.titulo}</h1>
         {podeEscrever && !formularioAberto && (
           <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
+            <Icone nome="mais" tamanho={18} />
             {textos.geral.adicionar}
           </button>
         )}
       </header>
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
-      {cartoes.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
-      {cartoes.isError && <p className={classes.alertaDeErro}>{textos.geral.naoFoiPossivelCarregar(cartoes.error.message)}</p>}
-      {cartoes.data?.length === 0 && !formularioAberto && <p className={classes.textoSuave}>{textos.cartoes.nenhumAinda}</p>}
-      <ul className="flex flex-col gap-3">
+      {cartoes.isPending && <EsqueletoDeLista linhas={2} />}
+      {cartoes.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(cartoes.error.message)} aoTentarDeNovo={() => void cartoes.refetch()} />}
+      {cartoes.data?.length === 0 && !formularioAberto && (
+        <EstadoVazio
+          icone="cartoes"
+          titulo={textos.cartoes.nenhumAinda}
+          texto={textos.cartoes.nenhumAindaDetalhe}
+          acao={
+            podeEscrever && (
+              <button type="button" onClick={() => setFormularioAberto(true)} className={classes.botaoPrimario}>
+                <Icone nome="mais" tamanho={18} />
+                {textos.cartoes.adicionarCartao}
+              </button>
+            )
+          }
+        />
+      )}
+      <ul className="grid gap-3 md:grid-cols-2">
         {cartoes.data?.map((cartao) => (
           <ItemDeCartao key={cartao.id} cartao={cartao} />
         ))}
@@ -48,10 +65,11 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
   const fatura = cartao.faturaAPagar ?? cartao.faturaAtual;
   const rotulo = cartao.faturaAPagar ? textos.cartoes.faturaAPagar : textos.cartoes.faturaAtual;
   return (
-    <li className={classes.itemDeLista}>
-      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className="flex flex-col gap-3 p-4">
+    <li>
+      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className={`${classes.cartaoDestaque} flex h-full flex-col gap-4`}>
         <span className="flex items-center justify-between gap-3">
-          <span className="min-w-0">
+          <IconeEmCirculo icone="cartoes" tom="destaque" />
+          <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{cartao.nome}</span>
             <span className={`block ${classes.textoPequenoSuave}`}>{cartao.titular}</span>
           </span>
@@ -60,11 +78,11 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
         <span className="flex items-end justify-between gap-3">
           <span>
             <span className={`block ${classes.textoPequenoSuave}`}>{rotulo}</span>
-            <span className="block text-xl font-bold">{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</span>
+            <span className={`block ${classes.valorMedio}`}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</span>
           </span>
-          <span className={`text-right ${classes.textoPequenoSuave}`}>
-            <span className="block">{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
-            <span className="block">{textos.cartoes.situacao[fatura.situacao]}</span>
+          <span className={`flex flex-col items-end gap-1 ${classes.textoPequenoSuave}`}>
+            <span>{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
+            <span className={VISUAL_DA_SITUACAO_DA_FATURA[fatura.situacao].etiqueta}>{textos.cartoes.situacao[fatura.situacao]}</span>
           </span>
         </span>
         <BarraDeLimite cartao={cartao} />
@@ -95,17 +113,23 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
   }
 
   return (
-    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-3`}>
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <h2 className="font-semibold">{textos.cartoes.novoCartao}</h2>
-      <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.cartoes.nome} className={classes.campo} />
-      <input
-        value={titular}
-        onChange={(evento) => setTitular(evento.target.value)}
-        maxLength={60}
-        required
-        placeholder={textos.cartoes.titular}
-        className={classes.campo}
-      />
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.rotuloDoNome}
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.rotuloDoTitular}
+        <input
+          value={titular}
+          onChange={(evento) => setTitular(evento.target.value)}
+          maxLength={60}
+          required
+          placeholder={textos.cartoes.exemploDoTitular}
+          className={classes.campo}
+        />
+      </label>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.limite}
         <CampoDeValor centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
@@ -114,13 +138,9 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
         <CampoDeDia rotulo={textos.cartoes.diaDeFechamento} valor={diaDeFechamento} aoMudar={setDiaDeFechamento} />
         <CampoDeDia rotulo={textos.cartoes.diaDeVencimento} valor={diaDeVencimento} aoMudar={setDiaDeVencimento} />
       </div>
-      <p className={classes.textoPequenoSuave}>{textos.cartoes.explicacaoDosDias}</p>
+      <p className={classes.ajudaDoCampo}>{textos.cartoes.explicacaoDosDias}</p>
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
-      {criar.error && (
-        <p role="alert" className={classes.alertaDeErro}>
-          {criar.error.message}
-        </p>
-      )}
+      {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={criar.isPending || !nome.trim() || !titular.trim() || limiteCentavos <= 0 || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
           {criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}

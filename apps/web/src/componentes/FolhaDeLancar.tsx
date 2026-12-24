@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react";
 import {
   useCartoes,
   useCategorias,
@@ -19,6 +19,7 @@ import { useTextos } from "../textos";
 import { obterHojeNoFuso, obterMesDaData, somarDias } from "../utilidades/datas";
 import { formatarCentavos, obterSimboloDaMoeda } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
+import { Icone } from "./Icone";
 import { SeletorDeConta } from "./SeletorDeConta";
 
 const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
@@ -62,6 +63,27 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const cartaoEscolhido = cartoes.data?.find((cartao) => cartao.id === cartaoId);
   const faltaNomeDoFixo = repeteTodoMes && !noCartao && !titulo.trim();
   const diaDoVencimento = Number(vencimento.slice(8));
+  const janela = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const elemento = janela.current;
+    elemento?.showModal();
+    const rolagemAnterior = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = rolagemAnterior;
+      elemento?.close();
+    };
+  }, []);
+
+  function aoApertarEsc(evento: SyntheticEvent) {
+    evento.preventDefault();
+    aoFechar();
+  }
+
+  function aoClicarNoFundo(evento: MouseEvent<HTMLDialogElement>) {
+    if (evento.target === janela.current) aoFechar();
+  }
 
   function trocarTipo(novoTipo: "despesa" | "entrada") {
     setTipo(novoTipo);
@@ -162,13 +184,24 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const rotuloDoSalvar = ocupado ? textos.geral.salvando : lancamentoCriado ? textos.folha.tentarPagarDeNovo : textos.geral.salvar;
 
   return (
-    <div className="fixed inset-0 z-30 flex items-end bg-sobreposicao" onClick={aoFechar}>
+    <dialog
+      ref={janela}
+      aria-label={textos.navegacao.novoLancamento}
+      onCancel={aoApertarEsc}
+      onClick={aoClicarNoFundo}
+      className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-borda bg-fundo p-0 text-texto backdrop:bg-sobreposicao md:m-auto md:max-w-xl md:rounded-3xl"
+    >
       <form
         onSubmit={aoSalvar}
-        onClick={(evento) => evento.stopPropagation()}
-        className="mx-auto flex max-h-[92dvh] w-full max-w-xl flex-col gap-4 overflow-y-auto rounded-t-3xl bg-fundo p-4 pb-[calc(2rem+env(safe-area-inset-bottom))]"
+        className="flex flex-col gap-4 p-4 pb-[calc(2rem+env(safe-area-inset-bottom))] md:p-6"
       >
-        <div className="mx-auto h-1.5 w-12 rounded-full bg-superficie-alta" />
+        <div className="mx-auto h-1.5 w-12 rounded-full bg-superficie-alta md:hidden" />
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-bold">{textos.navegacao.novoLancamento}</h2>
+          <button type="button" onClick={aoFechar} aria-label={textos.geral.fechar} className={classes.botaoDeIcone}>
+            <Icone nome="fechar" />
+          </button>
+        </div>
         <fieldset disabled={lancamentoCriado !== null} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <div className={classes.segmentado}>
             {(["despesa", "entrada"] as const).map((opcao) => (
@@ -176,13 +209,14 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                 key={opcao}
                 type="button"
                 onClick={() => trocarTipo(opcao)}
+                aria-pressed={tipo === opcao}
                 className={`${classes.opcaoDoSegmentado} ${tipo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
               >
                 {opcao === "despesa" ? textos.geral.gasto : textos.geral.entrada}
               </button>
             ))}
           </div>
-          <div className="flex items-baseline gap-2">
+          <div className={`${classes.cartao} flex items-baseline gap-2`}>
             <span className="text-xl text-texto-suave">{obterSimboloDaMoeda()}</span>
             <CampoDeValor centavos={centavos} aoMudar={setCentavos} tamanho="grande" />
           </div>
@@ -192,6 +226,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                 key={categoria.id}
                 type="button"
                 onClick={() => setCategoriaId(categoriaId === categoria.id ? undefined : categoria.id)}
+                aria-pressed={categoriaId === categoria.id}
                 className={`${classes.chip} ${categoriaId === categoria.id ? classes.chipAtivo : classes.chipInativo}`}
               >
                 {categoria.nome}
@@ -214,33 +249,37 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
             )}
           </div>
           {tipo === "despesa" && (cartoes.data?.length ?? 0) > 0 && (
-            <div className="flex gap-2">
-              <select
-                aria-label={textos.folha.pagarCom}
-                value={cartaoId}
-                onChange={(evento) => trocarFormaDePagamento(evento.target.value)}
-                className={`${classes.selecao} min-w-0 flex-1`}
-              >
-                <option value="">{textos.folha.contaOuDinheiro}</option>
-                {cartoes.data?.map((cartao) => (
-                  <option key={cartao.id} value={cartao.id}>
-                    {cartao.nome}
-                  </option>
-                ))}
-              </select>
-              {noCartao && (
+            <div className="flex items-end gap-2">
+              <label className={`${classes.rotuloDeCampo} min-w-0 flex-1`}>
+                {textos.folha.pagarCom}
                 <select
-                  aria-label={textos.folha.parcelas}
-                  value={parcelas}
-                  onChange={(evento) => setParcelas(Number(evento.target.value))}
-                  className={classes.selecao}
+                  value={cartaoId}
+                  onChange={(evento) => trocarFormaDePagamento(evento.target.value)}
+                  className={`${classes.selecao} w-full`}
                 >
-                  {OPCOES_DE_PARCELAS.map((quantidade) => (
-                    <option key={quantidade} value={quantidade}>
-                      {textos.folha.rotuloDaParcela(quantidade)}
+                  <option value="">{textos.folha.contaOuDinheiro}</option>
+                  {cartoes.data?.map((cartao) => (
+                    <option key={cartao.id} value={cartao.id}>
+                      {cartao.nome}
                     </option>
                   ))}
                 </select>
+              </label>
+              {noCartao && (
+                <label className={classes.rotuloDeCampo}>
+                  {textos.folha.parcelas}
+                  <select
+                    value={parcelas}
+                    onChange={(evento) => setParcelas(Number(evento.target.value))}
+                    className={classes.selecao}
+                  >
+                    {OPCOES_DE_PARCELAS.map((quantidade) => (
+                      <option key={quantidade} value={quantidade}>
+                        {textos.folha.rotuloDaParcela(quantidade)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               )}
             </div>
           )}
@@ -253,12 +292,13 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                   setVencimento(opcao.data);
                   setOutraData(false);
                 }}
+                aria-pressed={!outraData && vencimento === opcao.data}
                 className={`${classes.chip} ${!outraData && vencimento === opcao.data ? classes.chipAtivo : classes.chipInativo}`}
               >
                 {opcao.rotulo}
               </button>
             ))}
-            <button type="button" onClick={() => setOutraData(true)} className={`${classes.chip} ${outraData ? classes.chipAtivo : classes.chipInativo}`}>
+            <button type="button" onClick={() => setOutraData(true)} aria-pressed={outraData} className={`${classes.chip} ${outraData ? classes.chipAtivo : classes.chipInativo}`}>
               {textos.folha.outraData}
             </button>
             {outraData && (
@@ -271,13 +311,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
               />
             )}
           </div>
-          <input
-            value={titulo}
-            onChange={(evento) => setTitulo(evento.target.value)}
-            maxLength={120}
-            placeholder={repeteTodoMes && !noCartao ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
-            className={classes.campo}
-          />
+          <label className={classes.rotuloDeCampo}>
+            {repeteTodoMes && !noCartao ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
+            <input value={titulo} onChange={(evento) => setTitulo(evento.target.value)} maxLength={120} className={classes.campo} />
+          </label>
           {!noCartao && (
             <>
               <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
@@ -312,9 +349,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
           </p>
         )}
         <button type="submit" disabled={ocupado || centavos <= 0 || faltaNomeDoFixo} className={`${classes.botaoPrimario} h-14 text-base`}>
+          <Icone nome="confirmar" />
           {rotuloDoSalvar}
         </button>
       </form>
-    </div>
+    </dialog>
   );
 }

@@ -8,8 +8,8 @@ export function CabecalhoDeSubpagina({ titulo, acao, voltarPara = "/menu" }: { t
   const textos = useTextos();
   return (
     <header className="flex items-center justify-between gap-3">
-      <div className="flex min-w-0 items-center gap-1">
-        <Link to={voltarPara} aria-label={textos.geral.voltar} className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-texto-suave">
+      <div className="flex min-w-0 items-center gap-3">
+        <Link to={voltarPara} aria-label={textos.geral.voltar} className={classes.botaoDeIcone}>
           <Icone nome="voltar" />
         </Link>
         <h1 className={`${classes.tituloDaPagina} truncate`}>{titulo}</h1>

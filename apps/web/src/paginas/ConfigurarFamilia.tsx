@@ -15,7 +15,9 @@ import {
 } from "../api/financeiro";
 import { useUsuarioAtual } from "../api/usuario";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
+import { Icone } from "../componentes/Icone";
 import { JanelaDeConfirmacao } from "../componentes/JanelaDeConfirmacao";
+import { EsqueletoDeLista, EstadoDeErro, IconeEmCirculo } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -24,6 +26,7 @@ import { formatarDataEHora } from "../utilidades/datas";
 type PapelConvidavel = Convite["papel"];
 
 const PAPEIS_CONVIDAVEIS: readonly PapelConvidavel[] = ["editor", "leitor"];
+const TAMANHO_MAXIMO_DO_NOME_DA_FAMILIA = 60;
 
 export function ConfigurarFamilia() {
   const textos = useTextos();
@@ -33,7 +36,7 @@ export function ConfigurarFamilia() {
     <main className={classes.pagina}>
       <div>
         <CabecalhoDeSubpagina titulo={textos.familia.configurarTitulo} voltarPara="/familia" />
-        <p className={classes.subtituloDaPagina}>{textos.familia.voceE[familia.papel]}</p>
+        <p className={`mt-2 ${classes.subtituloDaPagina}`}>{textos.familia.voceE[familia.papel]}</p>
       </div>
       {ehDono ? <NomeDaFamilia /> : <p className={`${classes.cartao} text-lg font-semibold`}>{familia.nome}</p>}
       <Membros />
@@ -62,7 +65,7 @@ function NomeDaFamilia() {
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-2`}>
       <label className={classes.rotuloDeCampo}>
         {textos.familia.nomeDaFamilia}
-        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={TAMANHO_MAXIMO_DO_NOME_DA_FAMILIA} required className={classes.campo} />
       </label>
       {mudou && (
         <button type="submit" disabled={renomear.isPending} className={classes.botaoPrimario}>
@@ -83,14 +86,15 @@ function Membros() {
   return (
     <section>
       <h2 className={classes.tituloDaSecao}>{textos.familia.membros}</h2>
-      {membros.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
-      {membros.isError && <p className={classes.alertaDeErro}>{membros.error.message}</p>}
-      <ul className="flex flex-col gap-2">
+      {membros.isPending && <EsqueletoDeLista linhas={2} />}
+      {membros.isError && <EstadoDeErro mensagem={membros.error.message} aoTentarDeNovo={() => void membros.refetch()} />}
+      <ul className={classes.listaAgrupada}>
         {membros.data?.map((membro) => {
           const podeMexer = ehDono && membro.papel !== "dono";
           const conteudo = (
             <>
-              <span className="min-w-0 break-all">
+              <IconeEmCirculo icone="familia" tom={membro.papel === "dono" ? "destaque" : "neutro"} tamanho="pequeno" />
+              <span className="min-w-0 flex-1 break-all">
                 {membro.email || textos.geral.semEmail}
                 {membro.ehVoce && <span className="text-texto-suave"> {textos.geral.voce}</span>}
               </span>
@@ -103,12 +107,12 @@ function Membros() {
                 <button
                   type="button"
                   onClick={() => setMembroEscolhido(membro)}
-                  className={`${classes.itemDeLista} flex w-full items-center justify-between gap-3 p-4 text-left`}
+                  className={classes.linhaClicavel}
                 >
                   {conteudo}
                 </button>
               ) : (
-                <div className={`${classes.itemDeLista} flex items-center justify-between gap-3 p-4`}>{conteudo}</div>
+                <div className="flex items-center gap-3 p-4">{conteudo}</div>
               )}
             </li>
           );
@@ -127,21 +131,28 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   const [papel, setPapel] = useState<PapelConvidavel>(membro.papel === "leitor" ? "leitor" : "editor");
   const [removendo, setRemovendo] = useState(false);
 
-  function aoFalhar(erro: Error) {
-    mostrarAviso({ texto: erro.message });
-  }
-
   if (removendo) {
     return (
       <JanelaDeConfirmacao
         titulo={textos.familia.removerMembroTitulo}
-        texto={textos.familia.confirmarRemover(membro.email)}
+        texto={textos.familia.confirmarRemover(membro.email || textos.geral.semEmail)}
         rotuloDeConfirmar={textos.familia.remover}
-        aoConfirmar={() => remover.mutate({ membroUid: membro.uid, saindo: false }, { onSuccess: aoFechar, onError: aoFalhar })}
+        aoConfirmar={() =>
+          remover.mutate(
+            { membroUid: membro.uid, saindo: false },
+            {
+              onSuccess: () => {
+                mostrarAviso({ texto: textos.familia.membroRemovido });
+                aoFechar();
+              },
+            },
+          )
+        }
         aoCancelar={aoFechar}
         ocupado={remover.isPending}
         podeConfirmar
         perigosa
+        erro={remover.error?.message ?? null}
       />
     );
   }
@@ -151,14 +162,16 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
       titulo={membro.email || textos.geral.semEmail}
       texto={textos.familia.explicacaoDoPapel}
       rotuloDeConfirmar={textos.familia.salvarPapel}
-      aoConfirmar={() => mudarPapel.mutate({ membroUid: membro.uid, papel }, { onSuccess: aoFechar, onError: aoFalhar })}
+      aoConfirmar={() => mudarPapel.mutate({ membroUid: membro.uid, papel }, { onSuccess: aoFechar })}
       aoCancelar={aoFechar}
       ocupado={mudarPapel.isPending}
       podeConfirmar={papel !== membro.papel}
       perigosa={false}
+      erro={mudarPapel.error?.message ?? null}
     >
       <EscolhaDePapel papel={papel} aoMudar={setPapel} />
       <button type="button" onClick={() => setRemovendo(true)} className={classes.botaoPerigoSuave}>
+        <Icone nome="lixeira" tamanho={18} />
         {textos.familia.removerDaFamilia}
       </button>
     </JanelaDeConfirmacao>
@@ -174,7 +187,8 @@ function EscolhaDePapel({ papel, aoMudar }: { papel: PapelConvidavel; aoMudar: (
           key={opcao}
           type="button"
           onClick={() => aoMudar(opcao)}
-          className={`flex-1 rounded-xl p-2 text-sm ${papel === opcao ? classes.chipAtivo : classes.chipInativo}`}
+          aria-pressed={papel === opcao}
+          className={`flex-1 rounded-xl border p-2 text-sm ${papel === opcao ? classes.chipAtivo : classes.chipInativo}`}
         >
           <span className="block font-semibold">{textos.papeis[opcao]}</span>
           <span className="block text-xs">{textos.papeis.descricoes[opcao]}</span>
@@ -195,7 +209,7 @@ function Convites() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className={`${classes.tituloDaSecao} mb-0`}>{textos.familia.convidarAlguem}</h2>
+      <h2 className={classes.tituloDaSecaoSemMargem}>{textos.familia.convidarAlguem}</h2>
       <p className={classes.textoSuave}>{textos.familia.explicacaoDoConvite}</p>
       <EscolhaDePapel papel={papel} aoMudar={setPapel} />
       <button
@@ -204,13 +218,14 @@ function Convites() {
         onClick={() =>
           gerar.mutate({ papel }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
         }
-        className={classes.botaoPrimario}
+        className={`${classes.botaoPrimario} h-12`}
       >
+        <Icone nome="convite" tamanho={18} />
         {gerar.isPending ? textos.familia.gerando : textos.familia.gerarConvite}
       </button>
       {lista.length > 0 && (
         <>
-          <h3 className={`${classes.tituloDaSecao} mb-0 mt-2`}>{textos.familia.convitesAtivos}</h3>
+          <h3 className={`${classes.tituloDaSecaoSemMargem} mt-2`}>{textos.familia.convitesAtivos}</h3>
           <ul className="flex flex-col gap-2">
             {lista.map((convite) => (
               <CartaoDeConvite key={convite.codigo} convite={convite} novo={convite.codigo === codigoNovo} />
@@ -260,10 +275,12 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
       <p className={`break-all ${classes.textoPequenoSuave}`}>{link}</p>
       <p className={classes.textoPequenoSuave}>{textos.familia.valeAte(formatarDataEHora({ instante: convite.expiraEm }))}</p>
       <button type="button" onClick={compartilhar} className={classes.botaoPrimario}>
+        <Icone nome="compartilhar" tamanho={18} />
         {textos.familia.compartilhar}
       </button>
       <div className="flex gap-2">
         <button type="button" onClick={() => copiar({ texto: link, aviso: textos.familia.linkCopiado })} className={`${classes.botaoSecundario} flex-1 text-sm`}>
+          <Icone nome="copiar" tamanho={18} />
           {textos.familia.copiarLink}
         </button>
         <button
@@ -271,10 +288,12 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
           onClick={() => copiar({ texto: convite.codigo, aviso: textos.familia.codigoCopiado })}
           className={`${classes.botaoSecundario} flex-1 text-sm`}
         >
+          <Icone nome="copiar" tamanho={18} />
           {textos.familia.copiarCodigo}
         </button>
       </div>
       <button type="button" onClick={() => setExcluindo(true)} className={`${classes.botaoPerigoSuave} text-sm`}>
+        <Icone nome="lixeira" tamanho={18} />
         {textos.familia.excluirConvite}
       </button>
       {excluindo && (
@@ -286,16 +305,21 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
             cancelar.mutate(
               { codigo: convite.codigo },
               {
-                onSuccess: () => mostrarAviso({ texto: textos.familia.conviteExcluido }),
-                onError: (erro) => mostrarAviso({ texto: erro.message }),
-                onSettled: () => setExcluindo(false),
+                onSuccess: () => {
+                  mostrarAviso({ texto: textos.familia.conviteExcluido });
+                  setExcluindo(false);
+                },
               },
             )
           }
-          aoCancelar={() => setExcluindo(false)}
+          aoCancelar={() => {
+            cancelar.reset();
+            setExcluindo(false);
+          }}
           ocupado={cancelar.isPending}
           podeConfirmar
           perigosa
+          erro={cancelar.error?.message ?? null}
         />
       )}
     </li>
@@ -304,7 +328,7 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
 
 function ZonaDeSaida() {
   const textos = useTextos();
-  const { familia, escolherFamilia, mostrarAviso } = useFamiliaAtual();
+  const { familia, escolherFamilia } = useFamiliaAtual();
   const navegar = useNavigate();
   const usuario = useUsuarioAtual();
   const familias = useFamilias();
@@ -323,13 +347,10 @@ function ZonaDeSaida() {
     navegar("/", { replace: true });
   }
 
-  function aoFalhar(erro: Error) {
-    mostrarAviso({ texto: erro.message });
-  }
-
   return (
     <section className="mt-4 border-t border-borda pt-4">
-      <button type="button" onClick={() => setConfirmando(true)} className={`${classes.botaoPerigoSuave} w-full`}>
+      <button type="button" onClick={() => setConfirmando(true)} className={`${classes.botaoPerigoSuave} h-12 w-full`}>
+        <Icone nome={ehDono ? "lixeira" : "sair"} tamanho={18} />
         {ehDono ? textos.familia.excluirFamilia : textos.familia.sairDaFamilia}
       </button>
       {confirmando && (
@@ -339,16 +360,19 @@ function ZonaDeSaida() {
           rotuloDeConfirmar={ehDono ? textos.geral.excluir : textos.familia.sair}
           aoConfirmar={() =>
             ehDono
-              ? excluir.mutate({ nome: nomeDigitado }, { onSuccess: irParaOutraFamilia, onError: aoFalhar })
-              : meuUid && sair.mutate({ membroUid: meuUid, saindo: true }, { onSuccess: irParaOutraFamilia, onError: aoFalhar })
+              ? excluir.mutate({ nome: nomeDigitado }, { onSuccess: irParaOutraFamilia })
+              : meuUid && sair.mutate({ membroUid: meuUid, saindo: true }, { onSuccess: irParaOutraFamilia })
           }
           aoCancelar={() => {
+            excluir.reset();
+            sair.reset();
             setConfirmando(false);
             setNomeDigitado("");
           }}
           ocupado={excluir.isPending || sair.isPending}
           podeConfirmar={ehDono ? nomeConfere : Boolean(meuUid)}
           perigosa
+          erro={(excluir.error ?? sair.error)?.message ?? null}
         >
           {ehDono && (
             <input

@@ -13,6 +13,8 @@ import { useTextos, type Textos } from "../textos";
 import { formatarDataCurta, obterHojeNoFuso, somarDias } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
+import { Icone } from "./Icone";
+import { IconeEmCirculo, type TomVisual } from "./Visual";
 
 export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lancamento; categorias: Categoria[] }) {
   const textos = useTextos();
@@ -68,8 +70,14 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
 
   return (
     <li className={classes.itemDeLista}>
-      <button type="button" onClick={() => setAberta((valor) => !valor)} className="flex w-full items-center justify-between gap-3 p-3 text-left">
-        <span className="min-w-0">
+      <button
+        type="button"
+        onClick={() => setAberta((valor) => !valor)}
+        aria-expanded={aberta}
+        className={`${classes.linhaClicavel} rounded-2xl`}
+      >
+        <IconeEmCirculo icone={ehEntrada ? "entrada" : "saida"} tom={situacao.tom} />
+        <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{lancamento.titulo ?? nomeDaCategoria}</span>
           <span className={`block ${classes.textoPequenoSuave}`}>
             {formatarDataCurta({ data: lancamento.vencimento })}
@@ -83,7 +91,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
           <span className={`block font-semibold ${ehEntrada ? classes.valorDeEntrada : classes.valorDeSaida}`}>
             {ehEntrada ? textos.formato.sinalDeEntrada : textos.formato.sinalDeSaida} {formatarCentavos(lancamento.valorCentavos)}
           </span>
-          <span className={`block text-xs ${situacao.classe}`}>{situacao.texto}</span>
+          <span className={`mt-1 ${situacao.classe}`}>{situacao.texto}</span>
         </span>
       </button>
       {aberta && podeEscrever && (
@@ -103,6 +111,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               onClick={aoTocarEmPagar}
               className={`${classes.botaoPrimario} text-sm`}
             >
+              <Icone nome="confirmar" tamanho={18} />
               {rotuloDoPagar}
             </button>
           )}
@@ -123,6 +132,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               }
               className={`${classes.botaoSecundario} text-sm`}
             >
+              <Icone nome="estornar" tamanho={18} />
               {textos.linha.estornar}
             </button>
           )}
@@ -141,6 +151,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
                 onClick={() => executar(() => adiar.mutateAsync({ lancamentoId: lancamento.id, vencimento: novoVencimento }))}
                 className={`${classes.botaoSecundario} text-sm`}
               >
+                <Icone nome="calendario" tamanho={18} />
                 {textos.linha.adiar}
               </button>
             </span>
@@ -152,6 +163,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               onClick={() => executar(() => excluir.mutateAsync({ lancamentoId: lancamento.id }))}
               className={`${classes.botaoPerigoSuave} text-sm`}
             >
+              <Icone nome="lixeira" tamanho={18} />
               {textos.geral.excluir}
             </button>
           )}
@@ -161,10 +173,10 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   );
 }
 
-function obterSituacao({ lancamento, hoje, textos }: { lancamento: Lancamento; hoje: string; textos: Textos }): { texto: string; classe: string } {
-  if (lancamento.quitado) return { texto: lancamento.tipo === "entrada" ? textos.linha.recebido : textos.linha.pago, classe: classes.situacaoQuitada };
-  if (lancamento.pagoCentavos > 0) return { texto: textos.linha.parcial(formatarCentavos(lancamento.abertoCentavos)), classe: classes.situacaoAtencao };
-  if (lancamento.vencimento < hoje) return { texto: textos.linha.vencido, classe: classes.situacaoVencida };
-  if (lancamento.vencimento === hoje) return { texto: textos.linha.venceHoje, classe: classes.situacaoAtencao };
-  return { texto: textos.linha.emAberto, classe: classes.situacaoNeutra };
+function obterSituacao({ lancamento, hoje, textos }: { lancamento: Lancamento; hoje: string; textos: Textos }): { texto: string; classe: string; tom: TomVisual } {
+  if (lancamento.quitado) return { texto: lancamento.tipo === "entrada" ? textos.linha.recebido : textos.linha.pago, classe: classes.etiquetaSucesso, tom: "sucesso" };
+  if (lancamento.pagoCentavos > 0) return { texto: textos.linha.parcial(formatarCentavos(lancamento.abertoCentavos)), classe: classes.etiquetaAviso, tom: "aviso" };
+  if (lancamento.vencimento < hoje) return { texto: textos.linha.vencido, classe: classes.etiquetaPerigo, tom: "perigo" };
+  if (lancamento.vencimento === hoje) return { texto: textos.linha.venceHoje, classe: classes.etiquetaAviso, tom: "aviso" };
+  return { texto: textos.linha.emAberto, classe: classes.etiquetaNeutra, tom: lancamento.tipo === "entrada" ? "sucesso" : "neutro" };
 }

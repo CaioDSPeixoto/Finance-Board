@@ -4,14 +4,19 @@ export type Cores = {
   superficie: string;
   superficieAlta: string;
   borda: string;
+  bordaDoCampo: string;
   texto: string;
   textoSuave: string;
   textoApagado: string;
   destaque: string;
   destaqueClaro: string;
+  destaqueFundo: string;
   textoSobreDestaque: string;
+  foco: string;
   sucesso: string;
+  sucessoFundo: string;
   aviso: string;
+  avisoFundo: string;
   perigo: string;
   perigoForte: string;
   perigoFundo: string;
@@ -20,24 +25,29 @@ export type Cores = {
 };
 
 export const CORES_PADRAO: Cores = {
-  fundo: "#0f172a",
-  fundoProfundo: "#020617",
-  superficie: "#1e293b",
-  superficieAlta: "#334155",
-  borda: "#334155",
-  texto: "#e2e8f0",
-  textoSuave: "#94a3b8",
-  textoApagado: "#64748b",
-  destaque: "#0ea5e9",
-  destaqueClaro: "#7dd3fc",
-  textoSobreDestaque: "#020617",
-  sucesso: "#6ee7b7",
-  aviso: "#fcd34d",
-  perigo: "#fca5a5",
-  perigoForte: "#dc2626",
-  perigoFundo: "#450a0a",
-  textoSobrePerigo: "#fee2e2",
-  sobreposicao: "rgb(0 0 0 / 0.6)",
+  fundo: "#0b1220",
+  fundoProfundo: "#070c16",
+  superficie: "#131d2f",
+  superficieAlta: "#1d2a40",
+  borda: "#26354f",
+  bordaDoCampo: "#5a6d8c",
+  texto: "#eef2f8",
+  textoSuave: "#a3b1c6",
+  textoApagado: "#8d9bb2",
+  destaque: "#2f6fe4",
+  destaqueClaro: "#9cc0ff",
+  destaqueFundo: "#16284a",
+  textoSobreDestaque: "#ffffff",
+  foco: "#9cc0ff",
+  sucesso: "#4ade9a",
+  sucessoFundo: "#0f2e24",
+  aviso: "#fbbf47",
+  avisoFundo: "#33270d",
+  perigo: "#ff8a8a",
+  perigoForte: "#c42634",
+  perigoFundo: "#3b1218",
+  textoSobrePerigo: "#ffe4e6",
+  sobreposicao: "rgb(3 6 12 / 0.72)",
 };
 
 export function aplicarCores({ cores }: { cores: Cores }): void {

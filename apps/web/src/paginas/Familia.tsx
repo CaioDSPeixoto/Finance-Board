@@ -4,6 +4,7 @@ import { useFamilias, useMembros } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeCodigoDeConvite } from "../componentes/CampoDeCodigoDeConvite";
 import { Icone } from "../componentes/Icone";
+import { IconeEmCirculo, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -34,10 +35,10 @@ export function Familia() {
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.familia.titulo} />
 
-      <section>
-        <h2 className={classes.tituloDaSecao}>{textos.familia.atual}</h2>
-        <Link to="/familia/configurar" className={`${classes.cartao} flex items-center justify-between gap-3`}>
-          <span className="min-w-0">
+      <Secao titulo={textos.familia.atual}>
+        <Link to="/familia/configurar" className={`${classes.cartaoDestaque} flex items-center gap-3`}>
+          <IconeEmCirculo icone="familia" tom="destaque" />
+          <span className="min-w-0 flex-1">
             <span className="block truncate text-lg font-semibold">{familia.nome}</span>
             <span className={`block ${classes.textoPequenoSuave}`}>
               {textos.papeis[familia.papel]}
@@ -49,12 +50,11 @@ export function Familia() {
             <Icone nome="seguir" tamanho={18} />
           </span>
         </Link>
-      </section>
+      </Secao>
 
       {outrasFamilias.length > 0 && (
-        <section>
-          <h2 className={classes.tituloDaSecao}>{textos.familia.outras}</h2>
-          <ul className="flex flex-col gap-2">
+        <Secao titulo={textos.familia.outras}>
+          <ul className={classes.listaAgrupada}>
             {outrasFamilias.map((item) => (
               <li key={item.id}>
                 <button
@@ -63,9 +63,10 @@ export function Familia() {
                     escolherFamilia(item.id);
                     mostrarAviso({ texto: textos.familia.trocouPara(item.nome) });
                   }}
-                  className={`${classes.itemDeLista} flex w-full items-center justify-between gap-3 p-4 text-left`}
+                  className={classes.linhaClicavel}
                 >
-                  <span className="min-w-0">
+                  <IconeEmCirculo icone="familia" tom="neutro" tamanho="pequeno" />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{item.nome}</span>
                     <span className={`block ${classes.textoPequenoSuave}`}>{textos.papeis[item.papel]}</span>
                   </span>
@@ -74,11 +75,12 @@ export function Familia() {
               </li>
             ))}
           </ul>
-        </section>
+        </Secao>
       )}
 
       <section className="flex flex-col gap-2">
-        <button type="button" onClick={() => setCriandoNova(true)} className={classes.botaoSecundario}>
+        <button type="button" onClick={() => setCriandoNova(true)} className={`${classes.botaoSecundario} h-12`}>
+          <Icone nome="mais" tamanho={18} />
           {textos.familia.criarNovaFamilia}
         </button>
         {usandoCodigo ? (
@@ -87,7 +89,8 @@ export function Familia() {
             <CampoDeCodigoDeConvite />
           </div>
         ) : (
-          <button type="button" onClick={() => setUsandoCodigo(true)} className={classes.botaoSecundario}>
+          <button type="button" onClick={() => setUsandoCodigo(true)} className={`${classes.botaoSecundario} h-12`}>
+            <Icone nome="convite" tamanho={18} />
             {textos.familia.entrarComCodigo}
           </button>
         )}

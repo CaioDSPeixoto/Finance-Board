@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
-import { Icone } from "../componentes/Icone";
+import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
+import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao, type TomVisual } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -14,51 +15,75 @@ export function Inicio() {
   const { familia } = useFamiliaAtual();
   const resumo = useResumo({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
-  if (resumo.isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
-  if (resumo.isError) return <p className={`m-4 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(resumo.error.message)}</p>;
-  const dados = resumo.data;
+
   return (
     <main className={classes.pagina}>
       <header>
         <p className={classes.subtituloDaPagina}>{familia.nome}</p>
         <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
       </header>
-      <Link to="/contas" className={`${classes.cartao} flex items-end justify-between gap-3`}>
-        <span>
-          <span className={`block ${classes.textoSuave}`}>{textos.inicio.saldo}</span>
-          <span className="block text-3xl font-bold">{formatarCentavos(dados.saldoTotalCentavos)}</span>
-        </span>
-        <span className="flex items-center text-sm text-destaque-claro">
-          {textos.inicio.verContas}
-          <Icone nome="seguir" tamanho={18} />
-        </span>
-      </Link>
-      <ResumoDoMes mes={dados.mes} />
-      <section className="grid grid-cols-3 gap-2">
-        <Indicador
-          rotulo={textos.inicio.vencidos}
-          valor={formatarCentavos(dados.vencidos.totalCentavos)}
-          detalhe={textos.inicio.quantidadeDeContas(dados.vencidos.quantidade)}
-          alerta={dados.vencidos.quantidade > 0}
-        />
-        <Indicador rotulo={textos.inicio.aPagarEm7Dias} valor={formatarCentavos(dados.aPagarNosProximosDiasCentavos)} detalhe="" alerta={false} />
-        <Indicador rotulo={textos.inicio.aReceberEm7Dias} valor={formatarCentavos(dados.aReceberNosProximosDiasCentavos)} detalhe="" alerta={false} />
-      </section>
-      <section>
-        <h2 className={classes.tituloDaSecao}>{textos.inicio.proximosVencimentos}</h2>
-        {dados.proximosVencimentos.length === 0 && dados.faturasAPagar.length === 0 ? (
-          <p className={classes.textoSuave}>{textos.inicio.nadaVencendo}</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {dados.faturasAPagar.map((fatura) => (
-              <LinhaDeFatura key={fatura.id} fatura={fatura} />
-            ))}
-            {dados.proximosVencimentos.map((lancamento) => (
-              <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
-            ))}
-          </ul>
-        )}
-      </section>
+      {resumo.isPending && <EsqueletoDeLista linhas={4} />}
+      {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
+      {resumo.data && (
+        <>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Link to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
+              <span className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-2 text-sm font-medium text-texto-suave">
+                  <Icone nome="carteira" tamanho={18} />
+                  {textos.inicio.saldo}
+                </span>
+                <span className="flex items-center gap-1 text-sm font-medium text-destaque-claro">
+                  {textos.inicio.verContas}
+                  <Icone nome="seguir" tamanho={16} />
+                </span>
+              </span>
+              <span className={`block ${classes.valorGrande} ${resumo.data.saldoTotalCentavos < 0 ? classes.valorDeFalta : ""}`}>
+                {formatarCentavos(resumo.data.saldoTotalCentavos)}
+              </span>
+              <span className={`mt-auto flex items-center justify-between gap-3 border-t border-borda pt-3 ${classes.textoSuave}`}>
+                <span>{textos.inicio.saldoPrevisto}</span>
+                <span className={`font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
+                  {formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}
+                </span>
+              </span>
+            </Link>
+            <ResumoDoMes mes={resumo.data.mes} />
+          </div>
+          <section aria-label={textos.inicio.indicadores} className="grid gap-2 sm:grid-cols-3 md:gap-3">
+            <Indicador
+              icone="alerta"
+              rotulo={textos.inicio.vencidos}
+              valor={formatarCentavos(resumo.data.vencidos.totalCentavos)}
+              detalhe={textos.inicio.quantidadeDeContas(resumo.data.vencidos.quantidade)}
+              tom={resumo.data.vencidos.quantidade > 0 ? "perigo" : "neutro"}
+            />
+            <Indicador icone="saida" rotulo={textos.inicio.aPagarEm7Dias} valor={formatarCentavos(resumo.data.aPagarNosProximosDiasCentavos)} tom="aviso" />
+            <Indicador icone="entrada" rotulo={textos.inicio.aReceberEm7Dias} valor={formatarCentavos(resumo.data.aReceberNosProximosDiasCentavos)} tom="sucesso" />
+          </section>
+          <Secao
+            titulo={textos.inicio.proximosVencimentos}
+            acao={
+              <Link to="/lancamentos" className={`${classes.linkDeAcao} -mt-3`}>
+                {textos.inicio.verTodos}
+              </Link>
+            }
+          >
+            {resumo.data.proximosVencimentos.length === 0 && resumo.data.faturasAPagar.length === 0 ? (
+              <EstadoVazio icone="confirmar" titulo={textos.inicio.nadaVencendo} texto={textos.inicio.nadaVencendoDetalhe} />
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {resumo.data.faturasAPagar.map((fatura) => (
+                  <LinhaDeFatura key={fatura.id} fatura={fatura} />
+                ))}
+                {resumo.data.proximosVencimentos.map((lancamento) => (
+                  <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
+                ))}
+              </ul>
+            )}
+          </Secao>
+        </>
+      )}
     </main>
   );
 }
@@ -67,46 +92,77 @@ function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
   const textos = useTextos();
   const sobra = mes.resultadoCentavos >= 0;
   return (
-    <Link to="/lancamentos" className={`${classes.cartao} flex flex-col gap-3`}>
+    <Link to="/lancamentos" className={`${classes.cartao} flex flex-col gap-4`}>
       <span className="flex items-center justify-between gap-3">
-        <span className={`${classes.textoSuave} font-semibold`}>{textos.inicio.resumoDoMes(formatarNomeDoMes({ mes: mes.mes }))}</span>
-        <span className="flex items-center text-sm text-destaque-claro">
-          {textos.inicio.verLancamentos}
-          <Icone nome="seguir" tamanho={18} />
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          <Icone nome="grafico" tamanho={18} />
+          <span className="first-letter:uppercase">{textos.inicio.resumoDoMes(formatarNomeDoMes({ mes: mes.mes }))}</span>
         </span>
+        <Icone nome="seguir" tamanho={16} />
       </span>
-      <span className="grid grid-cols-2 gap-3">
-        <span>
-          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.entradas}</span>
-          <span className={`block font-semibold ${classes.valorDeEntrada}`}>{formatarCentavos(mes.entradasCentavos)}</span>
-          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.recebido(formatarCentavos(mes.recebidoCentavos))}</span>
-        </span>
-        <span>
-          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.saidas}</span>
-          <span className={`block font-semibold ${classes.valorDeSaida}`}>{formatarCentavos(mes.saidasCentavos)}</span>
-          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.pago(formatarCentavos(mes.pagoCentavos))}</span>
-        </span>
-      </span>
+      <LinhaDoResumo
+        icone="entrada"
+        tom="sucesso"
+        rotulo={textos.inicio.entradas}
+        valor={mes.entradasCentavos}
+        parte={mes.recebidoCentavos}
+        detalhe={textos.inicio.recebido(formatarCentavos(mes.recebidoCentavos))}
+      />
+      <LinhaDoResumo
+        icone="saida"
+        tom="aviso"
+        rotulo={textos.inicio.saidas}
+        valor={mes.saidasCentavos}
+        parte={mes.pagoCentavos}
+        detalhe={textos.inicio.pago(formatarCentavos(mes.pagoCentavos))}
+      />
       <span className="flex items-center justify-between gap-3 border-t border-borda pt-3">
         <span className={classes.textoSuave}>{sobra ? textos.inicio.sobraDoMes : textos.inicio.faltaNoMes}</span>
-        <span className={`font-semibold ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</span>
-      </span>
-      <span className="flex items-center justify-between gap-3">
-        <span className={classes.textoSuave}>{textos.inicio.saldoPrevisto}</span>
-        <span className={`font-semibold ${mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : ""}`}>
-          {formatarCentavos(mes.saldoPrevistoNoFimDoMesCentavos)}
-        </span>
+        <span className={`font-bold tabular-nums ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</span>
       </span>
     </Link>
   );
 }
 
-function Indicador({ rotulo, valor, detalhe, alerta }: { rotulo: string; valor: string; detalhe: string; alerta: boolean }) {
+function LinhaDoResumo({
+  icone,
+  tom,
+  rotulo,
+  valor,
+  parte,
+  detalhe,
+}: {
+  icone: NomeDoIcone;
+  tom: TomVisual;
+  rotulo: string;
+  valor: number;
+  parte: number;
+  detalhe: string;
+}) {
   return (
-    <div className={`rounded-2xl p-3 ${alerta ? "bg-perigo-fundo text-texto-sobre-perigo" : "bg-superficie"}`}>
-      <p className={classes.textoPequenoSuave}>{rotulo}</p>
-      <p className="font-semibold">{valor}</p>
-      {detalhe && <p className={classes.textoPequenoSuave}>{detalhe}</p>}
+    <span className="flex items-center gap-3">
+      <IconeEmCirculo icone={icone} tom={tom} tamanho="pequeno" />
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-medium">{rotulo}</span>
+          <span className="font-semibold tabular-nums">{formatarCentavos(valor)}</span>
+        </span>
+        <BarraDeProgresso parte={parte} total={valor} tom={tom} rotulo={detalhe} />
+        <span className={classes.textoPequenoSuave}>{detalhe}</span>
+      </span>
+    </span>
+  );
+}
+
+function Indicador({ icone, rotulo, valor, detalhe, tom }: { icone: NomeDoIcone; rotulo: string; valor: string; detalhe?: string; tom: TomVisual }) {
+  return (
+    <div className={`${classes.cartaoCompacto} flex min-w-0 items-center gap-3 sm:flex-col sm:items-start sm:gap-2 ${tom === "perigo" ? "border-perigo/50" : ""}`}>
+      <IconeEmCirculo icone={icone} tom={tom} tamanho="pequeno" />
+      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
+        <p className="text-sm leading-tight text-texto-suave sm:text-xs">{rotulo}</p>
+        <p className="min-w-0 break-words text-right font-bold tabular-nums sm:text-left">{valor}</p>
+        {detalhe && <p className={`${classes.textoPequenoSuave} hidden sm:block`}>{detalhe}</p>}
+      </div>
     </div>
   );
 }

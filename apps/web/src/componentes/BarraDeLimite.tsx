@@ -2,19 +2,21 @@ import type { Cartao } from "../api/financeiro";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { BarraDeProgresso } from "./Visual";
+
+const PERCENTUAL_DE_ATENCAO_DO_LIMITE = 0.8;
 
 export function BarraDeLimite({ cartao }: { cartao: Cartao }) {
   const textos = useTextos();
-  const percentual = cartao.limiteCentavos > 0 ? Math.min(100, Math.max(0, (cartao.usadoCentavos / cartao.limiteCentavos) * 100)) : 0;
   const estourado = cartao.disponivelCentavos < 0;
+  const perto = cartao.usadoCentavos >= cartao.limiteCentavos * PERCENTUAL_DE_ATENCAO_DO_LIMITE;
+  const usado = textos.cartoes.usado(formatarCentavos(cartao.usadoCentavos), formatarCentavos(cartao.limiteCentavos));
   return (
-    <div className="flex flex-col gap-1">
-      <div className="h-2 overflow-hidden rounded-full bg-superficie-alta">
-        <div className={`h-full rounded-full ${estourado ? "bg-perigo-forte" : "bg-destaque"}`} style={{ width: `${percentual}%` }} />
-      </div>
-      <div className={`flex justify-between ${classes.textoPequenoSuave}`}>
-        <span>{textos.cartoes.usado(formatarCentavos(cartao.usadoCentavos), formatarCentavos(cartao.limiteCentavos))}</span>
-        <span className={estourado ? classes.situacaoVencida : ""}>{textos.cartoes.disponivel(formatarCentavos(cartao.disponivelCentavos))}</span>
+    <div className="flex flex-col gap-1.5">
+      <BarraDeProgresso parte={cartao.usadoCentavos} total={cartao.limiteCentavos} tom={estourado ? "perigo" : perto ? "aviso" : "destaque"} rotulo={usado} />
+      <div className={`flex justify-between gap-2 ${classes.textoPequenoSuave}`}>
+        <span className={classes.numero}>{usado}</span>
+        <span className={`${classes.numero} ${estourado ? classes.situacaoVencida : ""}`}>{textos.cartoes.disponivel(formatarCentavos(cartao.disponivelCentavos))}</span>
       </div>
     </div>
   );

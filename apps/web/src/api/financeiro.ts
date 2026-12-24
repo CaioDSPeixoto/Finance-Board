@@ -52,9 +52,7 @@ export function useRenomearFamilia({ familiaId }: { familiaId: string }) {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
     mutationFn: ({ nome }: { nome: string }) => chamarApi<Familia>({ caminho: `/api/familias/${familiaId}`, metodo: "PATCH", corpo: { nome } }),
-    onSuccess: () => {
-      void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
-    },
+    onSuccess: () => clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] }),
   });
 }
 

@@ -154,6 +154,7 @@ Quem pula tudo e vai direto lançar também consegue usar. O app só avisa que a
 
 - Valores em fonte grande, textos curtos, uma cor de destaque.
 - Todo texto e toda cor das telas vêm de um lugar só, para permitir outros idiomas e cores escolhidas pelo cliente (ver `padronizacao-de-textos-e-cores.md`).
+- **Estado atual:** tema escuro com uma cor de destaque azul, cartões com borda fina, ícones em todas as linhas e ações, etiquetas coloridas para a situação (pago, vence hoje, vencido, em aberto) e barras de progresso feitas só com valores reais (recebido sobre entradas, pago sobre saídas, limite usado). Celular primeiro, com menu lateral a partir de tablet. O padrão completo está em `padronizacao-de-textos-e-cores.md`, seção 4.
 - Semáforo sempre com ícone e texto, para não depender só de cor.
 - Modo claro e escuro, como hoje.
 - Estados de carregamento rápidos (esqueletos), sem telas bloqueantes.
