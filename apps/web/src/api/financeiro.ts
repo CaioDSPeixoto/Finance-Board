@@ -18,6 +18,16 @@ export type AlteracoesDoFixo = components["schemas"]["AlteracoesDoFixo"];
 type DadosDaFamilia = components["schemas"]["DadosDaFamilia"];
 type DadosDaConta = components["schemas"]["DadosDaConta"];
 type DadosDoLancamento = components["schemas"]["DadosDoLancamento"];
+export type Cartao = components["schemas"]["Cartao"];
+export type Fatura = components["schemas"]["Fatura"];
+export type DetalheDaFatura = components["schemas"]["DetalheDaFatura"];
+export type ItemDaFatura = components["schemas"]["ItemDaFatura"];
+export type ResultadoDoPagamentoDaFatura = components["schemas"]["ResultadoDoPagamentoDaFatura"];
+type DadosDoCartao = components["schemas"]["DadosDoCartao"];
+type AlteracoesDoCartao = components["schemas"]["AlteracoesDoCartao"];
+type DadosDaCompra = components["schemas"]["DadosDaCompra"];
+type DadosDoPagamentoDaFatura = components["schemas"]["DadosDoPagamentoDaFatura"];
+export type ModoDePagamentoDaFatura = DadosDoPagamentoDaFatura["modo"];
 
 const INTERVALO_DA_CONSULTA_DE_VERSAO_EM_MS = 20_000;
 
@@ -198,6 +208,97 @@ export function useExcluirFixo({ familiaId }: { familiaId: string }) {
   const invalidar = useInvalidarFamilia({ familiaId });
   return useMutation({
     mutationFn: ({ fixoId }: { fixoId: string }) => chamarApi<void>({ caminho: `/api/familias/${familiaId}/fixos/${fixoId}`, metodo: "DELETE" }),
+    onSuccess: invalidar,
+  });
+}
+export function useCartoes({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "cartoes"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeCartoes"]>({ caminho: `/api/familias/${familiaId}/cartoes`, metodo: "GET" })).cartoes,
+  });
+}
+export function useCriarCartao({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: (dados: DadosDoCartao) =>
+      chamarApi<Cartao>({ caminho: `/api/familias/${familiaId}/cartoes`, metodo: "POST", corpo: dados, chaveDeIdempotencia: crypto.randomUUID() }),
+    onSuccess: invalidar,
+  });
+}
+export function useEditarCartao({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ cartaoId, alteracoes }: { cartaoId: string; alteracoes: AlteracoesDoCartao }) =>
+      chamarApi<Cartao>({ caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}`, metodo: "PATCH", corpo: alteracoes }),
+    onSuccess: invalidar,
+  });
+}
+export function useRegistrarCompra({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ cartaoId, dados, chaveDeIdempotencia }: { cartaoId: string; dados: DadosDaCompra; chaveDeIdempotencia: string }) =>
+      chamarApi<components["schemas"]["ListaDeItensDaFatura"]>({
+        caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/compras`,
+        metodo: "POST",
+        corpo: dados,
+        chaveDeIdempotencia,
+      }),
+    onSuccess: invalidar,
+  });
+}
+export function useExcluirCompra({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ cartaoId, compraId }: { cartaoId: string; compraId: string }) =>
+      chamarApi<void>({ caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/compras/${compraId}`, metodo: "DELETE" }),
+    onSuccess: invalidar,
+  });
+}
+export function useFatura({ familiaId, cartaoId, mes }: { familiaId: string; cartaoId: string; mes: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "fatura", cartaoId, mes],
+    queryFn: () => chamarApi<DetalheDaFatura>({ caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/faturas/${mes}`, metodo: "GET" }),
+  });
+}
+export function useFaturasDoMes({ familiaId, mes }: { familiaId: string; mes: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "faturas", mes],
+    queryFn: async () =>
+      (await chamarApi<components["schemas"]["ListaDeFaturas"]>({ caminho: `/api/familias/${familiaId}/faturas?mes=${mes}`, metodo: "GET" })).faturas,
+  });
+}
+export function usePagarFatura({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({
+      cartaoId,
+      mes,
+      dados,
+      chaveDeIdempotencia,
+    }: {
+      cartaoId: string;
+      mes: string;
+      dados: DadosDoPagamentoDaFatura;
+      chaveDeIdempotencia: string;
+    }) =>
+      chamarApi<ResultadoDoPagamentoDaFatura>({
+        caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/faturas/${mes}/pagamentos`,
+        metodo: "POST",
+        corpo: dados,
+        chaveDeIdempotencia,
+      }),
+    onSuccess: invalidar,
+  });
+}
+export function useEstornarPagamentoDaFatura({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ cartaoId, mes, pagamentoId, data }: { cartaoId: string; mes: string; pagamentoId: string; data: string }) =>
+      chamarApi<Fatura>({
+        caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/faturas/${mes}/pagamentos/${pagamentoId}/estorno`,
+        metodo: "POST",
+        corpo: { data },
+      }),
     onSuccess: invalidar,
   });
 }

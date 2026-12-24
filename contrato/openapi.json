@@ -237,6 +237,12 @@
             "items": {
               "$ref": "#/components/schemas/Lancamento"
             }
+          },
+          "faturasAPagar": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fatura"
+            }
           }
         },
         "required": [
@@ -246,7 +252,8 @@
           "vencidos",
           "aPagarNosProximosDiasCentavos",
           "aReceberNosProximosDiasCentavos",
-          "proximosVencimentos"
+          "proximosVencimentos",
+          "faturasAPagar"
         ]
       },
       "Conta": {
@@ -355,6 +362,66 @@
           "observacao",
           "fixoId",
           "valorEstimado"
+        ]
+      },
+      "Fatura": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "cartaoId": {
+            "type": "string"
+          },
+          "cartaoNome": {
+            "type": "string"
+          },
+          "mes": {
+            "type": "string",
+            "description": "Mês do fechamento"
+          },
+          "fechamento": {
+            "type": "string"
+          },
+          "vencimento": {
+            "type": "string"
+          },
+          "totalCentavos": {
+            "type": "integer"
+          },
+          "pagoCentavos": {
+            "type": "integer"
+          },
+          "roladoCentavos": {
+            "type": "integer",
+            "description": "Parte não paga levada para a fatura seguinte"
+          },
+          "abertoCentavos": {
+            "type": "integer"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "aberta",
+              "fechada",
+              "vencida",
+              "paga",
+              "parcial"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "cartaoId",
+          "cartaoNome",
+          "mes",
+          "fechamento",
+          "vencimento",
+          "totalCentavos",
+          "pagoCentavos",
+          "roladoCentavos",
+          "abertoCentavos",
+          "situacao"
         ]
       },
       "ListaDeContas": {
@@ -943,6 +1010,406 @@
         },
         "required": [
           "ultimoMes"
+        ]
+      },
+      "ListaDeCartoes": {
+        "type": "object",
+        "properties": {
+          "cartoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Cartao"
+            }
+          }
+        },
+        "required": [
+          "cartoes"
+        ]
+      },
+      "Cartao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "titular": {
+            "type": "string"
+          },
+          "limiteCentavos": {
+            "type": "integer"
+          },
+          "diaDeFechamento": {
+            "type": "integer"
+          },
+          "diaDeVencimento": {
+            "type": "integer"
+          },
+          "contaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "usadoCentavos": {
+            "type": "integer"
+          },
+          "disponivelCentavos": {
+            "type": "integer"
+          },
+          "faturaAtual": {
+            "$ref": "#/components/schemas/Fatura"
+          },
+          "faturaAPagar": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Fatura"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "titular",
+          "limiteCentavos",
+          "diaDeFechamento",
+          "diaDeVencimento",
+          "contaId",
+          "usadoCentavos",
+          "disponivelCentavos",
+          "faturaAtual",
+          "faturaAPagar"
+        ]
+      },
+      "DadosDoCartao": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "titular": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limiteCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
+          "diaDeFechamento": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "Em mês mais curto, vale o último dia"
+          },
+          "diaDeVencimento": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "description": "Em mês mais curto, vale o último dia"
+          },
+          "contaId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "required": [
+          "nome",
+          "titular",
+          "limiteCentavos",
+          "diaDeFechamento",
+          "diaDeVencimento"
+        ]
+      },
+      "AlteracoesDoCartao": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "titular": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "limiteCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
+          "contaId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        }
+      },
+      "ListaDeItensDaFatura": {
+        "type": "object",
+        "properties": {
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDaFatura"
+            }
+          }
+        },
+        "required": [
+          "itens"
+        ]
+      },
+      "ItemDaFatura": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "despesa",
+              "entrada"
+            ]
+          },
+          "titulo": {
+            "type": "string",
+            "nullable": true
+          },
+          "valorCentavos": {
+            "type": "integer"
+          },
+          "competencia": {
+            "type": "string"
+          },
+          "categoriaId": {
+            "type": "string"
+          },
+          "origem": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "fixo",
+              "compraNoCartao",
+              "jurosDaFatura",
+              "creditoNaFatura",
+              "restanteDaFatura"
+            ]
+          },
+          "compraId": {
+            "type": "string",
+            "nullable": true
+          },
+          "parcelaNumero": {
+            "type": "integer",
+            "nullable": true
+          },
+          "parcelaTotal": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "titulo",
+          "valorCentavos",
+          "competencia",
+          "categoriaId",
+          "origem",
+          "compraId",
+          "parcelaNumero",
+          "parcelaTotal"
+        ]
+      },
+      "DadosDaCompra": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "valorCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor total da compra"
+          },
+          "data": {
+            "type": "string",
+            "example": "2026-12-31",
+            "description": "Data da compra"
+          },
+          "parcelas": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          },
+          "categoriaId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "required": [
+          "valorCentavos",
+          "data",
+          "parcelas"
+        ]
+      },
+      "DetalheDaFatura": {
+        "type": "object",
+        "properties": {
+          "fatura": {
+            "$ref": "#/components/schemas/Fatura"
+          },
+          "itens": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ItemDaFatura"
+            }
+          },
+          "pagamentos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PagamentoDaFatura"
+            }
+          }
+        },
+        "required": [
+          "fatura",
+          "itens",
+          "pagamentos"
+        ]
+      },
+      "PagamentoDaFatura": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "valorCentavos": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "string"
+          },
+          "contaId": {
+            "type": "string",
+            "nullable": true
+          },
+          "estornado": {
+            "type": "boolean"
+          },
+          "jurosCentavos": {
+            "type": "integer"
+          },
+          "creditoCentavos": {
+            "type": "integer"
+          },
+          "roladoCentavos": {
+            "type": "integer"
+          },
+          "criadoEm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "valorCentavos",
+          "data",
+          "contaId",
+          "estornado",
+          "jurosCentavos",
+          "creditoCentavos",
+          "roladoCentavos",
+          "criadoEm"
+        ]
+      },
+      "ResultadoDoPagamentoDaFatura": {
+        "type": "object",
+        "properties": {
+          "fatura": {
+            "$ref": "#/components/schemas/Fatura"
+          },
+          "jurosCentavos": {
+            "type": "integer"
+          },
+          "creditoCentavos": {
+            "type": "integer"
+          },
+          "roladoCentavos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fatura",
+          "jurosCentavos",
+          "creditoCentavos",
+          "roladoCentavos"
+        ]
+      },
+      "DadosDoPagamentoDaFatura": {
+        "type": "object",
+        "properties": {
+          "valorCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor que saiu da conta"
+          },
+          "data": {
+            "type": "string",
+            "example": "2026-12-31"
+          },
+          "contaId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "modo": {
+            "type": "string",
+            "enum": [
+              "total",
+              "parcial"
+            ],
+            "description": "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte"
+          }
+        },
+        "required": [
+          "valorCentavos",
+          "data",
+          "modo"
+        ]
+      },
+      "ListaDeFaturas": {
+        "type": "object",
+        "properties": {
+          "faturas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fatura"
+            }
+          }
+        },
+        "required": [
+          "faturas"
         ]
       },
       "ConsultaDeConvite": {
@@ -4036,6 +4503,986 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Fixo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes": {
+      "get": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Cartões com o uso do limite, a fatura atual e a próxima a pagar",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cartões",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeCartoes"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Cadastra um cartão de crédito",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoCartao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Cartão criado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cartao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}": {
+      "patch": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Altera nome, titular, limite ou conta de pagamento",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlteracoesDoCartao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cartão alterado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cartao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/compras": {
+      "post": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Registra uma compra no cartão, à vista ou parcelada; cada parcela cai na fatura do seu mês",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaCompra"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Parcelas criadas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeItensDaFatura"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/compras/{compraId}": {
+      "delete": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Exclui todas as parcelas de uma compra; só o dono e só sem pagamento nas faturas",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "compraId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Excluída"
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/faturas/{mes}": {
+      "get": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Fatura do mês de fechamento, com itens e pagamentos",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fatura",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetalheDaFatura"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/faturas/{mes}/pagamentos": {
+      "post": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Paga a fatura toda ou uma parte dela",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoPagamentoDaFatura"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fatura com o pagamento aplicado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoDoPagamentoDaFatura"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/faturas/{mes}/pagamentos/{pagamentoId}/estorno": {
+      "post": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Desfaz um pagamento de fatura, com os juros, o crédito ou o restante que ele gerou",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "pagamentoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoEstorno"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fatura sem o pagamento",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fatura"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/faturas": {
+      "get": {
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Faturas de todos os cartões com vencimento no mês",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Faturas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeFaturas"
                 }
               }
             }

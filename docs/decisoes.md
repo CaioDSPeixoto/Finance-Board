@@ -15,6 +15,11 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | O Início mostra um único **Saldo**, somando todas as contas. O valor de cada conta fica na tela Contas | Pedido do dono: um número que centraliza tudo, com detalhe só quando quiser | Lista "Saldo das contas" no Início |
 | Toda família tem a conta **Padrão**, que recebe o que é pago ou recebido sem escolher conta e entra no saldo | Lançar sem conta continua valendo, mas o dinheiro aparece em todos os totais | "Sem conta" fora do saldo |
 | Navegação com Início, Lançamentos e Menu, botão Lançar em pílula acima da barra, e Contas, Contas fixas e Família como itens do Menu | Pedido do dono: o "Mais" com formulários soltos ficou confuso | Aba "Mais" com tudo na mesma tela |
+| O cartão pertence à família e tem um titular escrito à mão ("meu", "da Ana", "da família"). Todos os membros veem todos os cartões | Pedido do dono: três cartões, um de cada pessoa e um da família | Cartão pessoal escondido dos outros, titular ligado a um membro |
+| Compra no cartão em até 24 parcelas, cada uma na fatura do seu mês, sem mexer no saldo até a fatura ser paga | Pedido do dono | Debitar a compra na conta na data da compra |
+| Pagar a fatura toda com valor diferente do total do app: a mais vira juros, a menos vira crédito com aviso | O valor que sai da conta é o que vale. O aviso pega compra que o banco estornou e o app não | Recusar o pagamento com valor diferente |
+| Pagar só uma parte (por exemplo, o mínimo) leva o restante para a fatura seguinte. Os juros entram quando a próxima fatura for paga com o valor do banco | Pedido do dono: o usuário informa quanto pagou e o app calcula o juro pela diferença | Criar uma dívida separada para o restante, pedir a taxa ao usuário |
+| Cada fatura é um registro próprio, com total, pago e restante guardados | Leitura barata da lista de cartões e do limite | Somar os lançamentos a cada leitura |
 | Textos e cores das telas ficam em um lugar só (`textos/` e `tema/` no front), e a paleta padrão do Tailwind fica desligada | Pedido do dono: permitir outros idiomas e cores escolhidas pelo cliente. Detalhes em `padronizacao-de-textos-e-cores.md` | Texto e cor escritos em cada tela |
 | Lançamento sem categoria é aceito e vai para "sem categoria", com aviso | Lançar rápido vem antes de classificar | Obrigar categoria |
 | 18 categorias padrão, algumas marcadas como essenciais | Capacidade de pagamento do plano de dívidas depende de saber o que é essencial | Categorias vazias |
@@ -70,7 +75,6 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | O editor pode desfazer um lançamento e por quanto tempo? Hoje só o dono desfaz | |
 | Qual licença o repositório terá? Por enquanto **nenhuma**, ou seja, todos os direitos reservados por padrão. Reavaliar antes de pedir contribuições ou reuso | MIT, se o dono quiser permitir reuso |
 | Qual projeto Firebase de produção usar e quando criar | Antes do primeiro uso real |
-| O cartão pertence à família, com titular, ou é pessoal? | Pertence à família, com titular |
 | Quais telas mostram os dois olhares (competência e caixa)? | |
 | Idiomas além do pt-BR | As telas já leem os textos de um módulo por idioma; falta decidir quais idiomas e onde o usuário escolhe |
 | Onde guardar as cores escolhidas pelo cliente (por usuário ou por família) | |

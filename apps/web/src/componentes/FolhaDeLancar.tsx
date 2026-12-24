@@ -1,13 +1,16 @@
 import { useRef, useState, type FormEvent } from "react";
 import {
+  useCartoes,
   useCategorias,
   useContas,
   useCriarFixo,
   useCriarLancamento,
   useEstornarUltimoPagamento,
+  useExcluirCompra,
   useExcluirFixo,
   useExcluirLancamento,
   usePagarLancamento,
+  useRegistrarCompra,
   type Lancamento,
 } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -19,12 +22,17 @@ import { CampoDeValor } from "./CampoDeValor";
 import { SeletorDeConta } from "./SeletorDeConta";
 
 const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
+const PARCELAS_MAXIMAS_NO_CARTAO = 24;
+const OPCOES_DE_PARCELAS = Array.from({ length: PARCELAS_MAXIMAS_NO_CARTAO }, (_, indice) => indice + 1);
 
 export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
   const contas = useContas({ familiaId: familia.id });
+  const cartoes = useCartoes({ familiaId: familia.id });
+  const registrarCompra = useRegistrarCompra({ familiaId: familia.id });
+  const excluirCompra = useExcluirCompra({ familiaId: familia.id });
   const criar = useCriarLancamento({ familiaId: familia.id });
   const criarFixo = useCriarFixo({ familiaId: familia.id });
   const excluirFixo = useExcluirFixo({ familiaId: familia.id });
@@ -39,6 +47,8 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const [titulo, setTitulo] = useState("");
   const [categoriaId, setCategoriaId] = useState<string | undefined>(undefined);
   const [contaId, setContaId] = useState("");
+  const [cartaoId, setCartaoId] = useState("");
+  const [parcelas, setParcelas] = useState(1);
   const [vencimento, setVencimento] = useState(hoje);
   const [outraData, setOutraData] = useState(false);
   const [jaPago, setJaPago] = useState(false);
@@ -47,13 +57,25 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const [erro, setErro] = useState<string | null>(null);
   const [lancamentoCriado, setLancamentoCriado] = useState<Lancamento | null>(null);
   const categoriasDoTipo = (categorias.data ?? []).filter((categoria) => categoria.tipo === tipo && !categoria.sistema);
-  const ocupado = criar.isPending || pagar.isPending || criarFixo.isPending;
-  const faltaNomeDoFixo = repeteTodoMes && !titulo.trim();
+  const ocupado = criar.isPending || pagar.isPending || criarFixo.isPending || registrarCompra.isPending;
+  const noCartao = tipo === "despesa" && cartaoId !== "";
+  const cartaoEscolhido = cartoes.data?.find((cartao) => cartao.id === cartaoId);
+  const faltaNomeDoFixo = repeteTodoMes && !noCartao && !titulo.trim();
   const diaDoVencimento = Number(vencimento.slice(8));
 
   function trocarTipo(novoTipo: "despesa" | "entrada") {
     setTipo(novoTipo);
     setCategoriaId(undefined);
+    setCartaoId("");
+  }
+
+  function trocarFormaDePagamento(novoCartaoId: string) {
+    setCartaoId(novoCartaoId);
+    setParcelas(1);
+    if (novoCartaoId && vencimento > hoje) {
+      setVencimento(hoje);
+      setOutraData(false);
+    }
   }
 
   function obterChaveDaCriacao({ dados }: { dados: object }): string {
@@ -66,6 +88,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     evento.preventDefault();
     setErro(null);
     try {
+      if (noCartao) {
+        await salvarCompra();
+        return;
+      }
       if (repeteTodoMes) {
         await salvarComoFixo();
         return;
@@ -97,6 +123,17 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     }
   }
 
+  async function salvarCompra() {
+    const dados = { titulo: titulo.trim() || undefined, valorCentavos: centavos, data: vencimento, parcelas, categoriaId };
+    const { itens } = await registrarCompra.mutateAsync({ cartaoId, dados, chaveDeIdempotencia: obterChaveDaCriacao({ dados: { ...dados, cartaoId } }) });
+    const compraId = itens[0]?.compraId;
+    mostrarAviso({
+      texto: textos.folha.compraLancada(formatarCentavos(centavos), cartaoEscolhido?.nome ?? ""),
+      aoDesfazer: familia.papel === "dono" && compraId ? () => excluirCompra.mutateAsync({ cartaoId, compraId }) : undefined,
+    });
+    aoFechar();
+  }
+
   async function salvarComoFixo() {
     const dados = {
       tipo,
@@ -118,7 +155,9 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
 
   const opcoesDeData = [
     { rotulo: textos.folha.hoje, data: hoje },
-    { rotulo: textos.folha.amanha, data: somarDias({ data: hoje, dias: 1 }) },
+    noCartao
+      ? { rotulo: textos.folha.ontem, data: somarDias({ data: hoje, dias: -1 }) }
+      : { rotulo: textos.folha.amanha, data: somarDias({ data: hoje, dias: 1 }) },
   ];
   const rotuloDoSalvar = ocupado ? textos.geral.salvando : lancamentoCriado ? textos.folha.tentarPagarDeNovo : textos.geral.salvar;
 
@@ -174,6 +213,37 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
               </select>
             )}
           </div>
+          {tipo === "despesa" && (cartoes.data?.length ?? 0) > 0 && (
+            <div className="flex gap-2">
+              <select
+                aria-label={textos.folha.pagarCom}
+                value={cartaoId}
+                onChange={(evento) => trocarFormaDePagamento(evento.target.value)}
+                className={`${classes.selecao} min-w-0 flex-1`}
+              >
+                <option value="">{textos.folha.contaOuDinheiro}</option>
+                {cartoes.data?.map((cartao) => (
+                  <option key={cartao.id} value={cartao.id}>
+                    {cartao.nome}
+                  </option>
+                ))}
+              </select>
+              {noCartao && (
+                <select
+                  aria-label={textos.folha.parcelas}
+                  value={parcelas}
+                  onChange={(evento) => setParcelas(Number(evento.target.value))}
+                  className={classes.selecao}
+                >
+                  {OPCOES_DE_PARCELAS.map((quantidade) => (
+                    <option key={quantidade} value={quantidade}>
+                      {textos.folha.rotuloDaParcela(quantidade)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {opcoesDeData.map((opcao) => (
               <button
@@ -196,7 +266,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                 type="date"
                 value={vencimento}
                 onChange={(evento) => setVencimento(evento.target.value)}
-                aria-label={textos.folha.vencimento}
+                aria-label={noCartao ? textos.folha.dataDaCompra : textos.folha.vencimento}
                 className={classes.campoCompacto}
               />
             )}
@@ -205,31 +275,35 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
             value={titulo}
             onChange={(evento) => setTitulo(evento.target.value)}
             maxLength={120}
-            placeholder={repeteTodoMes ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
+            placeholder={repeteTodoMes && !noCartao ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
             className={classes.campo}
           />
-          <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
-          <label className="flex items-center gap-3">
-            <input
-              type="checkbox"
-              checked={repeteTodoMes}
-              onChange={(evento) => {
-                setRepeteTodoMes(evento.target.checked);
-                setJaPago(false);
-              }}
-            />
-            {repeteTodoMes ? textos.folha.repeteTodoDia(diaDoVencimento) : textos.folha.repeteTodoMes}
-          </label>
-          {repeteTodoMes ? (
-            <label className="flex items-center gap-3">
-              <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
-              {textos.folha.valorMudaTodoMes}
-            </label>
-          ) : (
-            <label className="flex items-center gap-3">
-              <input type="checkbox" checked={jaPago} onChange={(evento) => setJaPago(evento.target.checked)} />
-              {tipo === "entrada" ? textos.folha.jaRecebi : textos.folha.jaPaguei}
-            </label>
+          {!noCartao && (
+            <>
+              <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
+              <label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={repeteTodoMes}
+                  onChange={(evento) => {
+                    setRepeteTodoMes(evento.target.checked);
+                    setJaPago(false);
+                  }}
+                />
+                {repeteTodoMes ? textos.folha.repeteTodoDia(diaDoVencimento) : textos.folha.repeteTodoMes}
+              </label>
+              {repeteTodoMes ? (
+                <label className="flex items-center gap-3">
+                  <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
+                  {textos.folha.valorMudaTodoMes}
+                </label>
+              ) : (
+                <label className="flex items-center gap-3">
+                  <input type="checkbox" checked={jaPago} onChange={(evento) => setJaPago(evento.target.checked)} />
+                  {tipo === "entrada" ? textos.folha.jaRecebi : textos.folha.jaPaguei}
+                </label>
+              )}
+            </>
           )}
         </fieldset>
         {erro && (

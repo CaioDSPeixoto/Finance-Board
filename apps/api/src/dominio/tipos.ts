@@ -24,7 +24,14 @@ export type TipoDeConta = (typeof TIPOS_DE_CONTA)[number];
 export const TIPOS_DE_PAGAMENTO = ["pagamento", "estorno"] as const;
 export type TipoDePagamento = (typeof TIPOS_DE_PAGAMENTO)[number];
 
-export const ORIGENS_DE_LANCAMENTO = { normal: "normal", fixo: "fixo" } as const;
+export const ORIGENS_DE_LANCAMENTO = {
+  normal: "normal",
+  fixo: "fixo",
+  compraNoCartao: "compraNoCartao",
+  jurosDaFatura: "jurosDaFatura",
+  creditoNaFatura: "creditoNaFatura",
+  restanteDaFatura: "restanteDaFatura",
+} as const;
 export type OrigemDoLancamento = (typeof ORIGENS_DE_LANCAMENTO)[keyof typeof ORIGENS_DE_LANCAMENTO];
 export const MESES_GERADOS_A_FRENTE = 12;
 export const SITUACOES_DO_FIXO = ["ativo", "pausado", "encerrado"] as const;
@@ -33,3 +40,11 @@ export const ID_DA_CONTA_PADRAO = "padrao";
 export const CONTA_PADRAO = { nome: "Padrão", tipo: "carteira", saldoInicialCentavos: 0, ativa: true, padrao: true } as const;
 export const ID_DA_CATEGORIA_SEM_CATEGORIA = "sem-categoria";
 export const VALOR_MAXIMO_EM_CENTAVOS = 100_000_000_00;
+export const ID_DA_CATEGORIA_JUROS_E_TAXAS = "juros-e-taxas";
+export const ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA = "dividas-e-parcelas";
+export const ID_DA_CATEGORIA_DO_CREDITO_NA_FATURA = "reembolso";
+export const PARCELAS_MAXIMAS_NO_CARTAO = 24;
+export const SITUACOES_DA_FATURA = { aberta: "aberta", fechada: "fechada", vencida: "vencida", paga: "paga", parcial: "parcial" } as const;
+export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[keyof typeof SITUACOES_DA_FATURA];
+export const MODOS_DE_PAGAMENTO_DA_FATURA = { total: "total", parcial: "parcial" } as const;
+export type ModoDePagamentoDaFatura = (typeof MODOS_DE_PAGAMENTO_DA_FATURA)[keyof typeof MODOS_DE_PAGAMENTO_DA_FATURA];

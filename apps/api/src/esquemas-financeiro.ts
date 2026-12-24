@@ -2,8 +2,12 @@ import { z } from "@hono/zod-openapi";
 import { ehDataValida, ehFusoValido, ehMesValido } from "./dominio/datas.ts";
 import { esquemaUsuario } from "./esquemas.ts";
 import {
+  MODOS_DE_PAGAMENTO_DA_FATURA,
+  ORIGENS_DE_LANCAMENTO,
   PAPEIS_CONVIDAVEIS,
   PAPEIS_NA_FAMILIA,
+  PARCELAS_MAXIMAS_NO_CARTAO,
+  SITUACOES_DA_FATURA,
   SITUACOES_DO_FIXO,
   TAMANHO_DO_CODIGO_DE_CONVITE,
   TAMANHO_MINIMO_DA_SENHA,
@@ -11,6 +15,7 @@ import {
   TIPOS_DE_LANCAMENTO,
   TIPOS_DE_PAGAMENTO,
   VALOR_MAXIMO_EM_CENTAVOS,
+  type ModoDePagamentoDaFatura,
 } from "./dominio/tipos.ts";
 
 const esquemaIdentificador = z
@@ -215,6 +220,126 @@ export const esquemaAlteracoesDoFixo = z
 export const esquemaDadosDoEncerramento = z
   .object({ ultimoMes: esquemaMes.openapi({ description: "Último mês em que a conta ainda vence" }) })
   .openapi("DadosDoEncerramento");
+const esquemaDiaDoCartao = z.number().int().min(1).max(31).openapi({ description: "Em mês mais curto, vale o último dia" });
+export const esquemaParametrosDoCartao = z.object({ familiaId: esquemaIdentificador, cartaoId: esquemaIdentificador });
+export const esquemaParametrosDaFatura = z.object({ familiaId: esquemaIdentificador, cartaoId: esquemaIdentificador, mes: esquemaMes });
+export const esquemaParametrosDaCompra = z.object({ familiaId: esquemaIdentificador, cartaoId: esquemaIdentificador, compraId: esquemaIdentificador });
+export const esquemaParametrosDoPagamentoDaFatura = z.object({
+  familiaId: esquemaIdentificador,
+  cartaoId: esquemaIdentificador,
+  mes: esquemaMes,
+  pagamentoId: esquemaIdentificador,
+});
+export const esquemaFatura = z
+  .object({
+    id: z.string(),
+    cartaoId: z.string(),
+    cartaoNome: z.string(),
+    mes: z.string().openapi({ description: "Mês do fechamento" }),
+    fechamento: z.string(),
+    vencimento: z.string(),
+    totalCentavos: z.number().int(),
+    pagoCentavos: z.number().int(),
+    roladoCentavos: z.number().int().openapi({ description: "Parte não paga levada para a fatura seguinte" }),
+    abertoCentavos: z.number().int(),
+    situacao: z.enum(Object.values(SITUACOES_DA_FATURA) as [string, ...string[]]),
+  })
+  .openapi("Fatura");
+export const esquemaListaDeFaturas = z.object({ faturas: z.array(esquemaFatura) }).openapi("ListaDeFaturas");
+export const esquemaCartao = z
+  .object({
+    id: z.string(),
+    nome: z.string(),
+    titular: z.string(),
+    limiteCentavos: z.number().int(),
+    diaDeFechamento: z.number().int(),
+    diaDeVencimento: z.number().int(),
+    contaId: z.string().nullable(),
+    usadoCentavos: z.number().int(),
+    disponivelCentavos: z.number().int(),
+    faturaAtual: esquemaFatura,
+    faturaAPagar: esquemaFatura.nullable(),
+  })
+  .openapi("Cartao");
+export const esquemaListaDeCartoes = z.object({ cartoes: z.array(esquemaCartao) }).openapi("ListaDeCartoes");
+export const esquemaDadosDoCartao = z
+  .object({
+    nome: esquemaTextoCurto.max(60),
+    titular: esquemaTextoCurto.max(60),
+    limiteCentavos: esquemaCentavos,
+    diaDeFechamento: esquemaDiaDoCartao,
+    diaDeVencimento: esquemaDiaDoCartao,
+    contaId: esquemaIdentificador.nullish(),
+  })
+  .openapi("DadosDoCartao");
+export const esquemaAlteracoesDoCartao = z
+  .object({
+    nome: esquemaTextoCurto.max(60).optional(),
+    titular: esquemaTextoCurto.max(60).optional(),
+    limiteCentavos: esquemaCentavos.optional(),
+    contaId: esquemaIdentificador.nullable().optional(),
+  })
+  .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos um campo para alterar")
+  .openapi("AlteracoesDoCartao");
+export const esquemaItemDaFatura = z
+  .object({
+    id: z.string(),
+    tipo: z.enum(TIPOS_DE_LANCAMENTO),
+    titulo: z.string().nullable(),
+    valorCentavos: z.number().int(),
+    competencia: z.string(),
+    categoriaId: z.string(),
+    origem: z.enum(Object.values(ORIGENS_DE_LANCAMENTO) as [string, ...string[]]),
+    compraId: z.string().nullable(),
+    parcelaNumero: z.number().int().nullable(),
+    parcelaTotal: z.number().int().nullable(),
+  })
+  .openapi("ItemDaFatura");
+export const esquemaListaDeItensDaFatura = z.object({ itens: z.array(esquemaItemDaFatura) }).openapi("ListaDeItensDaFatura");
+export const esquemaDadosDaCompra = z
+  .object({
+    titulo: esquemaTextoCurto.nullish(),
+    valorCentavos: esquemaCentavos.openapi({ description: "Valor total da compra" }),
+    data: esquemaData.openapi({ description: "Data da compra" }),
+    parcelas: z.number().int().min(1).max(PARCELAS_MAXIMAS_NO_CARTAO),
+    categoriaId: esquemaIdentificador.optional(),
+  })
+  .refine((compra) => compra.valorCentavos >= compra.parcelas, { message: "Cada parcela precisa de ao menos 1 centavo", path: ["parcelas"] })
+  .openapi("DadosDaCompra");
+export const esquemaPagamentoDaFatura = z
+  .object({
+    id: z.string(),
+    valorCentavos: z.number().int(),
+    data: z.string(),
+    contaId: z.string().nullable(),
+    estornado: z.boolean(),
+    jurosCentavos: z.number().int(),
+    creditoCentavos: z.number().int(),
+    roladoCentavos: z.number().int(),
+    criadoEm: z.string(),
+  })
+  .openapi("PagamentoDaFatura");
+export const esquemaDetalheDaFatura = z
+  .object({ fatura: esquemaFatura, itens: z.array(esquemaItemDaFatura), pagamentos: z.array(esquemaPagamentoDaFatura) })
+  .openapi("DetalheDaFatura");
+export const esquemaDadosDoPagamentoDaFatura = z
+  .object({
+    valorCentavos: esquemaCentavos.openapi({ description: "Valor que saiu da conta" }),
+    data: esquemaData,
+    contaId: esquemaIdentificador.nullable().optional(),
+    modo: z.enum(Object.values(MODOS_DE_PAGAMENTO_DA_FATURA) as [ModoDePagamentoDaFatura, ...ModoDePagamentoDaFatura[]]).openapi({
+      description: "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte",
+    }),
+  })
+  .openapi("DadosDoPagamentoDaFatura");
+export const esquemaResultadoDoPagamentoDaFatura = z
+  .object({
+    fatura: esquemaFatura,
+    jurosCentavos: z.number().int(),
+    creditoCentavos: z.number().int(),
+    roladoCentavos: z.number().int(),
+  })
+  .openapi("ResultadoDoPagamentoDaFatura");
 export const esquemaResumo = z
   .object({
     hoje: z.string(),
@@ -224,5 +349,6 @@ export const esquemaResumo = z
     aPagarNosProximosDiasCentavos: z.number().int(),
     aReceberNosProximosDiasCentavos: z.number().int(),
     proximosVencimentos: z.array(esquemaLancamento),
+    faturasAPagar: z.array(esquemaFatura),
   })
   .openapi("Resumo");

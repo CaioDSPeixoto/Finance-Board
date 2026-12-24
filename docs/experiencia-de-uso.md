@@ -17,7 +17,7 @@ Este documento define como as funcionalidades de `produto.md` aparecem na tela. 
 
 ## 2. Navegação
 
-**Estado atual (v2.0):** a barra de baixo tem três abas, **Início**, **Lançamentos** e **Menu**, e um botão **Lançar** em forma de pílula logo acima dela, oculto para o leitor. O Menu abre as telas de cadastro e configuração, cada uma com voltar para o Menu:
+**Estado atual (v2.1):** a barra de baixo tem quatro abas, **Início**, **Lançamentos**, **Cartões** e **Menu**, e um botão **Lançar** em forma de pílula logo acima dela, oculto para o leitor. O Menu abre as telas de cadastro e configuração, cada uma com voltar para o Menu:
 
 | Item do Menu | Conteúdo |
 |---|---|
@@ -27,7 +27,9 @@ Este documento define como as funcionalidades de `produto.md` aparecem na tela. 
 
 A conta **Padrão** existe em toda família e recebe tudo o que é pago ou recebido sem escolher uma conta. Ela entra no saldo como qualquer outra. Quem não cadastra contas usa só ela e nem vê o seletor de conta.
 
-Desenho completo, a ser alcançado nas fases seguintes (Cartões na v2.1, Planejar na v2.2):
+Na aba Cartões, cada cartão mostra a fatura a pagar (ou a atual) e a barra de limite. Ao abrir, a fatura do mês traz o total, as compras com a parcela de cada uma, os pagamentos e o botão Pagar fatura, com a escolha "Paguei a fatura toda" ou "Paguei só uma parte". A compra no cartão sai pela mesma folha de lançar: em Gasto, "Pagar com" troca a conta pelo cartão e abre o número de parcelas (à vista até 24x). As faturas já fechadas e não pagas que vencem nos próximos 7 dias, ou que já venceram, aparecem no Início junto dos próximos vencimentos e entram em "a pagar" e "vencidos". Em Lançamentos, "Faturas do mês" lista todas as que vencem no mês. A fatura ainda aberta para compras pode ser paga antes, e uma compra nova depois disso volta a deixar valor em aberto nela.
+
+Desenho completo, a ser alcançado nas fases seguintes (Planejar na v2.2):
 
 | Aba | Conteúdo |
 |---|---|

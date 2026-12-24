@@ -10,6 +10,7 @@ import {
   type AmbienteDaRequisicao,
 } from "./middlewares.ts";
 import { rotasDeAutenticacao } from "./rotas/autenticacao.ts";
+import { rotasDeCartoes } from "./rotas/cartoes.ts";
 import { rotasDeConvites } from "./rotas/convites.ts";
 import { rotasDeFamilias } from "./rotas/familias.ts";
 import { rotasDeFixos } from "./rotas/fixos.ts";
@@ -53,6 +54,7 @@ app.route("/", rotasDeAutenticacao);
 app.route("/", rotasDeFamilias);
 app.route("/", rotasDeLancamentos);
 app.route("/", rotasDeFixos);
+app.route("/", rotasDeCartoes);
 app.route("/", rotasDeConvites);
 
 app.openAPIRegistry.registerComponent("securitySchemes", "cookieDeSessao", {

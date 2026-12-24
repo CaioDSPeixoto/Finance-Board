@@ -3,6 +3,8 @@ import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useFamilias } from "./api/financeiro";
 import { useUsuarioAtual } from "./api/usuario";
 import { Layout } from "./componentes/Layout";
+import { Cartao } from "./paginas/Cartao";
+import { Cartoes } from "./paginas/Cartoes";
 import { Contas } from "./paginas/Contas";
 import { Convite } from "./paginas/Convite";
 import { CriarFamilia } from "./paginas/CriarFamilia";
@@ -30,6 +32,8 @@ export function App() {
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
+        <Route path="/cartoes" element={<Cartoes />} />
+        <Route path="/cartoes/:cartaoId" element={<Cartao />} />
         <Route path="/menu" element={<Menu />} />
         <Route path="/contas" element={<Contas />} />
         <Route path="/fixos" element={<Fixos />} />

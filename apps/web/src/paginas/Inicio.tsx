@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { useCategorias, useResumo } from "../api/financeiro";
 import { Icone } from "../componentes/Icone";
+import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -43,10 +44,13 @@ export function Inicio() {
       </section>
       <section>
         <h2 className={classes.tituloDaSecao}>{textos.inicio.proximosVencimentos}</h2>
-        {dados.proximosVencimentos.length === 0 ? (
+        {dados.proximosVencimentos.length === 0 && dados.faturasAPagar.length === 0 ? (
           <p className={classes.textoSuave}>{textos.inicio.nadaVencendo}</p>
         ) : (
           <ul className="flex flex-col gap-2">
+            {dados.faturasAPagar.map((fatura) => (
+              <LinhaDeFatura key={fatura.id} fatura={fatura} />
+            ))}
             {dados.proximosVencimentos.map((lancamento) => (
               <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
             ))}

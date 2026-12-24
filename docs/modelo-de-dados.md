@@ -67,15 +67,25 @@ Os campos de data de vencimento são **texto `AAAA-MM-DD`** (ordenam e filtram p
 - Pagamentos gravados sem conta **antes** da conta Padrão existir não têm efeito em nenhum saldo, e o estorno deles também não. Levá-los para a Padrão exige um ajuste pontual de dados.
 
 ### 3.3 Cartões e faturas
+
+**Estado:** implementado (v2.1). Limite extra, taxas e alertas ficam para depois.
+
 | Coleção | Campos |
 |---|---|
-| `cartoes` | `nome`, `ultimosDigitos`, `limiteCentavos`, `limiteExtraCentavos`, `taxaExcedenteMensal` (opcional), `taxaContratualMensal` (opcional), `taxaObservadaMensal` (calculada), `diaFechamento`, `diaVencimento`, `contaPagamentoId`, `titularId`, `ativo`, `visibilidade` |
-| `faturas/{cartaoId}_{AAAA-MM}` | `cartaoId`, `mesReferencia`, `fechamento`, `vencimento`, `status` (aberta, fechada, paga, parcial, vencida) |
+| `cartoes` | `nome`, `titular` (texto livre: "meu", "da Ana", "da família"), `limiteCentavos`, `diaDeFechamento`, `diaDeVencimento`, `contaId` (conta de pagamento padrão, `null` usa a Padrão), `ativo` |
+| `faturas/{cartaoId}_{AAAA-MM}` | `cartaoId`, `mes` (mês do fechamento), `fechamento`, `vencimento`, `totalCentavos`, `pagoCentavos`, `roladoCentavos` |
 
-- **Id determinístico da fatura** (`{cartaoId}_{AAAA-MM}`): criar a fatura é idempotente, sem consulta prévia.
-- **Total da fatura** = soma de `valorCentavos` dos lançamentos com aquele `faturaId` (consulta de agregação). Não é guardado.
-- `status` da fatura: `paga` e `parcial` são gravados quando há pagamento de fatura. `aberta`, `fechada` e `vencida` são **derivados** pela data.
-- `titularId` e `visibilidade`: **proposta, ainda a decidir** (ver `decisoes.md`). Cartão com titular, visível aos demais em modo "só nome" ou completo, conforme `areasVisiveis`. Resolve o defeito D16 da v1.
+- **Id determinístico da fatura** (`{cartaoId}_{AAAA-MM}`): a primeira compra do mês cria a fatura com `set` e `merge`, sem consulta prévia.
+- **Totais guardados:** `totalCentavos` (compras e juros somam, crédito subtrai), `pagoCentavos` e `roladoCentavos` mudam só dentro da transação que grava a compra, o pagamento ou o estorno. **Aberto** = total menos pago menos rolado.
+- **Situação** é derivada na leitura: `aberta` até o fechamento, `fechada` até o vencimento, `vencida` depois, `paga` quando não há valor em aberto, `parcial` quando foi paga em parte e o restante foi para a fatura seguinte.
+- **Compra no cartão** é um lançamento com `cartaoId`, `faturaId`, `compraId`, `parcelaNumero` e `parcelaTotal` (estes dois `null` à vista), `origem = compraNoCartao`, `competencia` = data da compra e `vencimento` = vencimento da fatura. Até 24 parcelas; os centavos que sobram vão para as primeiras. Esses lançamentos não aparecem nas listas de contas a pagar nem no resumo, e as rotas de pagar, adiar, editar e excluir lançamento os recusam (`item_do_cartao`).
+- **Fatura a pagar** (resumo do Início e lista de cartões) é a fatura já fechada com valor em aberto. A fatura ainda aberta para compras pode ser paga antes; compra nova nela depois disso volta a deixar valor em aberto.
+- **Uso do limite** = soma do aberto de todas as faturas do cartão, o que já inclui as parcelas futuras. Disponível = limite menos usado, e pode ficar negativo.
+- **Pagar a fatura** grava em `pagamentos` um registro com `faturaId` (e `lancamentoId` nulo) que desconta da conta. Dois modos:
+  - `total`: quita a fatura. Se o valor pago for maior que o aberto, a diferença vira um item de juros (`origem = jurosDaFatura`, categoria Juros e taxas). Se for menor, vira um item de crédito (`origem = creditoNaFatura`) e a tela avisa para conferir se falta estornar alguma compra.
+  - `parcial`: o valor precisa ser menor que o aberto. O restante vai para a fatura do mês seguinte como item `restanteDaFatura` e soma em `roladoCentavos` desta. Os juros do banco aparecem quando a fatura seguinte for paga informando o valor real.
+- **Estorno do pagamento da fatura** devolve o valor à conta, apaga (de forma lógica) o item de juros, crédito ou restante que o pagamento criou e desfaz os totais. É recusado se o restante já estiver numa fatura seguinte com pagamento.
+- **Excluir compra** (só o dono) apaga todas as parcelas e tira os valores das faturas. É recusado se alguma dessas faturas tiver pagamento.
 
 ### 3.4 Lançamentos e pagamentos
 `lancamentos`:
@@ -202,7 +212,7 @@ Os índices compostos entram no arquivo de índices do Firebase, versionado no r
 Decisão: Node com TypeScript, Hono e Admin SDK, em projeto separado (ver `arquitetura.md`, seção 10, e `decisoes.md`). Front-end: aplicação web instalável (PWA) que só conversa com a API por HTTP, sem chaves e sem SDK do Firebase. O login é feito pelo back-end (ver `arquitetura.md`, seção 3), e o servidor valida o cookie de sessão em cada chamada. Hospedagem: Vercel, com o front-end e a API em projetos separados.
 
 ### 8.1 API (v2.0 e v2.1), por recurso
-**Estado:** estão implementados hoje os recursos de família, contas, categorias, resumo, versão, lançamentos, pagamentos, estorno e adiamento, mais a autenticação (`entrar`, `sair`, `sair-em-todos`, `eu`). O restante da tabela é desenho para as fases seguintes.
+**Estado:** estão implementados hoje os recursos de família, contas, categorias, resumo, versão, lançamentos, pagamentos, estorno, adiamento, contas fixas, convites, cartões, compras no cartão e faturas (ver, pagar, estornar e listar as do mês), mais a autenticação (`entrar`, `sair`, `sair-em-todos`, `eu`). O restante da tabela é desenho para as fases seguintes.
 
 Prefixo `/api/familias/{familiaId}`. Todas exigem usuário autenticado e membro da família. Escrita exige `editor` ou `dono`.
 

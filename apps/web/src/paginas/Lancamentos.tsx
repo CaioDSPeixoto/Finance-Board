@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { useCategorias, useLancamentos } from "../api/financeiro";
+import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
 import { Icone } from "../componentes/Icone";
+import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -13,6 +14,7 @@ export function Lancamentos() {
   const [mes, setMes] = useState(() => obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) }));
   const lancamentos = useLancamentos({ familiaId: familia.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
+  const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
   const emAberto = (lancamentos.data ?? []).filter((lancamento) => !lancamento.quitado);
   const quitados = (lancamentos.data ?? []).filter((lancamento) => lancamento.quitado);
   return (
@@ -38,6 +40,16 @@ export function Lancamentos() {
       </header>
       {lancamentos.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
       {lancamentos.isError && <p className={classes.alertaDeErro}>{textos.geral.naoFoiPossivelCarregar(lancamentos.error.message)}</p>}
+      {(faturas.data?.length ?? 0) > 0 && (
+        <section>
+          <h2 className={classes.tituloDaSecao}>{textos.lancamentos.faturas}</h2>
+          <ul className="flex flex-col gap-2">
+            {faturas.data?.map((fatura) => (
+              <LinhaDeFatura key={fatura.id} fatura={fatura} />
+            ))}
+          </ul>
+        </section>
+      )}
       {lancamentos.data && (
         <>
           <Secao titulo={textos.lancamentos.emAberto} vazio={textos.lancamentos.nadaEmAberto}>

@@ -93,7 +93,7 @@ export async function listarLancamentosPorVencimento({
     .get();
 
   return snapshot.docs
-    .filter((documento) => documento.data().excluidoEm === null)
+    .filter((documento) => documento.data().excluidoEm === null && !documento.data().cartaoId)
     .map((documento) => paraLancamentoDto({ id: documento.id, dados: documento.data() }))
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || (a.titulo ?? "").localeCompare(b.titulo ?? "", "pt-BR"));
 }
@@ -161,6 +161,7 @@ export async function editarLancamento({
 
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
   const atual = await lerLancamento({ referencia: lancamentoRef });
+  recusarItemDeCartao({ dados: atual });
   await validarReferencias({
     familiaId,
     tipo: atual.tipo,
@@ -238,6 +239,7 @@ export async function pagarLancamento({
     chaveDeIdempotencia,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
+      recusarItemDeCartao({ dados });
       if (valorReal !== undefined && dados.quitado === true) {
         throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Esta conta já está paga.", status: 409 });
       }
@@ -419,6 +421,7 @@ export async function adiarLancamento({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
+      recusarItemDeCartao({ dados });
       if (dados.quitado) {
         throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Um lançamento quitado não pode ser adiado.", status: 409 });
       }
@@ -458,6 +461,7 @@ export async function excluirLancamento({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
+      recusarItemDeCartao({ dados });
       if (dados.pagoCentavos > 0) {
         throw new ErroDeNegocio({
           codigo: "lancamento_com_pagamento",
@@ -528,6 +532,23 @@ export async function validarReferencias({
   if (contaId) await exigirContaAtiva({ familiaId, contaId });
 }
 
+export async function exigirContaAtiva({
+  transacao,
+  familiaId,
+  contaId,
+}: {
+  transacao?: Transaction;
+  familiaId: string;
+  contaId: string;
+}): Promise<void> {
+  const referencia = obterBanco().doc(`familias/${familiaId}/contas/${contaId}`);
+  const conta = transacao ? await transacao.get(referencia) : await referencia.get();
+  if (contaId === ID_DA_CONTA_PADRAO && !conta.exists) return;
+  if (!conta.exists || conta.data()?.ativa !== true) {
+    throw new ErroDeNegocio({ codigo: "conta_invalida", mensagem: "Conta inválida.", status: 400 });
+  }
+}
+
 function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): LancamentoDto {
   return {
     id,
@@ -562,20 +583,9 @@ async function lerLancamento({
   return dados;
 }
 
-async function exigirContaAtiva({
-  transacao,
-  familiaId,
-  contaId,
-}: {
-  transacao?: Transaction;
-  familiaId: string;
-  contaId: string;
-}): Promise<void> {
-  const referencia = obterBanco().doc(`familias/${familiaId}/contas/${contaId}`);
-  const conta = transacao ? await transacao.get(referencia) : await referencia.get();
-  if (contaId === ID_DA_CONTA_PADRAO && !conta.exists) return;
-  if (!conta.exists || conta.data()?.ativa !== true) {
-    throw new ErroDeNegocio({ codigo: "conta_invalida", mensagem: "Conta inválida.", status: 400 });
+function recusarItemDeCartao({ dados }: { dados: DocumentData }): void {
+  if (dados.cartaoId) {
+    throw new ErroDeNegocio({ codigo: "item_do_cartao", mensagem: "Compras no cartão são mudadas pela fatura do cartão.", status: 409 });
   }
 }
 

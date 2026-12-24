@@ -82,6 +82,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           <div className="mx-auto flex max-w-xl">
             <ItemDaNavegacao para="/" icone="inicio" rotulo={textos.navegacao.inicio} exato />
             <ItemDaNavegacao para="/lancamentos" icone="lancamentos" rotulo={textos.navegacao.lancamentos} />
+            <ItemDaNavegacao para="/cartoes" icone="cartoes" rotulo={textos.navegacao.cartoes} />
             <ItemDaNavegacao para="/menu" icone="menu" rotulo={textos.navegacao.menu} rotasQueAtivam={ROTAS_DO_MENU} />
           </div>
         </nav>
