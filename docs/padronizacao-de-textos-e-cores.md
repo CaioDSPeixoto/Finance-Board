@@ -13,7 +13,8 @@ Regra que vale acima de qualquer tela: **nenhum componente escreve texto visíve
 | Classes repetidas | `apps/web/src/tema/classes.ts` | Botões, campos, cartões, alertas, segmentados e chips. A tela usa `classes.botaoPrimario` em vez de repetir a lista de classes |
 | Ícones | `apps/web/src/componentes/Icone.tsx` | `<Icone nome="..." />`. Conjunto próprio em SVG (sem biblioteca externa), com traço `currentColor`: a cor vem da classe de texto em volta. Ícone novo entra no mapa `CAMINHOS` |
 | Componentes visuais | `apps/web/src/componentes/Visual.tsx` | `IconeEmCirculo` (ícone com fundo no tom), `BarraDeProgresso` (com `role="progressbar"`), `EstadoVazio`, `EstadoDeErro` (com Tentar de novo), `EsqueletoDeLista` (carregamento) e `Secao` (título de seção com ação). Os tons são `destaque`, `sucesso`, `aviso`, `perigo` e `neutro` |
-| Outros componentes de tela | `apps/web/src/componentes/` | `CabecalhoDeSubpagina`, `JanelaDeConfirmacao`, `MarcaDoApp`, `LinhaDeLancamento`, `LinhaDeFatura`, `BarraDeLimite` |
+| Outros componentes de tela | `apps/web/src/componentes/` | `CabecalhoDeSubpagina`, `JanelaDeConfirmacao`, `MarcaDoApp`, `LinhaDeLancamento`, `LinhaDeFatura`, `BarraDeLimite`, `CartaoDePlastico`, `MarcasDeCartao` (selos de emissor e bandeira), `Notificacoes` (sino e lista) |
+| Cores das marcas de cartão | `apps/web/src/tema/marcasDeCartao.ts` | Degradê e cor do texto de cada emissor. É a única exceção à regra das cores do tema: a cor do banco identifica o cartão e não muda com a personalização |
 
 O nome do app, a cor da barra do navegador e o manifesto da PWA também saem desses módulos (`vite.config.ts`, `main.tsx`). Exceções conhecidas: o ícone `public/icone.svg` tem as cores escritas no arquivo, e as cores do manifesto são gravadas no build, então a cor escolhida pelo cliente não muda o ícone nem a tela de abertura do app instalado.
 

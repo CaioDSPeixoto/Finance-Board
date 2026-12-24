@@ -23,6 +23,7 @@ export function Menu() {
       <ul className={classes.listaAgrupada}>
         <ItemDoMenu para="/contas" icone="contas" titulo={textos.contas.titulo} descricao={textos.contas.descricaoNoMenu} />
         <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />
+        <ItemDoMenu para="/metas" icone="meta" titulo={textos.metas.titulo} descricao={textos.metas.descricaoNoMenu} />
         <ItemDoMenu para="/familia" icone="familia" titulo={textos.familia.titulo} descricao={textos.familia.descricaoNoMenu} />
       </ul>
       <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={`${classes.botaoPerigoSuave} h-12 w-full`}>

@@ -854,6 +854,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/sugestoes-de-descricao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Descrições mais usadas nos últimos 90 dias, com a categoria mais usada em cada uma */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sugestões */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListaDeSugestoesDeDescricao"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Avisos: contas e faturas vencendo em 3 dias ou atrasadas, e cartões com 80% ou mais do limite usado */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Notificações */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListaDeNotificacoes"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}": {
         parameters: {
             query?: never;
@@ -3654,6 +3820,334 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/metas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Metas com o quanto já foi guardado e o plano do mês atual */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Metas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListaDeMetas"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Cria a meta e a conta onde o dinheiro dela fica guardado */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "idempotency-key"?: string;
+                };
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDaMeta"];
+                };
+            };
+            responses: {
+                /** @description Meta criada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Meta"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/metas/{metaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera nome, valor, prazo ou conta de origem; o plano do mês é refeito */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    metaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlteracoesDaMeta"];
+                };
+            };
+            responses: {
+                /** @description Meta alterada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Meta"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/metas/{metaId}/encerramento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encerra a meta; o que foi guardado continua na conta dela */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    metaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Meta encerrada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Meta"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/convites/{codigo}": {
         parameters: {
             query?: never;
@@ -3882,7 +4376,7 @@ export interface components {
             id: string;
             nome: string;
             /** @enum {string} */
-            tipo: "corrente" | "poupanca" | "carteira";
+            tipo: "corrente" | "poupanca" | "carteira" | "reserva";
             saldoInicialCentavos: number;
             saldoCentavos: number;
             /** @description Conta onde cai o que é lançado sem conta */
@@ -3903,12 +4397,15 @@ export interface components {
             quitado: boolean;
             observacao: string | null;
             fixoId: string | null;
+            metaId: string | null;
             valorEstimado: boolean;
         };
         Fatura: {
             id: string;
             cartaoId: string;
             cartaoNome: string;
+            /** @enum {string} */
+            cartaoEmissor: "nubank" | "inter" | "santander" | "itau" | "caixa" | "mercadoPago" | "nomad" | "havan" | "outro";
             /** @description Mês do fechamento */
             mes: string;
             fechamento: string;
@@ -3923,6 +4420,9 @@ export interface components {
         };
         ResumoDoMes: {
             mes: string;
+            /** @description Soma das sugestões das metas no mês */
+            paraGuardarCentavos: number;
+            guardadoCentavos: number;
             /** @description Tudo o que entra no mês, recebido ou não */
             entradasCentavos: number;
             recebidoCentavos: number;
@@ -3940,7 +4440,7 @@ export interface components {
         DadosDaConta: {
             nome: string;
             /** @enum {string} */
-            tipo: "corrente" | "poupanca" | "carteira";
+            tipo: "corrente" | "poupanca" | "carteira" | "reserva";
             saldoInicialCentavos: number;
         };
         ListaDeCategorias: {
@@ -3953,6 +4453,34 @@ export interface components {
             tipo: "despesa" | "entrada";
             essencial: boolean;
             sistema: boolean;
+            /** @description Lançamentos feitos à mão com esta categoria nos últimos 90 dias */
+            usosRecentes: number;
+        };
+        ListaDeSugestoesDeDescricao: {
+            sugestoes: components["schemas"]["SugestaoDeDescricao"][];
+        };
+        SugestaoDeDescricao: {
+            titulo: string;
+            /** @enum {string} */
+            tipo: "despesa" | "entrada";
+            categoriaId: string;
+            usos: number;
+        };
+        ListaDeNotificacoes: {
+            notificacoes: components["schemas"]["Notificacao"][];
+        };
+        Notificacao: {
+            /** @description Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho */
+            id: string;
+            /** @enum {string} */
+            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto";
+            titulo: string;
+            valorCentavos: number;
+            data: string;
+            lancamentoId: string | null;
+            cartaoId: string | null;
+            mes: string | null;
+            percentualDoLimite: number | null;
         };
         DadosDoNomeDaFamilia: {
             nome: string;
@@ -4097,6 +4625,10 @@ export interface components {
             id: string;
             nome: string;
             titular: string;
+            /** @enum {string} */
+            emissor: "nubank" | "inter" | "santander" | "itau" | "caixa" | "mercadoPago" | "nomad" | "havan" | "outro";
+            /** @enum {string} */
+            bandeira: "mastercard" | "visa" | "elo" | "americanExpress" | "hipercard" | "semBandeira";
             limiteCentavos: number;
             diaDeFechamento: number;
             diaDeVencimento: number;
@@ -4109,6 +4641,10 @@ export interface components {
         DadosDoCartao: {
             nome: string;
             titular: string;
+            /** @enum {string} */
+            emissor: "nubank" | "inter" | "santander" | "itau" | "caixa" | "mercadoPago" | "nomad" | "havan" | "outro";
+            /** @enum {string} */
+            bandeira: "mastercard" | "visa" | "elo" | "americanExpress" | "hipercard" | "semBandeira";
             /** @description Valor em centavos */
             limiteCentavos: number;
             /** @description Em mês mais curto, vale o último dia */
@@ -4120,6 +4656,10 @@ export interface components {
         AlteracoesDoCartao: {
             nome?: string;
             titular?: string;
+            /** @enum {string} */
+            emissor?: "nubank" | "inter" | "santander" | "itau" | "caixa" | "mercadoPago" | "nomad" | "havan" | "outro";
+            /** @enum {string} */
+            bandeira?: "mastercard" | "visa" | "elo" | "americanExpress" | "hipercard" | "semBandeira";
             /** @description Valor em centavos */
             limiteCentavos?: number;
             contaId?: string | null;
@@ -4136,7 +4676,7 @@ export interface components {
             competencia: string;
             categoriaId: string;
             /** @enum {string} */
-            origem: "normal" | "fixo" | "compraNoCartao" | "jurosDaFatura" | "creditoNaFatura" | "restanteDaFatura";
+            origem: "normal" | "fixo" | "compraNoCartao" | "jurosDaFatura" | "creditoNaFatura" | "restanteDaFatura" | "meta";
             compraId: string | null;
             parcelaNumero: number | null;
             parcelaTotal: number | null;
@@ -4189,6 +4729,56 @@ export interface components {
         };
         ListaDeFaturas: {
             faturas: components["schemas"]["Fatura"][];
+        };
+        ListaDeMetas: {
+            metas: components["schemas"]["Meta"][];
+        };
+        Meta: {
+            id: string;
+            nome: string;
+            valorAlvoCentavos: number;
+            guardadoCentavos: number;
+            faltaCentavos: number;
+            primeiroMes: string;
+            prazoMes: string;
+            /** @enum {string} */
+            situacao: "ativa" | "concluida" | "encerrada";
+            contaId: string;
+            contaOrigemId: string | null;
+            prazoVencido: boolean;
+            plano: components["schemas"]["PlanoDoMes"];
+        };
+        PlanoDoMes: {
+            mes: string;
+            /** @description Quanto guardar neste mês */
+            sugestaoCentavos: number;
+            /** @description O que falta dividido pelos meses que faltam */
+            baseCentavos: number;
+            /** @enum {string} */
+            motivo: "semHistorico" | "semFolgaNaMedia" | "mesApertado" | "mesFolgado" | "mesNormal" | "ultimoMes" | "concluida";
+            /** @description Entradas menos saídas previstas no mês, sem as metas */
+            folgaDoMesCentavos: number;
+            /** @description Média da folga dos até 3 meses anteriores com lançamentos */
+            mediaDaFolgaCentavos: number | null;
+            lancamentoId: string | null;
+            guardadoNoMesCentavos: number;
+        } | null;
+        DadosDaMeta: {
+            nome: string;
+            /** @description Valor em centavos */
+            valorAlvoCentavos: number;
+            /** @example 2026-12 */
+            prazoMes: string;
+            jaGuardadoCentavos?: number;
+            contaOrigemId?: string | null;
+        };
+        AlteracoesDaMeta: {
+            nome?: string;
+            /** @description Valor em centavos */
+            valorAlvoCentavos?: number;
+            /** @example 2026-12 */
+            prazoMes?: string;
+            contaOrigemId?: string | null;
         };
         ConsultaDeConvite: {
             familiaNome: string;

@@ -9,14 +9,16 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 | Parte | Estado |
 |---|---|
 | Login (e-mail e senha), sessão por cookie, sair e sair em todos os aparelhos | Pronto e testado contra o Firebase de desenvolvimento |
-| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (153 casos) contra o Firestore de desenvolvimento |
+| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (177 casos) contra o Firestore de desenvolvimento |
 | Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
 | Telas: entrar, início com um único saldo e o resumo do mês (entradas, saídas, sobra e saldo previsto no fim do mês), lançamentos do mês, botão Lançar, Menu (Contas, Contas fixas, Família) | Compilam e geram build. Ainda não usadas em um navegador depois do redesenho. Textos e cores vêm de um lugar só (ver `docs/padronizacao-de-textos-e-cores.md`) |
 | Contas fixas e entradas fixas (Menu > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
 | Famílias e convites (Menu > Família): trocar, criar e renomear família, membros, convite por link ou código (enviar, copiar e excluir), código digitado na tela de entrar, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
 | Atalhos | Planejado para completar a v2.0 |
 | Cartões (aba Cartões): cadastro com titular e limite, compra à vista ou em até 24 parcelas, fatura do mês, pagar a fatura toda ou só uma parte, estorno | Pronto na API e validado no teste de ponta a ponta. Telas compilam e geram build, ainda não usadas em navegador |
-| Simulador, ordem de pagamento, investimentos, lembretes, alertas de cartão | Planejados (ver `docs/produto.md`) |
+| Metas (Menu > Metas): valor, prazo, conta da meta e plano do mês que se ajusta à folga; guardar total ou em parte | Pronto. Validado no teste de ponta a ponta |
+| Notificações (sino no topo): atrasos, vencimentos em até 3 dias e cartão com 80% ou mais do limite | Pronto. Só dentro do app |
+| Simulador, ordem de pagamento, investimentos, lembretes, aviso no celular com o app fechado | Planejados (ver `docs/produto.md`) |
 | Testes automatizados | Nenhum, por decisão do autor, por enquanto |
 
 ## Estrutura
@@ -52,7 +54,7 @@ Pré-requisitos: Node 24 e um projeto Firebase **de desenvolvimento** com Authen
    - Crie o Firestore em **modo produção** (nega todo acesso de cliente). O arquivo `firestore.rules` na raiz tem a mesma regra e deve ser publicado nele (console do Firebase, ou `firebase deploy --only firestore:rules`). **Nunca publique esse arquivo no projeto do Retro-board (`retro-board-fa638`)**: ele nega tudo e derrubaria as salas do Retroboard.
    - Ative Authentication com e-mail e senha. **Não há tela de cadastro**: crie o usuário à mão, em Authentication > Usuários do console.
    - Gere a chave da conta de serviço e guarde o JSON fora do repositório.
-   - Em Firestore > Time-to-live, crie uma política no grupo de coleções `limitesDeTentativas` com o campo `expiraEm`, para os contadores antigos serem apagados sozinhos.
+   - Limpeza dos contadores de tentativas: a política de TTL do Firestore (Time-to-live, grupo `limitesDeTentativas`, campo `expiraEm`, adiamento zero) só pode ser criada com a cobrança ativada (plano Blaze). No plano gratuito (Spark) o console recusa com "billing disabled". Hoje o projeto fica sem ela: os contadores vencidos continuam no banco sem uso e o limite de tentativas funciona igual. Crie a política se o projeto passar para o Blaze.
 2. Em `apps/api`, copie `.env.example` para `.env` e preencha todas as variáveis. **Não há valores padrão no código**: se faltar algo, a API não sobe.
    - `FIREBASE_SERVICE_ACCOUNT_KEY_BASE64`: a chave da conta de serviço em base64 (guarde o JSON fora do repositório).
    - `FIREBASE_WEB_API_KEY`: a chave de API da Web do projeto (restrita por API, não por referenciador HTTP).
@@ -76,7 +78,7 @@ São dois projetos da Vercel a partir deste repositório. **Nenhum deploy foi fe
 2. **Variáveis da API** (Settings > Environment Variables, todas obrigatórias, sem valor padrão no código). Use `apps/api/.env.example` como lista. Em produção: `COOKIE_SEGURO=true`, `ORIGEM_PERMITIDA` com o endereço exato do front (sem barra no fim), `AMBIENTE` e `PROJETO_FIREBASE_ESPERADO` do projeto Firebase correspondente. `PORTA_LOCAL` só vale localmente.
 3. **Projeto do front.** Importe o mesmo repositório com **Root Directory** `apps/web` (preset Vite). Não há variável obrigatória: `API_LOCAL_URL` só vale no `npm run dev`.
 4. **Conferir no ar:** entrar com o usuário de teste e confirmar que o cookie `sessao` é gravado e enviado nas chamadas seguintes (o front repassa `/api/*` à API, então o navegador só vê um endereço).
-5. **Limite de tentativas:** no projeto Firebase de cada ambiente, crie a política de TTL em `limitesDeTentativas`, campo `expiraEm`. Depois do deploy, abra um link de convite pelo celular no 4G e pelo computador no Wi-Fi: nos logs da API, os registros `origem_do_limite` das duas redes devem ter `marca` diferente. Se todas as marcas forem iguais, a API está vendo o IP do proxy e não o do cliente, e o limite precisa mudar de lugar.
+5. **Limite de tentativas:** se o projeto Firebase do ambiente estiver no plano Blaze, crie a política de TTL em `limitesDeTentativas`, campo `expiraEm` (no plano gratuito ela não existe; veja o passo 1). Depois do deploy, abra um link de convite pelo celular no 4G e pelo computador no Wi-Fi: nos logs da API, os registros `origem_do_limite` das duas redes devem ter `marca` diferente. Se todas as marcas forem iguais, a API está vendo o IP do proxy e não o do cliente, e o limite precisa mudar de lugar.
 
 A primeira implantação de um projeto novo vai direto para produção da Vercel. Antes dela, aponte as variáveis para o projeto Firebase certo: **só o de desenvolvimento existe hoje**. O plano gratuito (Hobby) é para uso pessoal e não comercial.
 

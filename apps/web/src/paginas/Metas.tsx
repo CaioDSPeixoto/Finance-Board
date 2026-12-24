@@ -1,0 +1,275 @@
+import { useRef, useState, type FormEvent } from "react";
+import { useContas, useCriarMeta, useEditarMeta, useEncerrarMeta, useMetas, usePagarLancamento, type Meta } from "../api/financeiro";
+import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
+import { CampoDeValor } from "../componentes/CampoDeValor";
+import { Icone } from "../componentes/Icone";
+import { JanelaDeConfirmacao } from "../componentes/JanelaDeConfirmacao";
+import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo } from "../componentes/Visual";
+import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
+import { formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
+import { formatarCentavos } from "../utilidades/dinheiro";
+
+const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export function Metas() {
+  const textos = useTextos();
+  const { familia } = useFamiliaAtual();
+  const metas = useMetas({ familiaId: familia.id });
+  const [formularioAberto, setFormularioAberto] = useState(false);
+  const podeEscrever = familia.papel !== "leitor";
+  const botaoDeAdicionar = podeEscrever && (
+    <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
+      <Icone nome="mais" tamanho={18} />
+      {textos.geral.adicionar}
+    </button>
+  );
+  return (
+    <main className={classes.pagina}>
+      <CabecalhoDeSubpagina titulo={textos.metas.titulo} acao={!formularioAberto && botaoDeAdicionar} />
+      {formularioAberto && <FormularioDeMeta aoTerminar={() => setFormularioAberto(false)} />}
+      {metas.isPending && <EsqueletoDeLista linhas={2} />}
+      {metas.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(metas.error.message)} aoTentarDeNovo={() => void metas.refetch()} />}
+      {metas.data?.length === 0 && !formularioAberto && (
+        <EstadoVazio icone="meta" titulo={textos.metas.nenhumaAinda} texto={textos.metas.nenhumaAindaDetalhe} acao={botaoDeAdicionar} />
+      )}
+      <ul className="grid gap-3 md:grid-cols-2">
+        {metas.data?.map((meta) => (
+          <CartaoDaMeta key={meta.id} meta={meta} />
+        ))}
+      </ul>
+    </main>
+  );
+}
+
+function CartaoDaMeta({ meta }: { meta: Meta }) {
+  const textos = useTextos();
+  const { familia } = useFamiliaAtual();
+  const [editando, setEditando] = useState(false);
+  const [encerrando, setEncerrando] = useState(false);
+  const encerrar = useEncerrarMeta({ familiaId: familia.id });
+  const podeEscrever = familia.papel !== "leitor";
+  const etiqueta = meta.situacao === "concluida" ? classes.etiquetaSucesso : classes.etiquetaNeutra;
+  const rotuloDaGuardado = textos.metas.guardadoDe({ guardado: formatarCentavos(meta.guardadoCentavos), alvo: formatarCentavos(meta.valorAlvoCentavos) });
+
+  return (
+    <li className={`${classes.cartao} flex flex-col gap-4`}>
+      <div className="flex items-start gap-3">
+        <IconeEmCirculo icone="meta" tom={meta.situacao === "concluida" ? "sucesso" : "destaque"} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{meta.nome}</p>
+          <p className={classes.textoPequenoSuave}>{textos.metas.ate(formatarNomeDoMes({ mes: meta.prazoMes }))}</p>
+        </div>
+        <span className={etiqueta}>{textos.metas.situacoes[meta.situacao]}</span>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <BarraDeProgresso parte={meta.guardadoCentavos} total={meta.valorAlvoCentavos} tom={meta.situacao === "concluida" ? "sucesso" : "destaque"} rotulo={rotuloDaGuardado} />
+        <div className={`flex justify-between gap-2 ${classes.textoPequenoSuave}`}>
+          <span className={classes.numero}>{rotuloDaGuardado}</span>
+          {meta.faltaCentavos > 0 && <span className={classes.numero}>{textos.metas.faltam(formatarCentavos(meta.faltaCentavos))}</span>}
+        </div>
+      </div>
+      {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</p>}
+      {meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={podeEscrever} />}
+      {podeEscrever && meta.situacao !== "encerrada" && !editando && (
+        <div className="flex gap-2 border-t border-borda pt-3">
+          <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} flex-1 text-sm`}>
+            <Icone nome="editar" tamanho={18} />
+            {textos.metas.editar}
+          </button>
+          <button type="button" onClick={() => setEncerrando(true)} className={`${classes.botaoPerigoSuave} flex-1 text-sm`}>
+            <Icone nome="fechar" tamanho={18} />
+            {textos.metas.encerrar}
+          </button>
+        </div>
+      )}
+      {editando && <FormularioDeEdicaoDaMeta meta={meta} aoTerminar={() => setEditando(false)} />}
+      {encerrando && (
+        <JanelaDeConfirmacao
+          titulo={textos.metas.encerrar}
+          texto={textos.metas.confirmarEncerrar}
+          rotuloDeConfirmar={textos.metas.encerrar}
+          aoConfirmar={() => encerrar.mutate({ metaId: meta.id }, { onSuccess: () => setEncerrando(false) })}
+          aoCancelar={() => {
+            encerrar.reset();
+            setEncerrando(false);
+          }}
+          ocupado={encerrar.isPending}
+          podeConfirmar
+          perigosa
+          erro={encerrar.error?.message ?? null}
+        />
+      )}
+    </li>
+  );
+}
+
+function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>; podeEscrever: boolean }) {
+  const textos = useTextos();
+  const { familia, mostrarAviso } = useFamiliaAtual();
+  const pagar = usePagarLancamento({ familiaId: familia.id });
+  const chaveDoPagamento = useRef(crypto.randomUUID());
+  const faltaNoMes = Math.max(0, plano.sugestaoCentavos - plano.guardadoNoMesCentavos);
+  const [guardando, setGuardando] = useState(false);
+  const [valorCentavos, setValorCentavos] = useState(faltaNoMes);
+  const hoje = obterHojeNoFuso({ fuso: familia.fuso });
+
+  function guardar(evento: FormEvent) {
+    evento.preventDefault();
+    if (!plano.lancamentoId) return;
+    pagar.mutate(
+      { lancamentoId: plano.lancamentoId, data: hoje, valorCentavos, chaveDeIdempotencia: chaveDoPagamento.current },
+      {
+        onSuccess: () => {
+          chaveDoPagamento.current = crypto.randomUUID();
+          mostrarAviso({ texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)) });
+          setGuardando(false);
+        },
+      },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-medium">{textos.metas.guardarEsteMes}</span>
+        <span className={`${classes.valorMedio}`}>{formatarCentavos(plano.sugestaoCentavos)}</span>
+      </div>
+      <p className={classes.textoPequenoSuave}>{textos.metas.motivos[plano.motivo]}</p>
+      {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</p>}
+      {podeEscrever && plano.lancamentoId && faltaNoMes > 0 && !guardando && (
+        <button
+          type="button"
+          onClick={() => {
+            setValorCentavos(faltaNoMes);
+            setGuardando(true);
+          }}
+          className={classes.botaoPrimario}
+        >
+          <Icone nome="confirmar" tamanho={18} />
+          {textos.metas.guardar}
+        </button>
+      )}
+      {guardando && (
+        <form onSubmit={guardar} className="flex flex-col gap-3">
+          <label className={classes.rotuloDeCampo}>
+            {textos.metas.quantoGuardou}
+            <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
+          </label>
+          {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
+          <div className="flex gap-2">
+            <button type="submit" disabled={pagar.isPending || valorCentavos <= 0 || valorCentavos > faltaNoMes} className={`${classes.botaoPrimario} flex-1`}>
+              {pagar.isPending ? textos.geral.salvando : textos.metas.guardarValor(formatarCentavos(valorCentavos))}
+            </button>
+            <button type="button" onClick={() => setGuardando(false)} className={classes.botaoSecundario}>
+              {textos.geral.cancelar}
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function FormularioDeMeta({ aoTerminar }: { aoTerminar: () => void }) {
+  const textos = useTextos();
+  const { familia } = useFamiliaAtual();
+  const contas = useContas({ familiaId: familia.id });
+  const criar = useCriarMeta({ familiaId: familia.id });
+  const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
+  const [nome, setNome] = useState("");
+  const [valorAlvoCentavos, setValorAlvoCentavos] = useState(0);
+  const [prazoMes, setPrazoMes] = useState(mesAtual);
+  const [jaGuardadoCentavos, setJaGuardadoCentavos] = useState(0);
+  const [contaOrigemId, setContaOrigemId] = useState("");
+  const contasDeOrigem = (contas.data ?? []).filter((conta) => conta.tipo !== "reserva");
+
+  function aoSalvar(evento: FormEvent) {
+    evento.preventDefault();
+    criar.mutate({ nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoTerminar });
+  }
+
+  return (
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
+      <h2 className="font-semibold">{textos.metas.novaMeta}</h2>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.nome}
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.metas.exemploDoNome} className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.valorAlvo}
+        <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.prazo}
+        <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.jaGuardado}
+        <CampoDeValor centavos={jaGuardadoCentavos} aoMudar={setJaGuardadoCentavos} tamanho="normal" />
+      </label>
+      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.metas.explicacaoDoJaGuardado}</p>
+      <SeletorDeConta contas={contasDeOrigem} valor={contaOrigemId} aoMudar={setContaOrigemId} rotulo={textos.metas.contaDeOrigem} />
+      {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || !PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual}
+          className={`${classes.botaoPrimario} flex-1`}
+        >
+          {criar.isPending ? textos.geral.salvando : textos.metas.criarMeta}
+        </button>
+        <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
+          {textos.geral.cancelar}
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar: () => void }) {
+  const textos = useTextos();
+  const { familia } = useFamiliaAtual();
+  const editar = useEditarMeta({ familiaId: familia.id });
+  const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
+  const [nome, setNome] = useState(meta.nome);
+  const [valorAlvoCentavos, setValorAlvoCentavos] = useState(meta.valorAlvoCentavos);
+  const [prazoMes, setPrazoMes] = useState(meta.prazoMes < mesAtual ? mesAtual : meta.prazoMes);
+
+  function aoSalvar(evento: FormEvent) {
+    evento.preventDefault();
+    editar.mutate({ metaId: meta.id, alteracoes: { nome: nome.trim(), valorAlvoCentavos, prazoMes } }, { onSuccess: aoTerminar });
+  }
+
+  return (
+    <form onSubmit={aoSalvar} className="flex flex-col gap-4 border-t border-borda pt-3">
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.nome}
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.valorAlvo}
+        <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
+      </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.metas.prazo}
+        <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
+      </label>
+      {editar.error && <EstadoDeErro mensagem={editar.error.message} />}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={editar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || !PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual}
+          className={`${classes.botaoPrimario} flex-1`}
+        >
+          {editar.isPending ? textos.geral.salvando : textos.metas.salvar}
+        </button>
+        <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
+          {textos.geral.cancelar}
+        </button>
+      </div>
+    </form>
+  );
+}

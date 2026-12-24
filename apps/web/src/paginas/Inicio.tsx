@@ -18,10 +18,7 @@ export function Inicio() {
 
   return (
     <main className={classes.pagina}>
-      <header>
-        <p className={classes.subtituloDaPagina}>{familia.nome}</p>
-        <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
-      </header>
+      <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
       {resumo.data && (
@@ -116,6 +113,16 @@ function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
         parte={mes.pagoCentavos}
         detalhe={textos.inicio.pago(formatarCentavos(mes.pagoCentavos))}
       />
+      {mes.paraGuardarCentavos > 0 && (
+        <LinhaDoResumo
+          icone="meta"
+          tom="destaque"
+          rotulo={textos.metas.paraGuardarNoMes}
+          valor={mes.paraGuardarCentavos}
+          parte={mes.guardadoCentavos}
+          detalhe={textos.metas.guardadoNoResumo(formatarCentavos(mes.guardadoCentavos))}
+        />
+      )}
       <span className="flex items-center justify-between gap-3 border-t border-borda pt-3">
         <span className={classes.textoSuave}>{sobra ? textos.inicio.sobraDoMes : textos.inicio.faltaNoMes}</span>
         <span className={`font-bold tabular-nums ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</span>

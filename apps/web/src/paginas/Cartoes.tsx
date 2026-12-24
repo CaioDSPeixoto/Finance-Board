@@ -3,12 +3,14 @@ import { Link } from "react-router";
 import { useCartoes, useContas, useCriarCartao, type Cartao } from "../api/financeiro";
 import { BarraDeLimite } from "../componentes/BarraDeLimite";
 import { CampoDeValor } from "../componentes/CampoDeValor";
+import { CartaoDePlastico, EscolhaDeEmissorEBandeira } from "../componentes/CartaoDePlastico";
 import { Icone } from "../componentes/Icone";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
-import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo } from "../componentes/Visual";
-import { VISUAL_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
+import { EsqueletoDeLista, EstadoDeErro, EstadoVazio } from "../componentes/Visual";
+import { ETIQUETA_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
+import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { useTextos } from "../textos";
 import { formatarDataCurta } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
@@ -66,26 +68,27 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
   const rotulo = cartao.faturaAPagar ? textos.cartoes.faturaAPagar : textos.cartoes.faturaAtual;
   return (
     <li>
-      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className={`${classes.cartaoDestaque} flex h-full flex-col gap-4`}>
-        <span className="flex items-center justify-between gap-3">
-          <IconeEmCirculo icone="cartoes" tom="destaque" />
+      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className={`${classes.itemDeLista} flex h-full flex-col gap-4 p-3`}>
+        <CartaoDePlastico cartao={cartao}>
+          <span className="flex items-end justify-between gap-3">
+            <span>
+              <span className="block text-xs opacity-80">{rotulo}</span>
+              <span className={`block ${classes.valorMedio}`}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</span>
+            </span>
+            <span className="flex flex-col items-end gap-1 text-xs">
+              <span className="opacity-80">{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
+              <span className={ETIQUETA_DA_SITUACAO_DA_FATURA[fatura.situacao]}>{textos.cartoes.situacao[fatura.situacao]}</span>
+            </span>
+          </span>
+        </CartaoDePlastico>
+        <span className="flex items-center gap-3 px-1">
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-semibold">{cartao.nome}</span>
-            <span className={`block ${classes.textoPequenoSuave}`}>{cartao.titular}</span>
+            <BarraDeLimite cartao={cartao} />
           </span>
-          <Icone nome="seguir" tamanho={18} />
-        </span>
-        <span className="flex items-end justify-between gap-3">
-          <span>
-            <span className={`block ${classes.textoPequenoSuave}`}>{rotulo}</span>
-            <span className={`block ${classes.valorMedio}`}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</span>
-          </span>
-          <span className={`flex flex-col items-end gap-1 ${classes.textoPequenoSuave}`}>
-            <span>{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
-            <span className={VISUAL_DA_SITUACAO_DA_FATURA[fatura.situacao].etiqueta}>{textos.cartoes.situacao[fatura.situacao]}</span>
+          <span className="text-texto-apagado">
+            <Icone nome="seguir" tamanho={18} />
           </span>
         </span>
-        <BarraDeLimite cartao={cartao} />
       </Link>
     </li>
   );
@@ -98,6 +101,9 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
   const criar = useCriarCartao({ familiaId: familia.id });
   const [nome, setNome] = useState("");
   const [titular, setTitular] = useState("");
+  const [emissor, setEmissor] = useState<Emissor>("nubank");
+  const [bandeira, setBandeira] = useState<Bandeira>("mastercard");
+  const nomeSugerido = emissor === "outro" ? "" : textos.cartoes.emissores[emissor];
   const [limiteCentavos, setLimiteCentavos] = useState(0);
   const [diaDeFechamento, setDiaDeFechamento] = useState(DIA_DE_FECHAMENTO_SUGERIDO);
   const [diaDeVencimento, setDiaDeVencimento] = useState(DIA_DE_VENCIMENTO_SUGERIDO);
@@ -107,7 +113,16 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
     criar.mutate(
-      { nome: nome.trim(), titular: titular.trim(), limiteCentavos, diaDeFechamento, diaDeVencimento, contaId: contaId || undefined },
+      {
+        nome: nome.trim() || nomeSugerido,
+        titular: titular.trim(),
+        emissor,
+        bandeira,
+        limiteCentavos,
+        diaDeFechamento,
+        diaDeVencimento,
+        contaId: contaId || undefined,
+      },
       { onSuccess: aoTerminar },
     );
   }
@@ -115,9 +130,11 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
   return (
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <h2 className="font-semibold">{textos.cartoes.novoCartao}</h2>
+      <CartaoDePlastico cartao={{ nome: nome.trim() || nomeSugerido || textos.cartoes.novoCartao, titular: titular.trim(), emissor, bandeira }} />
+      <EscolhaDeEmissorEBandeira emissor={emissor} bandeira={bandeira} aoMudarEmissor={setEmissor} aoMudarBandeira={setBandeira} />
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.rotuloDoNome}
-        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} placeholder={nomeSugerido} className={classes.campo} />
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.rotuloDoTitular}
@@ -142,7 +159,7 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
-        <button type="submit" disabled={criar.isPending || !nome.trim() || !titular.trim() || limiteCentavos <= 0 || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
+        <button type="submit" disabled={criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
           {criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>

@@ -32,6 +32,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const [novoVencimento, setNovoVencimento] = useState(somarDias({ data: hoje, dias: 1 }));
   const nomeDaCategoria = categorias.find((categoria) => categoria.id === lancamento.categoriaId)?.nome ?? textos.geral.semCategoria;
   const ehEntrada = lancamento.tipo === "entrada";
+  const ehMeta = lancamento.metaId !== null;
+  const [guardando, setGuardando] = useState(false);
+  const [valorGuardado, setValorGuardado] = useState(lancamento.abertoCentavos);
   const situacao = obterSituacao({ lancamento, hoje, textos });
   const ocupado = pagar.isPending || estornar.isPending || adiar.isPending || excluir.isPending;
 
@@ -42,6 +45,19 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
     } catch (erro) {
       mostrarAviso({ texto: erro instanceof Error ? erro.message : textos.geral.naoFoiPossivelConcluir });
     }
+  }
+
+  function guardarNaMeta() {
+    if (!guardando) {
+      setValorGuardado(lancamento.abertoCentavos);
+      setGuardando(true);
+      return;
+    }
+    void executar(async () => {
+      await pagar.mutateAsync({ lancamentoId: lancamento.id, data: hoje, valorCentavos: valorGuardado, chaveDeIdempotencia: chaveDoPagamento.current });
+      chaveDoPagamento.current = crypto.randomUUID();
+      setGuardando(false);
+    });
   }
 
   function aoTocarEmPagar() {
@@ -76,7 +92,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
         aria-expanded={aberta}
         className={`${classes.linhaClicavel} rounded-2xl`}
       >
-        <IconeEmCirculo icone={ehEntrada ? "entrada" : "saida"} tom={situacao.tom} />
+        <IconeEmCirculo icone={ehMeta ? "meta" : ehEntrada ? "entrada" : "saida"} tom={ehMeta && !lancamento.quitado ? "destaque" : situacao.tom} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{lancamento.titulo ?? nomeDaCategoria}</span>
           <span className={`block ${classes.textoPequenoSuave}`}>
@@ -104,7 +120,31 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </span>
             </span>
           )}
-          {!lancamento.quitado && (
+          {!lancamento.quitado && ehMeta && guardando && (
+            <span className="flex w-full items-center gap-2">
+              <span className={classes.textoSuave}>{textos.metas.quantoGuardou}</span>
+              <span className="flex-1">
+                <CampoDeValor centavos={valorGuardado} aoMudar={setValorGuardado} tamanho="normal" />
+              </span>
+            </span>
+          )}
+          {!lancamento.quitado && ehMeta && (
+            <button
+              type="button"
+              disabled={ocupado || (guardando && (valorGuardado <= 0 || valorGuardado > lancamento.abertoCentavos))}
+              onClick={guardarNaMeta}
+              className={`${classes.botaoPrimario} text-sm`}
+            >
+              <Icone nome="confirmar" tamanho={18} />
+              {guardando ? textos.metas.guardarValor(formatarCentavos(valorGuardado)) : textos.metas.guardar}
+            </button>
+          )}
+          {guardando && (
+            <button type="button" onClick={() => setGuardando(false)} className={`${classes.botaoSecundario} text-sm`}>
+              {textos.geral.cancelar}
+            </button>
+          )}
+          {!lancamento.quitado && !ehMeta && (
             <button
               type="button"
               disabled={ocupado || (confirmandoValor && valorReal <= 0)}
@@ -136,7 +176,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.linha.estornar}
             </button>
           )}
-          {!lancamento.quitado && (
+          {!lancamento.quitado && !ehMeta && (
             <span className="flex items-center gap-2">
               <input
                 type="date"

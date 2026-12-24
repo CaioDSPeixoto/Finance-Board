@@ -7,9 +7,11 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { FolhaDeLancar } from "./FolhaDeLancar";
 import { Icone, type NomeDoIcone } from "./Icone";
+import { SinoDeNotificacoes } from "./Notificacoes";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
-const ROTAS_DO_MENU = ["/menu", "/contas", "/fixos", "/familia", "/familia/configurar"] as const;
+const DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS = 1300;
+const ROTAS_DO_MENU = ["/menu", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar"] as const;
 const ITENS_DA_NAVEGACAO = [
   { para: "/", icone: "inicio", chaveDoRotulo: "inicio", exato: true, rotasQueAtivam: [] },
   { para: "/lancamentos", icone: "lancamentos", chaveDoRotulo: "lancamentos", exato: false, rotasQueAtivam: [] },
@@ -25,6 +27,17 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
+  const [familiaEmTransicao, setFamiliaEmTransicao] = useState<string | null>(null);
+  const familiaAnterior = useRef(familia.id);
+
+  useEffect(() => {
+    if (familiaAnterior.current === familia.id) return;
+    familiaAnterior.current = familia.id;
+    setFamiliaEmTransicao(familia.nome);
+    window.scrollTo({ top: 0 });
+    const temporizador = window.setTimeout(() => setFamiliaEmTransicao(null), DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS);
+    return () => window.clearTimeout(temporizador);
+  }, [familia.id, familia.nome]);
 
   useEffect(() => {
     if (versao.data === undefined) return;
@@ -79,8 +92,34 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           </nav>
         </aside>
         <div className="mx-auto w-full max-w-xl flex-1 pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
-          <Outlet />
+          <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-destaque text-texto-sobre-destaque md:hidden">
+                <Icone nome="carteira" tamanho={18} />
+              </span>
+              <span className="truncate text-sm font-semibold">{familia.nome}</span>
+            </span>
+            <SinoDeNotificacoes />
+          </div>
+          <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
+            <Outlet />
+          </div>
         </div>
+        {familiaEmTransicao && (
+          <div
+            role="status"
+            aria-live="assertive"
+            className="pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-fundo/95 p-6 text-center backdrop-blur-sm animate-[transicao-de-familia_1300ms_ease-in-out_forwards]"
+          >
+            <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-destaque text-texto-sobre-destaque shadow-lg shadow-destaque/30 animate-[nome-da-familia_1300ms_ease-out_forwards]">
+              <Icone nome="familia" tamanho={40} />
+            </span>
+            <span className="flex flex-col gap-1 animate-[nome-da-familia_1300ms_ease-out_forwards]">
+              <span className={classes.textoSuave}>{textos.familia.entrandoEm}</span>
+              <span className="text-3xl font-bold tracking-tight">{familiaEmTransicao}</span>
+            </span>
+          </div>
+        )}
         {aviso && (
           <div
             role="status"

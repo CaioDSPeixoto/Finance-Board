@@ -274,7 +274,8 @@
             "enum": [
               "corrente",
               "poupanca",
-              "carteira"
+              "carteira",
+              "reserva"
             ]
           },
           "saldoInicialCentavos": {
@@ -347,6 +348,10 @@
             "type": "string",
             "nullable": true
           },
+          "metaId": {
+            "type": "string",
+            "nullable": true
+          },
           "valorEstimado": {
             "type": "boolean"
           }
@@ -365,6 +370,7 @@
           "quitado",
           "observacao",
           "fixoId",
+          "metaId",
           "valorEstimado"
         ]
       },
@@ -379,6 +385,20 @@
           },
           "cartaoNome": {
             "type": "string"
+          },
+          "cartaoEmissor": {
+            "type": "string",
+            "enum": [
+              "nubank",
+              "inter",
+              "santander",
+              "itau",
+              "caixa",
+              "mercadoPago",
+              "nomad",
+              "havan",
+              "outro"
+            ]
           },
           "mes": {
             "type": "string",
@@ -418,6 +438,7 @@
           "id",
           "cartaoId",
           "cartaoNome",
+          "cartaoEmissor",
           "mes",
           "fechamento",
           "vencimento",
@@ -433,6 +454,13 @@
         "properties": {
           "mes": {
             "type": "string"
+          },
+          "paraGuardarCentavos": {
+            "type": "integer",
+            "description": "Soma das sugestões das metas no mês"
+          },
+          "guardadoCentavos": {
+            "type": "integer"
           },
           "entradasCentavos": {
             "type": "integer",
@@ -459,6 +487,8 @@
         },
         "required": [
           "mes",
+          "paraGuardarCentavos",
+          "guardadoCentavos",
           "entradasCentavos",
           "recebidoCentavos",
           "saidasCentavos",
@@ -494,7 +524,8 @@
             "enum": [
               "corrente",
               "poupanca",
-              "carteira"
+              "carteira",
+              "reserva"
             ]
           },
           "saldoInicialCentavos": {
@@ -544,6 +575,10 @@
           },
           "sistema": {
             "type": "boolean"
+          },
+          "usosRecentes": {
+            "type": "integer",
+            "description": "Lançamentos feitos à mão com esta categoria nos últimos 90 dias"
           }
         },
         "required": [
@@ -551,7 +586,118 @@
           "nome",
           "tipo",
           "essencial",
-          "sistema"
+          "sistema",
+          "usosRecentes"
+        ]
+      },
+      "ListaDeSugestoesDeDescricao": {
+        "type": "object",
+        "properties": {
+          "sugestoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SugestaoDeDescricao"
+            }
+          }
+        },
+        "required": [
+          "sugestoes"
+        ]
+      },
+      "SugestaoDeDescricao": {
+        "type": "object",
+        "properties": {
+          "titulo": {
+            "type": "string"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "despesa",
+              "entrada"
+            ]
+          },
+          "categoriaId": {
+            "type": "string"
+          },
+          "usos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "titulo",
+          "tipo",
+          "categoriaId",
+          "usos"
+        ]
+      },
+      "ListaDeNotificacoes": {
+        "type": "object",
+        "properties": {
+          "notificacoes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notificacao"
+            }
+          }
+        },
+        "required": [
+          "notificacoes"
+        ]
+      },
+      "Notificacao": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho"
+          },
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "contaVencendo",
+              "contaAtrasada",
+              "faturaVencendo",
+              "faturaAtrasada",
+              "limiteAlto"
+            ]
+          },
+          "titulo": {
+            "type": "string"
+          },
+          "valorCentavos": {
+            "type": "integer"
+          },
+          "data": {
+            "type": "string"
+          },
+          "lancamentoId": {
+            "type": "string",
+            "nullable": true
+          },
+          "cartaoId": {
+            "type": "string",
+            "nullable": true
+          },
+          "mes": {
+            "type": "string",
+            "nullable": true
+          },
+          "percentualDoLimite": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "tipo",
+          "titulo",
+          "valorCentavos",
+          "data",
+          "lancamentoId",
+          "cartaoId",
+          "mes",
+          "percentualDoLimite"
         ]
       },
       "DadosDoNomeDaFamilia": {
@@ -1094,6 +1240,31 @@
           "titular": {
             "type": "string"
           },
+          "emissor": {
+            "type": "string",
+            "enum": [
+              "nubank",
+              "inter",
+              "santander",
+              "itau",
+              "caixa",
+              "mercadoPago",
+              "nomad",
+              "havan",
+              "outro"
+            ]
+          },
+          "bandeira": {
+            "type": "string",
+            "enum": [
+              "mastercard",
+              "visa",
+              "elo",
+              "americanExpress",
+              "hipercard",
+              "semBandeira"
+            ]
+          },
           "limiteCentavos": {
             "type": "integer"
           },
@@ -1131,6 +1302,8 @@
           "id",
           "nome",
           "titular",
+          "emissor",
+          "bandeira",
           "limiteCentavos",
           "diaDeFechamento",
           "diaDeVencimento",
@@ -1153,6 +1326,31 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "emissor": {
+            "type": "string",
+            "enum": [
+              "nubank",
+              "inter",
+              "santander",
+              "itau",
+              "caixa",
+              "mercadoPago",
+              "nomad",
+              "havan",
+              "outro"
+            ]
+          },
+          "bandeira": {
+            "type": "string",
+            "enum": [
+              "mastercard",
+              "visa",
+              "elo",
+              "americanExpress",
+              "hipercard",
+              "semBandeira"
+            ]
           },
           "limiteCentavos": {
             "type": "integer",
@@ -1182,6 +1380,8 @@
         "required": [
           "nome",
           "titular",
+          "emissor",
+          "bandeira",
           "limiteCentavos",
           "diaDeFechamento",
           "diaDeVencimento"
@@ -1199,6 +1399,31 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "emissor": {
+            "type": "string",
+            "enum": [
+              "nubank",
+              "inter",
+              "santander",
+              "itau",
+              "caixa",
+              "mercadoPago",
+              "nomad",
+              "havan",
+              "outro"
+            ]
+          },
+          "bandeira": {
+            "type": "string",
+            "enum": [
+              "mastercard",
+              "visa",
+              "elo",
+              "americanExpress",
+              "hipercard",
+              "semBandeira"
+            ]
           },
           "limiteCentavos": {
             "type": "integer",
@@ -1262,7 +1487,8 @@
               "compraNoCartao",
               "jurosDaFatura",
               "creditoNaFatura",
-              "restanteDaFatura"
+              "restanteDaFatura",
+              "meta"
             ]
           },
           "compraId": {
@@ -1467,6 +1693,198 @@
         "required": [
           "faturas"
         ]
+      },
+      "ListaDeMetas": {
+        "type": "object",
+        "properties": {
+          "metas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Meta"
+            }
+          }
+        },
+        "required": [
+          "metas"
+        ]
+      },
+      "Meta": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "nome": {
+            "type": "string"
+          },
+          "valorAlvoCentavos": {
+            "type": "integer"
+          },
+          "guardadoCentavos": {
+            "type": "integer"
+          },
+          "faltaCentavos": {
+            "type": "integer"
+          },
+          "primeiroMes": {
+            "type": "string"
+          },
+          "prazoMes": {
+            "type": "string"
+          },
+          "situacao": {
+            "type": "string",
+            "enum": [
+              "ativa",
+              "concluida",
+              "encerrada"
+            ]
+          },
+          "contaId": {
+            "type": "string"
+          },
+          "contaOrigemId": {
+            "type": "string",
+            "nullable": true
+          },
+          "prazoVencido": {
+            "type": "boolean"
+          },
+          "plano": {
+            "$ref": "#/components/schemas/PlanoDoMes"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "valorAlvoCentavos",
+          "guardadoCentavos",
+          "faltaCentavos",
+          "primeiroMes",
+          "prazoMes",
+          "situacao",
+          "contaId",
+          "contaOrigemId",
+          "prazoVencido",
+          "plano"
+        ]
+      },
+      "PlanoDoMes": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "mes": {
+            "type": "string"
+          },
+          "sugestaoCentavos": {
+            "type": "integer",
+            "description": "Quanto guardar neste mês"
+          },
+          "baseCentavos": {
+            "type": "integer",
+            "description": "O que falta dividido pelos meses que faltam"
+          },
+          "motivo": {
+            "type": "string",
+            "enum": [
+              "semHistorico",
+              "semFolgaNaMedia",
+              "mesApertado",
+              "mesFolgado",
+              "mesNormal",
+              "ultimoMes",
+              "concluida"
+            ]
+          },
+          "folgaDoMesCentavos": {
+            "type": "integer",
+            "description": "Entradas menos saídas previstas no mês, sem as metas"
+          },
+          "mediaDaFolgaCentavos": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Média da folga dos até 3 meses anteriores com lançamentos"
+          },
+          "lancamentoId": {
+            "type": "string",
+            "nullable": true
+          },
+          "guardadoNoMesCentavos": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mes",
+          "sugestaoCentavos",
+          "baseCentavos",
+          "motivo",
+          "folgaDoMesCentavos",
+          "mediaDaFolgaCentavos",
+          "lancamentoId",
+          "guardadoNoMesCentavos"
+        ]
+      },
+      "DadosDaMeta": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "valorAlvoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
+          "prazoMes": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "jaGuardadoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000
+          },
+          "contaOrigemId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        },
+        "required": [
+          "nome",
+          "valorAlvoCentavos",
+          "prazoMes"
+        ]
+      },
+      "AlteracoesDaMeta": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "valorAlvoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
+          "prazoMes": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "contaOrigemId": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          }
+        }
       },
       "ConsultaDeConvite": {
         "type": "object",
@@ -2270,6 +2688,178 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListaDeCategorias"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/sugestoes-de-descricao": {
+      "get": {
+        "tags": [
+          "Categorias"
+        ],
+        "summary": "Descrições mais usadas nos últimos 90 dias, com a categoria mais usada em cada uma",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sugestões",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeSugestoesDeDescricao"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/notificacoes": {
+      "get": {
+        "tags": [
+          "Famílias"
+        ],
+        "summary": "Avisos: contas e faturas vencendo em 3 dias ou atrasadas, e cartões com 80% ou mais do limite usado",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Notificações",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeNotificacoes"
                 }
               }
             }
@@ -5635,6 +6225,395 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListaDeFaturas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/metas": {
+      "get": {
+        "tags": [
+          "Metas"
+        ],
+        "summary": "Metas com o quanto já foi guardado e o plano do mês atual",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Metas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeMetas"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Metas"
+        ],
+        "summary": "Cria a meta e a conta onde o dinheiro dela fica guardado",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": false,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaMeta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Meta criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/metas/{metaId}": {
+      "patch": {
+        "tags": [
+          "Metas"
+        ],
+        "summary": "Altera nome, valor, prazo ou conta de origem; o plano do mês é refeito",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "metaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlteracoesDaMeta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Meta alterada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/metas/{metaId}/encerramento": {
+      "post": {
+        "tags": [
+          "Metas"
+        ],
+        "summary": "Encerra a meta; o que foi guardado continua na conta dela",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "metaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Meta encerrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
                 }
               }
             }

@@ -15,6 +15,7 @@ import { Fixos } from "./paginas/Fixos";
 import { Inicio } from "./paginas/Inicio";
 import { Lancamentos } from "./paginas/Lancamentos";
 import { Menu } from "./paginas/Menu";
+import { Metas } from "./paginas/Metas";
 import { classes } from "./tema/classes";
 import { useTextos } from "./textos";
 import { guardarFamiliaEscolhida, lerFamiliaEscolhida } from "./utilidades/familiaEscolhida";
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/menu" element={<Menu />} />
         <Route path="/contas" element={<Contas />} />
         <Route path="/fixos" element={<Fixos />} />
+        <Route path="/metas" element={<Metas />} />
         <Route path="/familia" element={<Familia />} />
         <Route path="/familia/configurar" element={<ConfigurarFamilia />} />
         <Route path="/mais" element={<Navigate to="/menu" replace />} />

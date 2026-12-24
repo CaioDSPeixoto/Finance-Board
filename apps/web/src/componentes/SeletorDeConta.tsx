@@ -2,13 +2,23 @@ import type { Conta } from "../api/financeiro";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
-export function SeletorDeConta({ contas, valor, aoMudar }: { contas: Conta[]; valor: string; aoMudar: (contaId: string) => void }) {
+export function SeletorDeConta({
+  contas,
+  valor,
+  aoMudar,
+  rotulo,
+}: {
+  contas: Conta[];
+  valor: string;
+  aoMudar: (contaId: string) => void;
+  rotulo?: string;
+}) {
   const textos = useTextos();
   const contasEscolhiveis = contas.filter((conta) => !conta.padrao);
   if (contasEscolhiveis.length === 0) return null;
   return (
     <label className={classes.rotuloDeCampo}>
-      {textos.folha.conta}
+      {rotulo ?? textos.folha.conta}
       <select value={valor} onChange={(evento) => aoMudar(evento.target.value)} className={`${classes.selecao} w-full`}>
         <option value="">{textos.contas.padrao}</option>
         {contasEscolhiveis.map((conta) => (

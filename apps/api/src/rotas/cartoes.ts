@@ -150,6 +150,8 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
       dados: {
         nome: dados.nome,
         titular: dados.titular,
+        emissor: dados.emissor,
+        bandeira: dados.bandeira,
         limiteCentavos: dados.limiteCentavos,
         diaDeFechamento: dados.diaDeFechamento,
         diaDeVencimento: dados.diaDeVencimento,

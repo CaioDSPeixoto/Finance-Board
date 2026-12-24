@@ -19,6 +19,10 @@ type DadosDaFamilia = components["schemas"]["DadosDaFamilia"];
 type DadosDaConta = components["schemas"]["DadosDaConta"];
 type DadosDoLancamento = components["schemas"]["DadosDoLancamento"];
 export type Cartao = components["schemas"]["Cartao"];
+export type Notificacao = components["schemas"]["Notificacao"];
+export type Meta = components["schemas"]["Meta"];
+type DadosDaMeta = components["schemas"]["DadosDaMeta"];
+type AlteracoesDaMeta = components["schemas"]["AlteracoesDaMeta"];
 export type Fatura = components["schemas"]["Fatura"];
 export type DetalheDaFatura = components["schemas"]["DetalheDaFatura"];
 export type ItemDaFatura = components["schemas"]["ItemDaFatura"];
@@ -88,6 +92,24 @@ export function useCategorias({ familiaId }: { familiaId: string }) {
   });
 }
 
+export function useNotificacoes({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "notificacoes"],
+    queryFn: async () =>
+      (await chamarApi<components["schemas"]["ListaDeNotificacoes"]>({ caminho: `/api/familias/${familiaId}/notificacoes`, metodo: "GET" })).notificacoes,
+  });
+}
+
+export function useSugestoesDeDescricao({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "sugestoes-de-descricao"],
+    queryFn: async () =>
+      (await chamarApi<components["schemas"]["ListaDeSugestoesDeDescricao"]>({ caminho: `/api/familias/${familiaId}/sugestoes-de-descricao`, metodo: "GET" }))
+        .sugestoes,
+    staleTime: 5 * 60_000,
+  });
+}
+
 export function useLancamentos({ familiaId, mes }: { familiaId: string; mes: string }) {
   return useQuery({
     queryKey: ["familia", familiaId, "lancamentos", mes],
@@ -122,18 +144,20 @@ export function usePagarLancamento({ familiaId }: { familiaId: string }) {
       data,
       contaId,
       valorReal,
+      valorCentavos,
       chaveDeIdempotencia,
     }: {
       lancamentoId: string;
       data: string;
       contaId?: string | null;
       valorReal?: number;
+      valorCentavos?: number;
       chaveDeIdempotencia: string;
     }) =>
       chamarApi<Lancamento>({
         caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos`,
         metodo: "POST",
-        corpo: { data, contaId, valorReal },
+        corpo: { data, contaId, valorReal, valorCentavos },
         chaveDeIdempotencia,
       }),
     onSuccess: invalidar,
@@ -310,6 +334,47 @@ export function useEstornarPagamentoDaFatura({ familiaId }: { familiaId: string 
     onSuccess: invalidar,
   });
 }
+export function useMetas({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "metas"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeMetas"]>({ caminho: `/api/familias/${familiaId}/metas`, metodo: "GET" })).metas,
+  });
+}
+export function useCriarMeta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  const guardarMeta = useGuardarMetaNaTela({ familiaId });
+  return useMutation({
+    mutationFn: (dados: DadosDaMeta) =>
+      chamarApi<Meta>({ caminho: `/api/familias/${familiaId}/metas`, metodo: "POST", corpo: dados, chaveDeIdempotencia: crypto.randomUUID() }),
+    onSuccess: (meta) => {
+      guardarMeta({ meta });
+      invalidar();
+    },
+  });
+}
+export function useEditarMeta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  const guardarMeta = useGuardarMetaNaTela({ familiaId });
+  return useMutation({
+    mutationFn: ({ metaId, alteracoes }: { metaId: string; alteracoes: AlteracoesDaMeta }) =>
+      chamarApi<Meta>({ caminho: `/api/familias/${familiaId}/metas/${metaId}`, metodo: "PATCH", corpo: alteracoes }),
+    onSuccess: (meta) => {
+      guardarMeta({ meta });
+      invalidar();
+    },
+  });
+}
+export function useEncerrarMeta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  const guardarMeta = useGuardarMetaNaTela({ familiaId });
+  return useMutation({
+    mutationFn: ({ metaId }: { metaId: string }) => chamarApi<Meta>({ caminho: `/api/familias/${familiaId}/metas/${metaId}/encerramento`, metodo: "POST" }),
+    onSuccess: (meta) => {
+      guardarMeta({ meta });
+      invalidar();
+    },
+  });
+}
 export function useMembros({ familiaId }: { familiaId: string }) {
   return useQuery({
     queryKey: ["familia", familiaId, "membros"],
@@ -367,6 +432,12 @@ function tirarFamiliaDaTela({ clienteDeConsultas, familiaId }: { clienteDeConsul
   clienteDeConsultas.setQueryData<Familia[]>(["familias"], (familias) => familias?.filter((familia) => familia.id !== familiaId));
   clienteDeConsultas.removeQueries({ queryKey: ["familia", familiaId] });
   void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
+}
+function useGuardarMetaNaTela({ familiaId }: { familiaId: string }) {
+  const clienteDeConsultas = useQueryClient();
+  return ({ meta }: { meta: Meta }) => {
+    clienteDeConsultas.setQueryData<Meta[]>(["familia", familiaId, "metas"], (metas) => [...(metas ?? []).filter((item) => item.id !== meta.id), meta]);
+  };
 }
 function useInvalidarFamilia({ familiaId }: { familiaId: string }) {
   const clienteDeConsultas = useQueryClient();

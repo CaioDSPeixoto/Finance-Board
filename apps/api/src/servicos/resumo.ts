@@ -5,11 +5,14 @@ import { ehFaturaAPagar } from "../dominio/cartoes.ts";
 import { listarFaturasPorVencimento, type FaturaDto } from "./cartoes.ts";
 import { listarContasDaFamilia, type ContaDto } from "./contas.ts";
 import { completarMesesDosFixos } from "./fixos.ts";
+import { completarMesesDasMetas } from "./metas.ts";
 import { listarLancamentosPorVencimento, type LancamentoDto } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
 export type ResumoDoMesDto = {
   mes: string;
+  paraGuardarCentavos: number;
+  guardadoCentavos: number;
   entradasCentavos: number;
   recebidoCentavos: number;
   saidasCentavos: number;
@@ -43,14 +46,19 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const mesAtual = obterMesDaData({ data: hoje });
   const intervaloDoMes = obterIntervaloDoMes({ mes: mesAtual });
   const fimDaConsulta = fimDaJanela > intervaloDoMes.fim ? fimDaJanela : intervaloDoMes.fim;
-  if (PAPEIS_QUE_ESCREVEM.includes(papel)) await completarMesesDosFixos({ familiaId, uid, hoje });
+  if (PAPEIS_QUE_ESCREVEM.includes(papel)) {
+    await completarMesesDosFixos({ familiaId, uid, hoje });
+    await completarMesesDasMetas({ familiaId, uid, hoje });
+  }
 
   const inicioDosVencidos = somarDias({ data: hoje, dias: -DIAS_PARA_TRAS_DOS_VENCIDOS });
-  const [contas, lancamentos, faturas] = await Promise.all([
+  const [contas, todosOsLancamentos, faturas] = await Promise.all([
     listarContasDaFamilia({ familiaId }),
     listarLancamentosPorVencimento({ familiaId, inicio: inicioDosVencidos, fim: fimDaConsulta }),
     listarFaturasPorVencimento({ familiaId, inicio: inicioDosVencidos, fim: fimDaConsulta, hoje }),
   ]);
+  const lancamentos = todosOsLancamentos.filter((lancamento) => lancamento.metaId === null);
+  const lancamentosDeMetas = todosOsLancamentos.filter((lancamento) => lancamento.metaId !== null);
   const saldoTotalCentavos = contas.reduce((total, conta) => total + conta.saldoCentavos, 0);
 
   const faturasAPagar = faturas.filter(
@@ -75,7 +83,7 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     aReceberNosProximosDiasCentavos: somarEmAberto({ lancamentos: naJanela, tipo: "entrada" }),
     proximosVencimentos: naJanela.slice(0, QUANTIDADE_DE_PROXIMOS_VENCIMENTOS),
     faturasAPagar,
-    mes: calcularResumoDoMes({ mes: mesAtual, intervaloDoMes, lancamentos, faturas, saldoTotalCentavos }),
+    mes: calcularResumoDoMes({ mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos }),
   };
 }
 
@@ -83,12 +91,14 @@ function calcularResumoDoMes({
   mes,
   intervaloDoMes,
   lancamentos,
+  lancamentosDeMetas,
   faturas,
   saldoTotalCentavos,
 }: {
   mes: string;
   intervaloDoMes: { inicio: string; fim: string };
   lancamentos: LancamentoDto[];
+  lancamentosDeMetas: LancamentoDto[];
   faturas: FaturaDto[];
   saldoTotalCentavos: number;
 }): ResumoDoMesDto {
@@ -109,8 +119,11 @@ function calcularResumoDoMes({
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "despesa" }) -
     somarFaturas({ faturas: faturasAteOFimDoMes });
 
+  const metasDoMes = lancamentosDeMetas.filter((lancamento) => lancamento.vencimento >= inicio && lancamento.vencimento <= fim);
   return {
     mes,
+    paraGuardarCentavos: somarValores({ lancamentos: metasDoMes }),
+    guardadoCentavos: metasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos, 0),
     entradasCentavos,
     recebidoCentavos: entradasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos, 0),
     saidasCentavos,

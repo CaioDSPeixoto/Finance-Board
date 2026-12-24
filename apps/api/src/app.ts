@@ -15,6 +15,7 @@ import { rotasDeConvites } from "./rotas/convites.ts";
 import { rotasDeFamilias } from "./rotas/familias.ts";
 import { rotasDeFixos } from "./rotas/fixos.ts";
 import { rotasDeLancamentos } from "./rotas/lancamentos.ts";
+import { rotasDeMetas } from "./rotas/metas.ts";
 import { rotasDeSaude } from "./rotas/saude.ts";
 
 const TAMANHO_MAXIMO_DO_CORPO_EM_BYTES = 64 * 1024;
@@ -55,6 +56,7 @@ app.route("/", rotasDeFamilias);
 app.route("/", rotasDeLancamentos);
 app.route("/", rotasDeFixos);
 app.route("/", rotasDeCartoes);
+app.route("/", rotasDeMetas);
 app.route("/", rotasDeConvites);
 
 app.openAPIRegistry.registerComponent("securitySchemes", "cookieDeSessao", {

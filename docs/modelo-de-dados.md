@@ -72,7 +72,7 @@ Os campos de data de vencimento são **texto `AAAA-MM-DD`** (ordenam e filtram p
 
 | Coleção | Campos |
 |---|---|
-| `cartoes` | `nome`, `titular` (texto livre: "meu", "da Ana", "da família"), `limiteCentavos`, `diaDeFechamento`, `diaDeVencimento`, `contaId` (conta de pagamento padrão, `null` usa a Padrão), `ativo` |
+| `cartoes` | `nome`, `titular` (texto livre: "meu", "da Ana", "da família"), `emissor` (nubank, inter, santander, itau, caixa, mercadoPago, nomad, havan, outro), `bandeira` (mastercard, visa, elo, americanExpress, hipercard, semBandeira), `limiteCentavos`, `diaDeFechamento`, `diaDeVencimento`, `contaId` (conta de pagamento padrão, `null` usa a Padrão), `ativo` |
 | `faturas/{cartaoId}_{AAAA-MM}` | `cartaoId`, `mes` (mês do fechamento), `fechamento`, `vencimento`, `totalCentavos`, `pagoCentavos`, `roladoCentavos` |
 
 - **Id determinístico da fatura** (`{cartaoId}_{AAAA-MM}`): a primeira compra do mês cria a fatura com `set` e `merge`, sem consulta prévia.
@@ -139,18 +139,27 @@ Pagamento de fatura: uma transferência que, **na mesma transação**, grava `pa
 - `aplicacoes`: `nome`, `classe`, `instituicao`, `contaId`, `liquidezImediata` (bool).
 - `movimentosAplicacao`: `aplicacaoId`, `tipo` (aporte, resgate, rendimento), `valorCentavos`, `data`.
 - `avaliacoesAplicacao`: `aplicacaoId`, `data`, `valorCentavos`.
-- `metas`: `nome`, `alvoCentavos`, `prazo`, `vinculoTipo` e `vinculoId` (conta ou aplicação).
+- `metas` (**implementado**): `nome`, `valorAlvoCentavos`, `primeiroMes`, `prazoMes` (`AAAA-MM`), `contaId` (conta de tipo `reserva` criada com a meta; o "já guardado" vira o saldo inicial dela), `contaOrigemId` (de onde o dinheiro sai, `null` usa a Padrão), `situacao` (ativa, concluida, encerrada).
+  - Todo mês a meta tem um lançamento de despesa de id `meta_{metaId}_{AAAA-MM}`, com `origem = meta`, `metaId`, `contaDestinoId` (a conta da meta), categoria de sistema `metas-e-reservas` (criada quando a primeira meta nasce) e vencimento no último dia do mês. Pagar esse lançamento, total ou em parte, tira o valor da conta de origem e põe na conta da meta, então o saldo total não muda. O estorno desfaz os dois lados. Pagar com a própria conta da meta é recusado (`conta_da_meta`).
+  - **Plano do mês:** base = o que falta (alvo menos o guardado antes do mês) dividido pelos meses até o prazo. A folga do mês (entradas menos saídas previstas, com contas fixas e faturas, sem as metas) é comparada com a média da folga dos até 3 meses anteriores que têm lançamentos; a razão, limitada entre 0,5 e 1,5, multiplica a base. Sem 3 meses de histórico ou com média sem folga, vale a base. No último mês do prazo, a sugestão é tudo o que falta.
+  - Ao abrir o Início ou as Metas (quem pode editar), a API fecha os meses passados (o lançamento fica com o valor que foi guardado, ou é excluído se nada foi guardado; o que faltou entra no cálculo dos meses seguintes) e cria ou ajusta o lançamento do mês atual. Se o valor do mês já tiver pagamento, ele não fica abaixo do que foi guardado. Um mês excluído à mão não é recriado. Ao chegar no alvo, a meta fica concluída; depois do prazo, para de sugerir até o prazo ser estendido.
+  - Os lançamentos de meta não entram em entradas, saídas, vencidos, a pagar nem nas notificações. O resumo do mês os mostra à parte (`paraGuardarCentavos`, `guardadoCentavos`).
 - `orcamentos`: `mes`, `categoriaId`, `limiteCentavos`.
 - `lembretes`: ver seção 4.12 do escopo. `modeloId`, `tipo` (obrigacao ou beneficio), `vencimento`, `valorEstimadoCentavos`, `certeza` (estimado, provavel, confirmado), `cotaUnica`, `diasAntecedencia`.
 - `fgts` (documento único em `lembretes` ou em `familias/{id}/fgts/atual`): `saldoCentavos`, `dataConferencia`, `saqueAniversario` (bool), `mesAniversario`, `ultimoUsoFinanciamento`, `salarioBrutoCentavos` (**dado sensível**, visível só ao dono e a quem tiver a área `saude`).
 - `atalhos`: lançamentos favoritos (`titulo`, `valorCentavos`, `categoriaId`, `cartaoId`, `ordem`).
 - `historico`: `entidade`, `entidadeId`, `acao`, `antes`, `depois`, `por`, `em`. Gravado **na mesma transação** da alteração.
 
+### 3.8.1 Notificações e sugestões (calculadas, sem coleção)
+
+- `GET /notificacoes`: contas de despesa em aberto atrasadas ou vencendo em até 3 dias, faturas fechadas atrasadas ou vencendo em até 3 dias e cartões com 80% ou mais do limite usado. Cada aviso tem um `id` que fica igual enquanto o aviso for o mesmo; o front guarda no aparelho quais já foram vistos.
+- `GET /categorias` traz `usosRecentes` (lançamentos feitos à mão, sem parcelas repetidas, com competência nos últimos 90 dias) e `GET /sugestoes-de-descricao` traz as 30 descrições mais usadas no mesmo período, com a categoria mais usada em cada uma. A contagem é da família inteira.
+
 ### 3.9 Convites
 Raiz `convites/{codigo}` (o código, sem hífen, é o id do documento): `familiaId`, `papel` (`editor` ou `leitor`), `criadoPor`, `criadoEm`, `expiraEm` (24 horas), `usadoEm`, `usadoPor`, `canceladoEm`.
 - O código tem 12 letras e números sem os que confundem (0, O, 1, I, L) e é mostrado como `XXXX-XXXX-XXXX`. O link é `<endereço do app>/convite/<código>`. A API aceita o código com ou sem hífen e em minúsculas.
 - Vale enquanto não foi usado, não foi cancelado e não expirou. Usar o convite cria o membro com o papel do convite, marca `usadoEm` e `usadoPor` na mesma transação, e o código deixa de valer.
-- A consulta do convite (`GET /api/convites/{codigo}`) não exige login, para a tela mostrar o nome da família antes do cadastro. O cadastro (`POST /api/auth/cadastrar`) só aceita um código válido. As duas rotas públicas têm limite de 20 tentativas por hora por origem, contado em `limitesDeTentativas` (a origem é guardada só como HMAC com o segredo `SEGREDO_DO_LIMITE_DE_TENTATIVAS`, e IPv6 conta pelo prefixo /64). Cada contador tem `expiraEm`, e a política de TTL do Firestore apaga os vencidos. Sem cabeçalho de origem, o pedido não é limitado e o log registra o aviso.
+- A consulta do convite (`GET /api/convites/{codigo}`) não exige login, para a tela mostrar o nome da família antes do cadastro. O cadastro (`POST /api/auth/cadastrar`) só aceita um código válido. As duas rotas públicas têm limite de 20 tentativas por hora por origem, contado em `limitesDeTentativas` (a origem é guardada só como HMAC com o segredo `SEGREDO_DO_LIMITE_DE_TENTATIVAS`, e IPv6 conta pelo prefixo /64). Cada contador tem `expiraEm`, para a política de TTL do Firestore apagar os vencidos. Essa política exige o plano Blaze e ainda não está criada, então hoje os contadores vencidos ficam no banco sem uso. Sem cabeçalho de origem, o pedido não é limitado e o log registra o aviso.
 - Se o servidor cair entre criar a conta e usar o convite, a conta fica sem família e o convite continua valendo: a pessoa entra com "Já tenho conta" e usa o mesmo link.
 - Família excluída: `familias.excluidoEm` preenchido, cada documento de `membros` ganha `familiaExcluida: true` (o papel fica guardado e o acesso é barrado em `exigirPapel`), a família sai de `usuarios.familiaIds` de cada membro, os convites ativos são cancelados e o histórico registra a exclusão com os membros. Os dados financeiros continuam no banco.
 

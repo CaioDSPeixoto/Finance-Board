@@ -11,6 +11,7 @@ import {
   useExcluirLancamento,
   usePagarLancamento,
   useRegistrarCompra,
+  useSugestoesDeDescricao,
   type Lancamento,
 } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -30,6 +31,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
+  const sugestoes = useSugestoesDeDescricao({ familiaId: familia.id });
   const contas = useContas({ familiaId: familia.id });
   const cartoes = useCartoes({ familiaId: familia.id });
   const registrarCompra = useRegistrarCompra({ familiaId: familia.id });
@@ -57,7 +59,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const [valorEstimado, setValorEstimado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [lancamentoCriado, setLancamentoCriado] = useState<Lancamento | null>(null);
-  const categoriasDoTipo = (categorias.data ?? []).filter((categoria) => categoria.tipo === tipo && !categoria.sistema);
+  const categoriasDoTipo = (categorias.data ?? [])
+    .filter((categoria) => categoria.tipo === tipo && !categoria.sistema)
+    .sort((a, b) => b.usosRecentes - a.usosRecentes || a.nome.localeCompare(b.nome, textos.formato.localidade));
+  const sugestoesDoTipo = (sugestoes.data ?? []).filter((sugestao) => sugestao.tipo === tipo);
   const ocupado = criar.isPending || pagar.isPending || criarFixo.isPending || registrarCompra.isPending;
   const noCartao = tipo === "despesa" && cartaoId !== "";
   const cartaoEscolhido = cartoes.data?.find((cartao) => cartao.id === cartaoId);
@@ -89,6 +94,13 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     setTipo(novoTipo);
     setCategoriaId(undefined);
     setCartaoId("");
+  }
+
+  function mudarDescricao(novaDescricao: string) {
+    setTitulo(novaDescricao);
+    const { localidade } = textos.formato;
+    const sugestao = sugestoesDoTipo.find((item) => item.titulo.toLocaleLowerCase(localidade) === novaDescricao.trim().toLocaleLowerCase(localidade));
+    if (sugestao && categoriaId === undefined) setCategoriaId(sugestao.categoriaId);
   }
 
   function trocarFormaDePagamento(novoCartaoId: string) {
@@ -313,7 +325,19 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
           </div>
           <label className={classes.rotuloDeCampo}>
             {repeteTodoMes && !noCartao ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
-            <input value={titulo} onChange={(evento) => setTitulo(evento.target.value)} maxLength={120} className={classes.campo} />
+            <input
+              value={titulo}
+              onChange={(evento) => mudarDescricao(evento.target.value)}
+              maxLength={120}
+              list="sugestoes-de-descricao"
+              autoComplete="off"
+              className={classes.campo}
+            />
+            <datalist id="sugestoes-de-descricao">
+              {sugestoesDoTipo.map((sugestao) => (
+                <option key={sugestao.titulo} value={sugestao.titulo} />
+              ))}
+            </datalist>
           </label>
           {!noCartao && (
             <>

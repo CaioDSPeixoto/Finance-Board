@@ -17,12 +17,14 @@ import {
 } from "../api/financeiro";
 import { BarraDeLimite } from "../componentes/BarraDeLimite";
 import { CampoDeValor } from "../componentes/CampoDeValor";
+import { CartaoDePlastico, EscolhaDeEmissorEBandeira } from "../componentes/CartaoDePlastico";
 import { Icone } from "../componentes/Icone";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
 import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao } from "../componentes/Visual";
-import { VISUAL_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
+import { ETIQUETA_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
+import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { obterMensagemDeErro, useTextos } from "../textos";
 import { deslocarMes, formatarDataCurta, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
@@ -82,7 +84,14 @@ export function Cartao() {
           </button>
         )}
       </header>
-      {editando ? <FormularioDeEdicao cartao={cartao} aoTerminar={() => setEditando(false)} /> : <BarraDeLimite cartao={cartao} />}
+      {editando ? (
+        <FormularioDeEdicao cartao={cartao} aoTerminar={() => setEditando(false)} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <CartaoDePlastico cartao={cartao} />
+          <BarraDeLimite cartao={cartao} />
+        </div>
+      )}
       <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
         <button type="button" onClick={() => irParaMes(-1)} aria-label={textos.cartoes.faturaAnterior} className={classes.botaoDeIcone}>
           <Icone nome="voltar" />
@@ -118,7 +127,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
           <span className={`text-right ${classes.textoPequenoSuave}`}>
             <span className="block">{textos.cartoes.fechaEm(formatarDataCurta({ data: fatura.fechamento }))}</span>
             <span className="block">{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
-            <span className={`mt-1 ${VISUAL_DA_SITUACAO_DA_FATURA[fatura.situacao].etiqueta}`}>{textos.cartoes.situacao[fatura.situacao]}</span>
+            <span className={`mt-1 ${ETIQUETA_DA_SITUACAO_DA_FATURA[fatura.situacao]}`}>{textos.cartoes.situacao[fatura.situacao]}</span>
           </span>
         </div>
         {fatura.pagoCentavos > 0 && (
@@ -346,19 +355,23 @@ function FormularioDeEdicao({ cartao, aoTerminar }: { cartao: DadosDoCartao; aoT
   const editar = useEditarCartao({ familiaId: familia.id });
   const [nome, setNome] = useState(cartao.nome);
   const [titular, setTitular] = useState(cartao.titular);
+  const [emissor, setEmissor] = useState<Emissor>(cartao.emissor);
+  const [bandeira, setBandeira] = useState<Bandeira>(cartao.bandeira);
   const [limiteCentavos, setLimiteCentavos] = useState(cartao.limiteCentavos);
   const [contaId, setContaId] = useState(cartao.contaId ?? "");
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
     editar.mutate(
-      { cartaoId: cartao.id, alteracoes: { nome: nome.trim(), titular: titular.trim(), limiteCentavos, contaId: contaId || null } },
+      { cartaoId: cartao.id, alteracoes: { nome: nome.trim(), titular: titular.trim(), emissor, bandeira, limiteCentavos, contaId: contaId || null } },
       { onSuccess: aoTerminar },
     );
   }
 
   return (
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
+      <CartaoDePlastico cartao={{ nome: nome.trim() || cartao.nome, titular: titular.trim(), emissor, bandeira }} />
+      <EscolhaDeEmissorEBandeira emissor={emissor} bandeira={bandeira} aoMudarEmissor={setEmissor} aoMudarBandeira={setBandeira} />
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.rotuloDoNome}
         <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />

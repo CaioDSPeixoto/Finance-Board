@@ -31,6 +31,7 @@ export type LancamentoDto = {
   quitado: boolean;
   observacao: string | null;
   fixoId: string | null;
+  metaId: string | null;
   valorEstimado: boolean;
 };
 
@@ -280,6 +281,10 @@ export async function pagarLancamento({
       }
       const contaDoPagamento: string = (contaId === undefined ? dados.contaId : contaId) || ID_DA_CONTA_PADRAO;
       await exigirContaAtiva({ transacao, familiaId, contaId: contaDoPagamento });
+      const contaDestinoId = (dados.contaDestinoId as string | undefined) ?? null;
+      if (contaDestinoId && contaDestinoId === contaDoPagamento) {
+        throw new ErroDeNegocio({ codigo: "conta_da_meta", mensagem: "Escolha a conta de onde o dinheiro sai, não a conta da meta.", status: 409 });
+      }
       const sentido = dados.tipo === "entrada" ? 1 : -1;
       const novoPago = dados.pagoCentavos + valorDoPagamento;
       const quitado = novoPago >= valorDoLancamento;
@@ -289,6 +294,7 @@ export async function pagarLancamento({
         valorCentavos: valorDoPagamento,
         data,
         contaId: contaDoPagamento,
+        contaDestinoId,
         efeitoNoSaldoCentavos: sentido * valorDoPagamento,
         estornado: false,
         criadoPor: uid,
@@ -302,6 +308,9 @@ export async function pagarLancamento({
         },
         { merge: true },
       );
+      if (contaDestinoId) {
+        transacao.update(banco.doc(`familias/${familiaId}/contas/${contaDestinoId}`), { efeitosAcumuladosCentavos: FieldValue.increment(valorDoPagamento) });
+      }
       const valorConfirmado = {
         ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
         ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
@@ -372,6 +381,11 @@ export async function estornarPagamento({
           efeitosAcumuladosCentavos: FieldValue.increment(-(dadosDoPagamento.efeitoNoSaldoCentavos as number)),
         });
       }
+      if (dadosDoPagamento.contaDestinoId) {
+        transacao.update(banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaDestinoId}`), {
+          efeitosAcumuladosCentavos: FieldValue.increment(-valorEstornado),
+        });
+      }
       transacao.set(estornoRef, {
         lancamentoId,
         tipo: "estorno",
@@ -379,6 +393,7 @@ export async function estornarPagamento({
         valorCentavos: valorEstornado,
         data,
         contaId: dadosDoPagamento.contaId ?? null,
+        contaDestinoId: dadosDoPagamento.contaDestinoId ?? null,
         efeitoNoSaldoCentavos: -(dadosDoPagamento.efeitoNoSaldoCentavos as number),
         estornado: false,
         criadoPor: uid,
@@ -564,6 +579,7 @@ function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): 
     quitado: dados.quitado,
     observacao: dados.observacao ?? null,
     fixoId: dados.fixoId ?? null,
+    metaId: dados.metaId ?? null,
     valorEstimado: dados.valorEstimado === true,
   };
 }

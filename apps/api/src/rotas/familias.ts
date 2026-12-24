@@ -15,6 +15,8 @@ import {
   esquemaDadosDoNomeDaFamilia,
   esquemaFamilia,
   esquemaListaDeCategorias,
+  esquemaListaDeSugestoesDeDescricao,
+  esquemaListaDeNotificacoes,
   esquemaListaDeContas,
   esquemaListaDeFamilias,
   esquemaParametrosDaFamilia,
@@ -22,7 +24,7 @@ import {
   esquemaVersaoDaFamilia,
 } from "../esquemas-financeiro.ts";
 import type { AmbienteDaRequisicao } from "../middlewares.ts";
-import { listarCategorias } from "../servicos/categorias.ts";
+import { listarCategorias, listarSugestoesDeDescricao } from "../servicos/categorias.ts";
 import { criarConta, listarContas } from "../servicos/contas.ts";
 import { cancelarConvite, gerarConvite, listarConvitesAtivos } from "../servicos/convites.ts";
 import {
@@ -35,6 +37,7 @@ import {
   removerMembro,
   renomearFamilia,
 } from "../servicos/familias.ts";
+import { listarNotificacoes } from "../servicos/notificacoes.ts";
 import { obterResumo } from "../servicos/resumo.ts";
 import { respostaDeErro, respostasPadrao } from "./comum.ts";
 
@@ -116,6 +119,27 @@ const rotaListarCategorias = createRoute({
   responses: { 200: { description: "Categorias", content: { "application/json": { schema: esquemaListaDeCategorias } } }, ...respostasPadrao },
 });
 
+const rotaListarSugestoesDeDescricao = createRoute({
+  method: "get",
+  path: "/api/familias/{familiaId}/sugestoes-de-descricao",
+  tags: ["Categorias"],
+  summary: "Descrições mais usadas nos últimos 90 dias, com a categoria mais usada em cada uma",
+  security: seguranca,
+  request: { params: esquemaParametrosDaFamilia },
+  responses: {
+    200: { description: "Sugestões", content: { "application/json": { schema: esquemaListaDeSugestoesDeDescricao } } },
+    ...respostasPadrao,
+  },
+});
+const rotaListarNotificacoes = createRoute({
+  method: "get",
+  path: "/api/familias/{familiaId}/notificacoes",
+  tags: ["Famílias"],
+  summary: "Avisos: contas e faturas vencendo em 3 dias ou atrasadas, e cartões com 80% ou mais do limite usado",
+  security: seguranca,
+  request: { params: esquemaParametrosDaFamilia },
+  responses: { 200: { description: "Notificações", content: { "application/json": { schema: esquemaListaDeNotificacoes } } }, ...respostasPadrao },
+});
 const rotaRenomearFamilia = createRoute({
   method: "patch",
   path: "/api/familias/{familiaId}",
@@ -245,6 +269,14 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   .openapi(rotaListarCategorias, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
     return contexto.json({ categorias: await listarCategorias({ familiaId, uid: contexto.get("usuario").uid }) }, 200);
+  })
+  .openapi(rotaListarSugestoesDeDescricao, async (contexto) => {
+    const { familiaId } = contexto.req.valid("param");
+    return contexto.json({ sugestoes: await listarSugestoesDeDescricao({ familiaId, uid: contexto.get("usuario").uid }) }, 200);
+  })
+  .openapi(rotaListarNotificacoes, async (contexto) => {
+    const { familiaId } = contexto.req.valid("param");
+    return contexto.json({ notificacoes: await listarNotificacoes({ familiaId, uid: contexto.get("usuario").uid }) }, 200);
   })
   .openapi(rotaRenomearFamilia, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");

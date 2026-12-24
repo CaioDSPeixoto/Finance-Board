@@ -89,7 +89,9 @@ function FormularioDeConta({ aoTerminar }: { aoTerminar: () => void }) {
       <label className={classes.rotuloDeCampo}>
         {textos.contas.tipoDaConta}
         <select value={tipo} onChange={(evento) => setTipo(evento.target.value as TipoDeConta)} className={`${classes.selecao} w-full`}>
-          {(Object.keys(textos.contas.tipos) as TipoDeConta[]).map((opcao) => (
+          {(Object.keys(textos.contas.tipos) as TipoDeConta[])
+            .filter((opcao) => opcao !== "reserva")
+            .map((opcao) => (
             <option key={opcao} value={opcao}>
               {textos.contas.tipos[opcao]}
             </option>

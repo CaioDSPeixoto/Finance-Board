@@ -18,10 +18,14 @@ import {
   ID_DA_CONTA_PADRAO,
   CONTA_PADRAO,
   MODOS_DE_PAGAMENTO_DA_FATURA,
+  BANDEIRA_NAO_INFORMADA,
+  EMISSOR_NAO_INFORMADO,
   ORIGENS_DE_LANCAMENTO,
   PAPEIS_QUE_ESCREVEM,
   PAPEIS_QUE_EXCLUEM,
   PAPEIS_QUE_LEEM,
+  type BandeiraDeCartao,
+  type EmissorDeCartao,
   type ModoDePagamentoDaFatura,
   type OrigemDoLancamento,
   type SituacaoDaFatura,
@@ -38,6 +42,7 @@ export type FaturaDto = {
   id: string;
   cartaoId: string;
   cartaoNome: string;
+  cartaoEmissor: EmissorDeCartao;
   mes: string;
   fechamento: string;
   vencimento: string;
@@ -52,6 +57,8 @@ export type CartaoDto = {
   id: string;
   nome: string;
   titular: string;
+  emissor: EmissorDeCartao;
+  bandeira: BandeiraDeCartao;
   limiteCentavos: number;
   diaDeFechamento: number;
   diaDeVencimento: number;
@@ -103,6 +110,8 @@ export type ResultadoDoPagamentoDaFaturaDto = {
 export type DadosDoCartao = {
   nome: string;
   titular: string;
+  emissor: EmissorDeCartao;
+  bandeira: BandeiraDeCartao;
   limiteCentavos: number;
   diaDeFechamento: number;
   diaDeVencimento: number;
@@ -112,6 +121,8 @@ export type DadosDoCartao = {
 export type AlteracoesDoCartao = {
   nome?: string;
   titular?: string;
+  emissor?: EmissorDeCartao;
+  bandeira?: BandeiraDeCartao;
   limiteCentavos?: number;
   contaId?: string | null;
 };
@@ -127,6 +138,8 @@ export type DadosDaCompra = {
 type DadosDoCartaoGravado = {
   nome: string;
   titular: string;
+  emissor: EmissorDeCartao;
+  bandeira: BandeiraDeCartao;
   limiteCentavos: number;
   diaDeFechamento: number;
   diaDeVencimento: number;
@@ -149,19 +162,19 @@ export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid
       const dados = documento.data();
       const faturasDoCartao = faturas
         .filter((fatura) => fatura.data().cartaoId === documento.id)
-        .map((fatura) => paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartaoNome: dados.nome, hoje }));
+        .map((fatura) => paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartao: lerIdentidadeDoCartao({ dados }), hoje }));
       const usadoCentavos = faturasDoCartao.reduce((total, fatura) => total + Math.max(0, fatura.abertoCentavos), 0);
       const cicloAtual = calcularCicloDaCompra({ data: hoje, diaDeFechamento: dados.diaDeFechamento, diaDeVencimento: dados.diaDeVencimento });
       const faturaAtual =
         faturasDoCartao.find((fatura) => fatura.mes === cicloAtual.mes) ??
-        montarFaturaVazia({ cartaoId: documento.id, cartaoNome: dados.nome, ciclo: cicloAtual, hoje });
+        montarFaturaVazia({ cartaoId: documento.id, cartao: lerIdentidadeDoCartao({ dados }), ciclo: cicloAtual, hoje });
       const faturaAPagar =
         faturasDoCartao
           .filter((fatura) => ehFaturaAPagar({ abertoCentavos: fatura.abertoCentavos, fechamento: fatura.fechamento, hoje }))
           .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0] ?? null;
       return {
         id: documento.id,
-        nome: dados.nome,
+        ...lerIdentidadeDoCartao({ dados }),
         titular: dados.titular,
         limiteCentavos: dados.limiteCentavos,
         diaDeFechamento: dados.diaDeFechamento,
@@ -205,13 +218,15 @@ export async function criarCartao({
         id: cartaoRef.id,
         nome: dados.nome,
         titular: dados.titular,
+        emissor: dados.emissor,
+        bandeira: dados.bandeira,
         limiteCentavos: dados.limiteCentavos,
         diaDeFechamento: dados.diaDeFechamento,
         diaDeVencimento: dados.diaDeVencimento,
         contaId,
         usadoCentavos: 0,
         disponivelCentavos: dados.limiteCentavos,
-        faturaAtual: montarFaturaVazia({ cartaoId: cartaoRef.id, cartaoNome: dados.nome, ciclo: cicloAtual, hoje }),
+        faturaAtual: montarFaturaVazia({ cartaoId: cartaoRef.id, cartao: { nome: dados.nome, emissor: dados.emissor }, ciclo: cicloAtual, hoje }),
         faturaAPagar: null,
       };
     },
@@ -401,8 +416,8 @@ export async function obterFatura({
   const ciclo = calcularCicloDoMes({ mes, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
   return {
     fatura: fatura.exists
-      ? paraFaturaDto({ id: fatura.id, dados: fatura.data() ?? {}, cartaoNome: cartao.nome, hoje })
-      : montarFaturaVazia({ cartaoId, cartaoNome: cartao.nome, ciclo, hoje }),
+      ? paraFaturaDto({ id: fatura.id, dados: fatura.data() ?? {}, cartao, hoje })
+      : montarFaturaVazia({ cartaoId, cartao, ciclo, hoje }),
     itens: itens.docs
       .filter((documento) => documento.data().excluidoEm === null)
       .map((documento) => paraItemDaFaturaDto({ id: documento.id, dados: documento.data() }))
@@ -437,10 +452,13 @@ export async function listarFaturasPorVencimento({
     banco.collection(`familias/${familiaId}/faturas`).where("vencimento", ">=", inicio).where("vencimento", "<=", fim).get(),
     banco.collection(`familias/${familiaId}/cartoes`).get(),
   ]);
-  const nomesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, cartao.data().nome as string]));
+  const identidadesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, lerIdentidadeDoCartao({ dados: cartao.data() })]));
   return faturas.docs
-    .filter((fatura) => nomesDosCartoes.has(fatura.data().cartaoId) && ((fatura.data().totalCentavos as number | undefined) ?? 0) > 0)
-    .map((fatura) => paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartaoNome: nomesDosCartoes.get(fatura.data().cartaoId) ?? "", hoje }))
+    .flatMap((fatura) => {
+      const cartao = identidadesDosCartoes.get(fatura.data().cartaoId);
+      if (!cartao || ((fatura.data().totalCentavos as number | undefined) ?? 0) <= 0) return [];
+      return [paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartao, hoje })];
+    })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.cartaoNome.localeCompare(b.cartaoNome, "pt-BR"));
 }
 
@@ -595,7 +613,7 @@ export async function pagarFatura({
         roladoCentavos: valores.roladoCentavos + roladoCentavos,
       };
       return {
-        fatura: paraFaturaDto({ id: faturaId, dados: { ...dadosDaFatura, ...valoresDepois }, cartaoNome: cartao.nome, hoje }),
+        fatura: paraFaturaDto({ id: faturaId, dados: { ...dadosDaFatura, ...valoresDepois }, cartao, hoje }),
         jurosCentavos,
         creditoCentavos,
         roladoCentavos,
@@ -710,7 +728,7 @@ export async function estornarPagamentoDaFatura({
           pagoCentavos: valores.pagoCentavos - valorCentavos,
           roladoCentavos: valores.roladoCentavos - roladoCentavos,
         },
-        cartaoNome: cartao.nome,
+        cartao,
         hoje,
       });
     },
@@ -776,6 +794,8 @@ async function lerCartao({
   return {
     nome: dados.nome,
     titular: dados.titular,
+    emissor: dados.emissor ?? EMISSOR_NAO_INFORMADO,
+    bandeira: dados.bandeira ?? BANDEIRA_NAO_INFORMADA,
     limiteCentavos: dados.limiteCentavos,
     diaDeFechamento: dados.diaDeFechamento,
     diaDeVencimento: dados.diaDeVencimento,
@@ -800,13 +820,28 @@ function lerValoresDaFatura({ dados }: { dados: DocumentData }): { totalCentavos
   };
 }
 
-function paraFaturaDto({ id, dados, cartaoNome, hoje }: { id: string; dados: DocumentData; cartaoNome: string; hoje: string }): FaturaDto {
+function lerIdentidadeDoCartao({ dados }: { dados: DocumentData }): { nome: string; emissor: EmissorDeCartao; bandeira: BandeiraDeCartao } {
+  return { nome: dados.nome, emissor: dados.emissor ?? EMISSOR_NAO_INFORMADO, bandeira: dados.bandeira ?? BANDEIRA_NAO_INFORMADA };
+}
+
+function paraFaturaDto({
+  id,
+  dados,
+  cartao,
+  hoje,
+}: {
+  id: string;
+  dados: DocumentData;
+  cartao: { nome: string; emissor: EmissorDeCartao };
+  hoje: string;
+}): FaturaDto {
   const valores = lerValoresDaFatura({ dados });
   const abertoCentavos = calcularAbertoDaFatura(valores);
   return {
     id,
     cartaoId: dados.cartaoId,
-    cartaoNome,
+    cartaoNome: cartao.nome,
+    cartaoEmissor: cartao.emissor,
     mes: dados.mes,
     fechamento: dados.fechamento,
     vencimento: dados.vencimento,
@@ -823,11 +858,21 @@ function paraFaturaDto({ id, dados, cartaoNome, hoje }: { id: string; dados: Doc
   };
 }
 
-function montarFaturaVazia({ cartaoId, cartaoNome, ciclo, hoje }: { cartaoId: string; cartaoNome: string; ciclo: CicloDaFatura; hoje: string }): FaturaDto {
+function montarFaturaVazia({
+  cartaoId,
+  cartao,
+  ciclo,
+  hoje,
+}: {
+  cartaoId: string;
+  cartao: { nome: string; emissor: EmissorDeCartao };
+  ciclo: CicloDaFatura;
+  hoje: string;
+}): FaturaDto {
   return paraFaturaDto({
     id: montarIdDaFatura({ cartaoId, mes: ciclo.mes }),
     dados: { cartaoId, mes: ciclo.mes, fechamento: ciclo.fechamento, vencimento: ciclo.vencimento },
-    cartaoNome,
+    cartao,
     hoje,
   });
 }

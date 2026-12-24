@@ -18,7 +18,7 @@ export const TAMANHO_MINIMO_DA_SENHA = 8;
 export const TIPOS_DE_LANCAMENTO = ["despesa", "entrada"] as const;
 export type TipoDeLancamento = (typeof TIPOS_DE_LANCAMENTO)[number];
 
-export const TIPOS_DE_CONTA = ["corrente", "poupanca", "carteira"] as const;
+export const TIPOS_DE_CONTA = ["corrente", "poupanca", "carteira", "reserva"] as const;
 export type TipoDeConta = (typeof TIPOS_DE_CONTA)[number];
 
 export const TIPOS_DE_PAGAMENTO = ["pagamento", "estorno"] as const;
@@ -31,6 +31,7 @@ export const ORIGENS_DE_LANCAMENTO = {
   jurosDaFatura: "jurosDaFatura",
   creditoNaFatura: "creditoNaFatura",
   restanteDaFatura: "restanteDaFatura",
+  meta: "meta",
 } as const;
 export type OrigemDoLancamento = (typeof ORIGENS_DE_LANCAMENTO)[keyof typeof ORIGENS_DE_LANCAMENTO];
 export const MESES_GERADOS_A_FRENTE = 12;
@@ -44,6 +45,34 @@ export const ID_DA_CATEGORIA_JUROS_E_TAXAS = "juros-e-taxas";
 export const ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA = "dividas-e-parcelas";
 export const ID_DA_CATEGORIA_DO_CREDITO_NA_FATURA = "reembolso";
 export const PARCELAS_MAXIMAS_NO_CARTAO = 24;
+export const SITUACOES_DA_META = { ativa: "ativa", concluida: "concluida", encerrada: "encerrada" } as const;
+export type SituacaoDaMeta = (typeof SITUACOES_DA_META)[keyof typeof SITUACOES_DA_META];
+export const MOTIVOS_DO_PLANO_DA_META = {
+  semHistorico: "semHistorico",
+  semFolgaNaMedia: "semFolgaNaMedia",
+  mesApertado: "mesApertado",
+  mesFolgado: "mesFolgado",
+  mesNormal: "mesNormal",
+  ultimoMes: "ultimoMes",
+  concluida: "concluida",
+} as const;
+export type MotivoDoPlanoDaMeta = (typeof MOTIVOS_DO_PLANO_DA_META)[keyof typeof MOTIVOS_DO_PLANO_DA_META];
+export const ID_DA_CATEGORIA_DE_METAS = "metas-e-reservas";
+export const CATEGORIA_DE_METAS = { nome: "Metas e reservas", tipo: "despesa", essencial: false, sistema: true, ativa: true } as const;
+export const TIPOS_DE_NOTIFICACAO = {
+  contaVencendo: "contaVencendo",
+  contaAtrasada: "contaAtrasada",
+  faturaVencendo: "faturaVencendo",
+  faturaAtrasada: "faturaAtrasada",
+  limiteAlto: "limiteAlto",
+} as const;
+export type TipoDeNotificacao = (typeof TIPOS_DE_NOTIFICACAO)[keyof typeof TIPOS_DE_NOTIFICACAO];
+export const EMISSORES_DE_CARTAO = ["nubank", "inter", "santander", "itau", "caixa", "mercadoPago", "nomad", "havan", "outro"] as const;
+export type EmissorDeCartao = (typeof EMISSORES_DE_CARTAO)[number];
+export const EMISSOR_NAO_INFORMADO: EmissorDeCartao = "outro";
+export const BANDEIRAS_DE_CARTAO = ["mastercard", "visa", "elo", "americanExpress", "hipercard", "semBandeira"] as const;
+export type BandeiraDeCartao = (typeof BANDEIRAS_DE_CARTAO)[number];
+export const BANDEIRA_NAO_INFORMADA: BandeiraDeCartao = "semBandeira";
 export const SITUACOES_DA_FATURA = { aberta: "aberta", fechada: "fechada", vencida: "vencida", paga: "paga", parcial: "parcial" } as const;
 export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[keyof typeof SITUACOES_DA_FATURA];
 export const MODOS_DE_PAGAMENTO_DA_FATURA = { total: "total", parcial: "parcial" } as const;
