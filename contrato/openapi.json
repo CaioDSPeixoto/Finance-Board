@@ -243,6 +243,9 @@
             "items": {
               "$ref": "#/components/schemas/Fatura"
             }
+          },
+          "mes": {
+            "$ref": "#/components/schemas/ResumoDoMes"
           }
         },
         "required": [
@@ -253,7 +256,8 @@
           "aPagarNosProximosDiasCentavos",
           "aReceberNosProximosDiasCentavos",
           "proximosVencimentos",
-          "faturasAPagar"
+          "faturasAPagar",
+          "mes"
         ]
       },
       "Conta": {
@@ -424,6 +428,45 @@
           "situacao"
         ]
       },
+      "ResumoDoMes": {
+        "type": "object",
+        "properties": {
+          "mes": {
+            "type": "string"
+          },
+          "entradasCentavos": {
+            "type": "integer",
+            "description": "Tudo o que entra no mês, recebido ou não"
+          },
+          "recebidoCentavos": {
+            "type": "integer"
+          },
+          "saidasCentavos": {
+            "type": "integer",
+            "description": "Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte"
+          },
+          "pagoCentavos": {
+            "type": "integer"
+          },
+          "resultadoCentavos": {
+            "type": "integer",
+            "description": "Entradas menos saídas do mês"
+          },
+          "saldoPrevistoNoFimDoMesCentavos": {
+            "type": "integer",
+            "description": "Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu"
+          }
+        },
+        "required": [
+          "mes",
+          "entradasCentavos",
+          "recebidoCentavos",
+          "saidasCentavos",
+          "pagoCentavos",
+          "resultadoCentavos",
+          "saldoPrevistoNoFimDoMesCentavos"
+        ]
+      },
       "ListaDeContas": {
         "type": "object",
         "properties": {
@@ -509,6 +552,19 @@
           "tipo",
           "essencial",
           "sistema"
+        ]
+      },
+      "DadosDoNomeDaFamilia": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "nome"
         ]
       },
       "DadosDaExclusaoDaFamilia": {
@@ -2214,6 +2270,102 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListaDeCategorias"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}": {
+      "patch": {
+        "tags": [
+          "Famílias"
+        ],
+        "summary": "Muda o nome da família (só o dono)",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoNomeDaFamilia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Família renomeada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Familia"
                 }
               }
             }

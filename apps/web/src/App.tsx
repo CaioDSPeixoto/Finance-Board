@@ -5,6 +5,7 @@ import { useUsuarioAtual } from "./api/usuario";
 import { Layout } from "./componentes/Layout";
 import { Cartao } from "./paginas/Cartao";
 import { Cartoes } from "./paginas/Cartoes";
+import { ConfigurarFamilia } from "./paginas/ConfigurarFamilia";
 import { Contas } from "./paginas/Contas";
 import { Convite } from "./paginas/Convite";
 import { CriarFamilia } from "./paginas/CriarFamilia";
@@ -38,6 +39,7 @@ export function App() {
         <Route path="/contas" element={<Contas />} />
         <Route path="/fixos" element={<Fixos />} />
         <Route path="/familia" element={<Familia />} />
+        <Route path="/familia/configurar" element={<ConfigurarFamilia />} />
         <Route path="/mais" element={<Navigate to="/menu" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

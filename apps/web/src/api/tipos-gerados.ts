@@ -854,6 +854,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Muda o nome da família (só o dono) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDoNomeDaFamilia"];
+                };
+            };
+            responses: {
+                /** @description Família renomeada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Familia"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/familias/{familiaId}/exclusao": {
         parameters: {
             query?: never;
@@ -3789,6 +3876,7 @@ export interface components {
             aReceberNosProximosDiasCentavos: number;
             proximosVencimentos: components["schemas"]["Lancamento"][];
             faturasAPagar: components["schemas"]["Fatura"][];
+            mes: components["schemas"]["ResumoDoMes"];
         };
         Conta: {
             id: string;
@@ -3833,6 +3921,19 @@ export interface components {
             /** @enum {string} */
             situacao: "aberta" | "fechada" | "vencida" | "paga" | "parcial";
         };
+        ResumoDoMes: {
+            mes: string;
+            /** @description Tudo o que entra no mês, recebido ou não */
+            entradasCentavos: number;
+            recebidoCentavos: number;
+            /** @description Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte */
+            saidasCentavos: number;
+            pagoCentavos: number;
+            /** @description Entradas menos saídas do mês */
+            resultadoCentavos: number;
+            /** @description Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu */
+            saldoPrevistoNoFimDoMesCentavos: number;
+        };
         ListaDeContas: {
             contas: components["schemas"]["Conta"][];
         };
@@ -3852,6 +3953,9 @@ export interface components {
             tipo: "despesa" | "entrada";
             essencial: boolean;
             sistema: boolean;
+        };
+        DadosDoNomeDaFamilia: {
+            nome: string;
         };
         DadosDaExclusaoDaFamilia: {
             /** @description Nome da família, para confirmar */

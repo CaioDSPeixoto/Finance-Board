@@ -29,6 +29,8 @@ export const classes = {
   chipInativo: "bg-superficie text-texto",
   valorDeEntrada: "text-sucesso",
   valorDeSaida: "text-texto",
+  valorDeSobra: "text-sucesso",
+  valorDeFalta: "text-perigo",
   situacaoQuitada: "text-sucesso",
   situacaoAtencao: "text-aviso",
   situacaoVencida: "text-perigo",

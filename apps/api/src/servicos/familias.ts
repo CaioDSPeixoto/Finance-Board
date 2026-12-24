@@ -76,6 +76,32 @@ export async function obterVersaoDaFamilia({ familiaId, uid }: { familiaId: stri
   return familia.data()?.versao ?? 0;
 }
 
+export async function renomearFamilia({ familiaId, uid, nome }: { familiaId: string; uid: string; nome: string }): Promise<FamiliaDto> {
+  const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_GERENCIAM });
+  const familiaRef = obterBanco().doc(`familias/${familiaId}`);
+  return executarEmTransacao({
+    familiaId,
+    uid,
+    chaveDeIdempotencia: undefined,
+    acao: async (transacao) => {
+      const familia = await transacao.get(familiaRef);
+      const nomeAnterior = String(familia.data()?.nome ?? "");
+      transacao.update(familiaRef, { nome, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      registrarHistorico({
+        transacao,
+        familiaId,
+        uid,
+        entidade: ENTIDADES_DO_HISTORICO.familia,
+        entidadeId: familiaId,
+        acao: "renomeada",
+        antes: { nome: nomeAnterior },
+        depois: { nome },
+      });
+      return { id: familiaId, nome, papel, fuso: familia.data()?.fuso };
+    },
+  });
+}
+
 export async function excluirFamilia({ familiaId, uid, nomeDeConfirmacao }: { familiaId: string; uid: string; nomeDeConfirmacao: string }): Promise<void> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_EXCLUEM });
   const banco = obterBanco();

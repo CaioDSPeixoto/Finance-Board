@@ -48,6 +48,16 @@ export function useCriarFamilia() {
   });
 }
 
+export function useRenomearFamilia({ familiaId }: { familiaId: string }) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: ({ nome }: { nome: string }) => chamarApi<Familia>({ caminho: `/api/familias/${familiaId}`, metodo: "PATCH", corpo: { nome } }),
+    onSuccess: () => {
+      void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
+    },
+  });
+}
+
 export function useVersaoDaFamilia({ familiaId }: { familiaId: string }) {
   return useQuery({
     queryKey: ["versao", familiaId],

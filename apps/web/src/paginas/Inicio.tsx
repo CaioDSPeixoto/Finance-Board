@@ -1,11 +1,12 @@
 import { Link } from "react-router";
-import { useCategorias, useResumo } from "../api/financeiro";
+import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
 import { Icone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
+import { formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
@@ -32,6 +33,7 @@ export function Inicio() {
           <Icone nome="seguir" tamanho={18} />
         </span>
       </Link>
+      <ResumoDoMes mes={dados.mes} />
       <section className="grid grid-cols-3 gap-2">
         <Indicador
           rotulo={textos.inicio.vencidos}
@@ -58,6 +60,44 @@ export function Inicio() {
         )}
       </section>
     </main>
+  );
+}
+
+function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
+  const textos = useTextos();
+  const sobra = mes.resultadoCentavos >= 0;
+  return (
+    <Link to="/lancamentos" className={`${classes.cartao} flex flex-col gap-3`}>
+      <span className="flex items-center justify-between gap-3">
+        <span className={`${classes.textoSuave} font-semibold`}>{textos.inicio.resumoDoMes(formatarNomeDoMes({ mes: mes.mes }))}</span>
+        <span className="flex items-center text-sm text-destaque-claro">
+          {textos.inicio.verLancamentos}
+          <Icone nome="seguir" tamanho={18} />
+        </span>
+      </span>
+      <span className="grid grid-cols-2 gap-3">
+        <span>
+          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.entradas}</span>
+          <span className={`block font-semibold ${classes.valorDeEntrada}`}>{formatarCentavos(mes.entradasCentavos)}</span>
+          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.recebido(formatarCentavos(mes.recebidoCentavos))}</span>
+        </span>
+        <span>
+          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.saidas}</span>
+          <span className={`block font-semibold ${classes.valorDeSaida}`}>{formatarCentavos(mes.saidasCentavos)}</span>
+          <span className={`block ${classes.textoPequenoSuave}`}>{textos.inicio.pago(formatarCentavos(mes.pagoCentavos))}</span>
+        </span>
+      </span>
+      <span className="flex items-center justify-between gap-3 border-t border-borda pt-3">
+        <span className={classes.textoSuave}>{sobra ? textos.inicio.sobraDoMes : textos.inicio.faltaNoMes}</span>
+        <span className={`font-semibold ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</span>
+      </span>
+      <span className="flex items-center justify-between gap-3">
+        <span className={classes.textoSuave}>{textos.inicio.saldoPrevisto}</span>
+        <span className={`font-semibold ${mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : ""}`}>
+          {formatarCentavos(mes.saldoPrevistoNoFimDoMesCentavos)}
+        </span>
+      </span>
+    </Link>
   );
 }
 

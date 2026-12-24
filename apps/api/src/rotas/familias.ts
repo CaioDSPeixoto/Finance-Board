@@ -12,6 +12,7 @@ import {
   esquemaParametrosDoMembro,
   esquemaDadosDaConta,
   esquemaDadosDaFamilia,
+  esquemaDadosDoNomeDaFamilia,
   esquemaFamilia,
   esquemaListaDeCategorias,
   esquemaListaDeContas,
@@ -32,6 +33,7 @@ import {
   mudarPapelDoMembro,
   obterVersaoDaFamilia,
   removerMembro,
+  renomearFamilia,
 } from "../servicos/familias.ts";
 import { obterResumo } from "../servicos/resumo.ts";
 import { respostaDeErro, respostasPadrao } from "./comum.ts";
@@ -114,6 +116,18 @@ const rotaListarCategorias = createRoute({
   responses: { 200: { description: "Categorias", content: { "application/json": { schema: esquemaListaDeCategorias } } }, ...respostasPadrao },
 });
 
+const rotaRenomearFamilia = createRoute({
+  method: "patch",
+  path: "/api/familias/{familiaId}",
+  tags: ["Famílias"],
+  summary: "Muda o nome da família (só o dono)",
+  security: seguranca,
+  request: {
+    params: esquemaParametrosDaFamilia,
+    body: { required: true, content: { "application/json": { schema: esquemaDadosDoNomeDaFamilia } } },
+  },
+  responses: { 200: { description: "Família renomeada", content: { "application/json": { schema: esquemaFamilia } } }, ...respostasPadrao },
+});
 const rotaExcluirFamilia = createRoute({
   method: "post",
   path: "/api/familias/{familiaId}/exclusao",
@@ -231,6 +245,12 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   .openapi(rotaListarCategorias, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
     return contexto.json({ categorias: await listarCategorias({ familiaId, uid: contexto.get("usuario").uid }) }, 200);
+  })
+  .openapi(rotaRenomearFamilia, async (contexto) => {
+    const { familiaId } = contexto.req.valid("param");
+    const { nome } = contexto.req.valid("json");
+    const familia = await renomearFamilia({ familiaId, uid: contexto.get("usuario").uid, nome });
+    return contexto.json(familia, 200);
   })
   .openapi(rotaExcluirFamilia, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");

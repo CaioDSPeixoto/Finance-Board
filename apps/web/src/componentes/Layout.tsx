@@ -8,7 +8,7 @@ import { FolhaDeLancar } from "./FolhaDeLancar";
 import { Icone, type NomeDoIcone } from "./Icone";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
-const ROTAS_DO_MENU = ["/menu", "/contas", "/fixos", "/familia"];
+const ROTAS_DO_MENU = ["/menu", "/contas", "/fixos", "/familia", "/familia/configurar"];
 
 export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string) => void }) {
   const textos = useTextos();

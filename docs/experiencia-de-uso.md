@@ -23,7 +23,9 @@ Este documento define como as funcionalidades de `produto.md` aparecem na tela. 
 |---|---|
 | **Contas** | Saldo de cada conta, incluindo a Padrão, e cadastro de conta nova |
 | **Contas fixas** | Gastos e entradas que se repetem todo mês |
-| **Família** | Membros, convites, troca e criação de família |
+| **Família** | Lista das famílias: a atual no topo, as outras para trocar com um toque, criar família e entrar com código de convite. Um toque na atual abre Configurar família: nome (dono), membros (um toque abre mudar papel ou remover), convites e, no fim, sair ou excluir a família |
+
+**Convite:** o dono escolhe o papel e gera o convite. O cartão do convite mostra o código e o link, com Enviar link (compartilhar do celular), Copiar link, Copiar código e Excluir convite, este para convites ainda não usados. Quem recebe pode abrir o link ou digitar o código: na tela de entrar, em "Recebi um convite", ou em Família, em "Entrar com código de convite", para quem já tem conta. Remover membro, excluir convite, sair e excluir família pedem confirmação numa janela; excluir a família pede ainda o nome digitado.
 
 A conta **Padrão** existe em toda família e recebe tudo o que é pago ou recebido sem escolher uma conta. Ela entra no saldo como qualquer outra. Quem não cadastra contas usa só ela e nem vê o seletor de conta.
 
@@ -45,6 +47,8 @@ No máximo seis blocos, nesta ordem. Cada um abre o detalhe com um toque.
 
 1. **Termômetro de saúde:** semáforo (verde, amarelo, vermelho, com ícone para não depender só de cor) e **uma frase** com a causa principal. Exemplo de texto: "Seu mês não fecha: faltam R$ X para cobrir o essencial e as parcelas." Toque abre os 8 indicadores.
 2. **Hoje:** um único **Saldo**, somando todas as contas, a pagar nos próximos 7 dias, a receber. O saldo de cada conta fica na tela Contas, aberta com um toque no Saldo.
+
+   **Estado atual:** logo abaixo do Saldo fica o **Resumo do mês**: entradas do mês (e quanto já foi recebido), saídas do mês (contas, contas fixas e faturas que vencem no mês, e quanto já foi pago), a sobra ou falta do mês (entradas menos saídas) e o **saldo previsto no fim do mês** (saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu e não foi pago ou recebido). Contas com valor aproximado entram pelo valor estimado. Um toque abre Lançamentos.
 3. **Próximos vencimentos:** as 5 próximas contas, cada uma com botão **Pagar**.
 4. **Cartões:** carrossel com um cartão por vez: fatura atual, "vence em N dias", barra de limite em três faixas (dentro, excedente, acima). Toque abre a fatura.
 5. **Previsão:** gráfico pequeno do saldo dia a dia nos próximos 30 dias, com marca no primeiro dia no vermelho. Toque abre o Planejar.

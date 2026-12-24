@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ErroDaApi } from "../api/cliente";
 import { useEntrar } from "../api/usuario";
+import { CampoDeCodigoDeConvite } from "../componentes/CampoDeCodigoDeConvite";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
@@ -9,6 +10,7 @@ export function Entrar() {
   const entrar = useEntrar();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [usandoConvite, setUsandoConvite] = useState(false);
 
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
@@ -45,6 +47,16 @@ export function Entrar() {
           {entrar.isPending ? textos.entrar.entrando : textos.entrar.entrar}
         </button>
       </form>
+      {usandoConvite ? (
+        <section className="flex flex-col gap-2 border-t border-borda pt-4">
+          <p className={classes.textoSuave}>{textos.convite.explicacaoDoCodigo}</p>
+          <CampoDeCodigoDeConvite />
+        </section>
+      ) : (
+        <button type="button" onClick={() => setUsandoConvite(true)} className={classes.botaoSecundario}>
+          {textos.convite.recebiUmConvite}
+        </button>
+      )}
     </main>
   );
 }

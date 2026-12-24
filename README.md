@@ -9,11 +9,11 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 | Parte | Estado |
 |---|---|
 | Login (e-mail e senha), sessão por cookie, sair e sair em todos os aparelhos | Pronto e testado contra o Firebase de desenvolvimento |
-| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (146 casos) contra o Firestore de desenvolvimento |
+| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (153 casos) contra o Firestore de desenvolvimento |
 | Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
-| Telas: entrar, início com um único saldo, lançamentos do mês, botão Lançar, Menu (Contas, Contas fixas, Família) | Compilam e geram build. Ainda não usadas em um navegador depois do redesenho. Textos e cores vêm de um lugar só (ver `docs/padronizacao-de-textos-e-cores.md`) |
+| Telas: entrar, início com um único saldo e o resumo do mês (entradas, saídas, sobra e saldo previsto no fim do mês), lançamentos do mês, botão Lançar, Menu (Contas, Contas fixas, Família) | Compilam e geram build. Ainda não usadas em um navegador depois do redesenho. Textos e cores vêm de um lugar só (ver `docs/padronizacao-de-textos-e-cores.md`) |
 | Contas fixas e entradas fixas (Menu > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
-| Famílias e convites (Menu > Família): trocar e criar família, membros, convite por código ou link, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
+| Famílias e convites (Menu > Família): trocar, criar e renomear família, membros, convite por link ou código (enviar, copiar e excluir), código digitado na tela de entrar, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
 | Atalhos | Planejado para completar a v2.0 |
 | Cartões (aba Cartões): cadastro com titular e limite, compra à vista ou em até 24 parcelas, fatura do mês, pagar a fatura toda ou só uma parte, estorno | Pronto na API e validado no teste de ponta a ponta. Telas compilam e geram build, ainda não usadas em navegador |
 | Simulador, ordem de pagamento, investimentos, lembretes, alertas de cartão | Planejados (ver `docs/produto.md`) |

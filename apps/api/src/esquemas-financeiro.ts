@@ -63,6 +63,7 @@ export const esquemaDadosDaFamilia = z
     fuso: z.string().refine((fuso) => ehFusoValido({ fuso }), "Fuso horário inválido").openapi({ example: "America/Sao_Paulo" }),
   })
   .openapi("DadosDaFamilia");
+export const esquemaDadosDoNomeDaFamilia = z.object({ nome: esquemaTextoCurto.max(60) }).openapi("DadosDoNomeDaFamilia");
 export const esquemaDadosDaExclusaoDaFamilia = z
   .object({ nome: z.string().trim().min(1).max(60).openapi({ description: "Nome da família, para confirmar" }) })
   .openapi("DadosDaExclusaoDaFamilia");
@@ -340,6 +341,19 @@ export const esquemaResultadoDoPagamentoDaFatura = z
     roladoCentavos: z.number().int(),
   })
   .openapi("ResultadoDoPagamentoDaFatura");
+export const esquemaResumoDoMes = z
+  .object({
+    mes: z.string(),
+    entradasCentavos: z.number().int().openapi({ description: "Tudo o que entra no mês, recebido ou não" }),
+    recebidoCentavos: z.number().int(),
+    saidasCentavos: z.number().int().openapi({ description: "Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte" }),
+    pagoCentavos: z.number().int(),
+    resultadoCentavos: z.number().int().openapi({ description: "Entradas menos saídas do mês" }),
+    saldoPrevistoNoFimDoMesCentavos: z.number().int().openapi({
+      description: "Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu",
+    }),
+  })
+  .openapi("ResumoDoMes");
 export const esquemaResumo = z
   .object({
     hoje: z.string(),
@@ -350,5 +364,6 @@ export const esquemaResumo = z
     aReceberNosProximosDiasCentavos: z.number().int(),
     proximosVencimentos: z.array(esquemaLancamento),
     faturasAPagar: z.array(esquemaFatura),
+    mes: esquemaResumoDoMes,
   })
   .openapi("Resumo");

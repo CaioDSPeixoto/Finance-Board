@@ -218,7 +218,7 @@ Prefixo `/api/familias/{familiaId}`. Todas exigem usuário autenticado e membro 
 
 | Recurso | Operações |
 |---|---|
-| Família | criar, ver, renomear (dono), excluir (dono, com confirmação pelo nome) |
+| Família | criar, ver, renomear (dono, implementado), excluir (dono, com confirmação pelo nome) |
 | Membros e convites | convidar por e-mail ou código, aceitar, recusar, mudar papel e áreas visíveis (dono), remover (dono) |
 | Contas | listar, criar, editar, arquivar, ver saldo |
 | Categorias | listar, criar, editar, arquivar, mesclar |
@@ -227,7 +227,7 @@ Prefixo `/api/familias/{familiaId}`. Todas exigem usuário autenticado e membro 
 | Recorrências | listar, criar, editar a partir de uma data, pausar, encerrar |
 | Cartões | listar, criar, editar, arquivar. Retorna uso do limite em três faixas |
 | Faturas | listar por cartão, ver itens, **pagar fatura** (total ou parcial) |
-| Resumo (Início) | um único retorno com saúde, hoje, próximos vencimentos, cartões, previsão curta e atenção |
+| Resumo (Início) | um único retorno com saúde, hoje, próximos vencimentos, cartões, previsão curta e atenção. Implementado hoje: saldo, vencidos, a pagar e a receber em 7 dias, próximos vencimentos, faturas a pagar e o grupo `mes` (entradas, recebido, saídas, pago, resultado e saldo previsto no fim do mês) |
 | Histórico | listar por entidade |
 | Reconciliação | rodar a conferência de `pagoCentavos` (dono) |
 
