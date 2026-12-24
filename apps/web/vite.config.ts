@@ -2,6 +2,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { CORES_PADRAO } from "./src/tema/cores";
+import { ptBR } from "./src/textos/pt-BR";
 
 export default defineConfig(({ command, mode }) => {
   const variaveis = loadEnv(mode, ".", "");
@@ -17,13 +19,13 @@ export default defineConfig(({ command, mode }) => {
       VitePWA({
         registerType: "autoUpdate",
         manifest: {
-          name: "Finance Board",
-          short_name: "Finance",
-          lang: "pt-BR",
+          name: ptBR.geral.nomeDoApp,
+          short_name: ptBR.geral.nomeDoApp,
+          lang: ptBR.formato.localidade,
           start_url: "/",
           display: "standalone",
-          background_color: "#0f172a",
-          theme_color: "#0f172a",
+          background_color: CORES_PADRAO.fundo,
+          theme_color: CORES_PADRAO.fundo,
           icons: [{ src: "icone.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
         },
         workbox: { navigateFallbackDenylist: [/^\/api\//] },

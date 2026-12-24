@@ -1,3 +1,4 @@
+import { obterTextos } from "../textos";
 export function obterHojeNoFuso({ fuso }: { fuso: string }): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: fuso, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
@@ -24,7 +25,10 @@ export function formatarDataCurta({ data }: { data: string }): string {
 
 export function formatarNomeDoMes({ mes }: { mes: string }): string {
   const [ano, numeroDoMes] = mes.split("-").map(Number) as [number, number];
-  return new Date(ano, numeroDoMes - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+  return new Date(ano, numeroDoMes - 1, 1).toLocaleDateString(obterTextos().formato.localidade, { month: "long", year: "numeric" });
+}
+export function formatarDataEHora({ instante }: { instante: string }): string {
+  return new Date(instante).toLocaleString(obterTextos().formato.localidade, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 function formatarData(data: Date): string {

@@ -8,11 +8,14 @@ import {
   type Lancamento,
 } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { useTextos, type Textos } from "../textos";
 import { formatarDataCurta, obterHojeNoFuso, somarDias } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
 
 export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lancamento; categorias: Categoria[] }) {
+  const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const pagar = usePagarLancamento({ familiaId: familia.id });
   const estornar = useEstornarUltimoPagamento({ familiaId: familia.id });
@@ -23,12 +26,11 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const podeEscrever = familia.papel !== "leitor";
   const [confirmandoValor, setConfirmandoValor] = useState(false);
   const [valorReal, setValorReal] = useState(lancamento.valorCentavos);
-  const [novoVencimento, setNovoVencimento] = useState(somarDias({ data: obterHojeNoFuso({ fuso: familia.fuso }), dias: 1 }));
-
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
-  const nomeDaCategoria = categorias.find((categoria) => categoria.id === lancamento.categoriaId)?.nome ?? "Sem categoria";
+  const [novoVencimento, setNovoVencimento] = useState(somarDias({ data: hoje, dias: 1 }));
+  const nomeDaCategoria = categorias.find((categoria) => categoria.id === lancamento.categoriaId)?.nome ?? textos.geral.semCategoria;
   const ehEntrada = lancamento.tipo === "entrada";
-  const situacao = obterSituacao({ lancamento, hoje });
+  const situacao = obterSituacao({ lancamento, hoje, textos });
   const ocupado = pagar.isPending || estornar.isPending || adiar.isPending || excluir.isPending;
 
   async function executar(acao: () => Promise<unknown>) {
@@ -36,34 +38,59 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       await acao();
       setAberta(false);
     } catch (erro) {
-      mostrarAviso({ texto: erro instanceof Error ? erro.message : "Não foi possível concluir a ação." });
+      mostrarAviso({ texto: erro instanceof Error ? erro.message : textos.geral.naoFoiPossivelConcluir });
     }
   }
 
+  function aoTocarEmPagar() {
+    if (lancamento.valorEstimado && !confirmandoValor) {
+      setValorReal(lancamento.valorCentavos);
+      setConfirmandoValor(true);
+      return;
+    }
+    void executar(async () => {
+      await pagar.mutateAsync({
+        lancamentoId: lancamento.id,
+        data: hoje,
+        valorReal: confirmandoValor ? valorReal : undefined,
+        chaveDeIdempotencia: chaveDoPagamento.current,
+      });
+      chaveDoPagamento.current = crypto.randomUUID();
+      setConfirmandoValor(false);
+    });
+  }
+
+  const rotuloDoPagar = confirmandoValor
+    ? (ehEntrada ? textos.linha.receberValor : textos.linha.pagarValor)(formatarCentavos(valorReal))
+    : ehEntrada
+      ? textos.linha.receber
+      : textos.linha.pagar;
+
   return (
-    <li className="rounded-xl bg-slate-800/70">
+    <li className={classes.itemDeLista}>
       <button type="button" onClick={() => setAberta((valor) => !valor)} className="flex w-full items-center justify-between gap-3 p-3 text-left">
         <span className="min-w-0">
           <span className="block truncate font-medium">{lancamento.titulo ?? nomeDaCategoria}</span>
-          <span className="block text-xs text-slate-400">
-            {formatarDataCurta({ data: lancamento.vencimento })} · {nomeDaCategoria}
-            {lancamento.fixoId && " · fixa"}
-            {lancamento.valorEstimado && " · valor aproximado"}
+          <span className={`block ${classes.textoPequenoSuave}`}>
+            {formatarDataCurta({ data: lancamento.vencimento })}
+            {textos.formato.separador}
+            {nomeDaCategoria}
+            {lancamento.fixoId && `${textos.formato.separador}${textos.linha.fixa}`}
+            {lancamento.valorEstimado && `${textos.formato.separador}${textos.linha.valorAproximado}`}
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`block font-semibold ${ehEntrada ? "text-emerald-300" : "text-slate-100"}`}>
-            {ehEntrada ? "+" : "-"} {formatarCentavos(lancamento.valorCentavos)}
+          <span className={`block font-semibold ${ehEntrada ? classes.valorDeEntrada : classes.valorDeSaida}`}>
+            {ehEntrada ? textos.formato.sinalDeEntrada : textos.formato.sinalDeSaida} {formatarCentavos(lancamento.valorCentavos)}
           </span>
           <span className={`block text-xs ${situacao.classe}`}>{situacao.texto}</span>
         </span>
       </button>
-
       {aberta && podeEscrever && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-slate-700 p-3">
+        <div className={`flex flex-wrap items-center gap-2 ${classes.painelInterno}`}>
           {!lancamento.quitado && confirmandoValor && (
             <span className="flex w-full items-center gap-2">
-              <span className="text-sm text-slate-400">Valor real</span>
+              <span className={classes.textoSuave}>{textos.linha.valorReal}</span>
               <span className="flex-1">
                 <CampoDeValor centavos={valorReal} aoMudar={setValorReal} tamanho="normal" />
               </span>
@@ -73,31 +100,15 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
             <button
               type="button"
               disabled={ocupado || (confirmandoValor && valorReal <= 0)}
-              onClick={() => {
-                if (lancamento.valorEstimado && !confirmandoValor) {
-                  setValorReal(lancamento.valorCentavos);
-                  setConfirmandoValor(true);
-                  return;
-                }
-                executar(async () => {
-                  await pagar.mutateAsync({
-                    lancamentoId: lancamento.id,
-                    data: hoje,
-                    valorReal: confirmandoValor ? valorReal : undefined,
-                    chaveDeIdempotencia: chaveDoPagamento.current,
-                  });
-                  chaveDoPagamento.current = crypto.randomUUID();
-                  setConfirmandoValor(false);
-                });
-              }}
-              className="rounded-lg bg-sky-500 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
+              onClick={aoTocarEmPagar}
+              className={`${classes.botaoPrimario} text-sm`}
             >
-              {confirmandoValor ? `${ehEntrada ? "Receber" : "Pagar"} ${formatarCentavos(valorReal)}` : ehEntrada ? "Receber" : "Pagar"}
+              {rotuloDoPagar}
             </button>
           )}
           {confirmandoValor && (
-            <button type="button" onClick={() => setConfirmandoValor(false)} className="rounded-lg bg-slate-700 px-3 py-2 text-sm">
-              Cancelar
+            <button type="button" onClick={() => setConfirmandoValor(false)} className={`${classes.botaoSecundario} text-sm`}>
+              {textos.geral.cancelar}
             </button>
           )}
           {lancamento.pagoCentavos > 0 && (
@@ -110,9 +121,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
                   chaveDoPagamento.current = crypto.randomUUID();
                 })
               }
-              className="rounded-lg bg-slate-700 px-3 py-2 text-sm disabled:opacity-60"
+              className={`${classes.botaoSecundario} text-sm`}
             >
-              Estornar
+              {textos.linha.estornar}
             </button>
           )}
           {!lancamento.quitado && (
@@ -121,16 +132,16 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
                 type="date"
                 value={novoVencimento}
                 onChange={(evento) => setNovoVencimento(evento.target.value)}
-                aria-label="Novo vencimento"
-                className="rounded-lg bg-slate-900 p-2 text-sm"
+                aria-label={textos.linha.novoVencimento}
+                className={classes.campoCompacto}
               />
               <button
                 type="button"
                 disabled={ocupado || !novoVencimento}
                 onClick={() => executar(() => adiar.mutateAsync({ lancamentoId: lancamento.id, vencimento: novoVencimento }))}
-                className="rounded-lg bg-slate-700 px-3 py-2 text-sm disabled:opacity-60"
+                className={`${classes.botaoSecundario} text-sm`}
               >
-                Adiar
+                {textos.linha.adiar}
               </button>
             </span>
           )}
@@ -139,9 +150,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               type="button"
               disabled={ocupado}
               onClick={() => executar(() => excluir.mutateAsync({ lancamentoId: lancamento.id }))}
-              className="rounded-lg bg-red-950 px-3 py-2 text-sm text-red-200 disabled:opacity-60"
+              className={`${classes.botaoPerigoSuave} text-sm`}
             >
-              Excluir
+              {textos.geral.excluir}
             </button>
           )}
         </div>
@@ -150,10 +161,10 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   );
 }
 
-function obterSituacao({ lancamento, hoje }: { lancamento: Lancamento; hoje: string }): { texto: string; classe: string } {
-  if (lancamento.quitado) return { texto: lancamento.tipo === "entrada" ? "Recebido" : "Pago", classe: "text-emerald-300" };
-  if (lancamento.pagoCentavos > 0) return { texto: `Parcial, falta ${formatarCentavos(lancamento.abertoCentavos)}`, classe: "text-amber-300" };
-  if (lancamento.vencimento < hoje) return { texto: "Vencido", classe: "text-red-300" };
-  if (lancamento.vencimento === hoje) return { texto: "Vence hoje", classe: "text-amber-300" };
-  return { texto: "Em aberto", classe: "text-slate-400" };
+function obterSituacao({ lancamento, hoje, textos }: { lancamento: Lancamento; hoje: string; textos: Textos }): { texto: string; classe: string } {
+  if (lancamento.quitado) return { texto: lancamento.tipo === "entrada" ? textos.linha.recebido : textos.linha.pago, classe: classes.situacaoQuitada };
+  if (lancamento.pagoCentavos > 0) return { texto: textos.linha.parcial(formatarCentavos(lancamento.abertoCentavos)), classe: classes.situacaoAtencao };
+  if (lancamento.vencimento < hoje) return { texto: textos.linha.vencido, classe: classes.situacaoVencida };
+  if (lancamento.vencimento === hoje) return { texto: textos.linha.venceHoje, classe: classes.situacaoAtencao };
+  return { texto: textos.linha.emAberto, classe: classes.situacaoNeutra };
 }

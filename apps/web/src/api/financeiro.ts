@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { obterTextos } from "../textos";
 import { chamarApi } from "./cliente";
 import type { components } from "./tipos-gerados";
 
@@ -130,7 +131,7 @@ export function useEstornarUltimoPagamento({ familiaId }: { familiaId: string })
         metodo: "GET",
       });
       const ativo = pagamentos.filter((pagamento) => pagamento.tipo === "pagamento" && !pagamento.estornado).at(-1);
-      if (!ativo) throw new Error("Não há pagamento para estornar.");
+      if (!ativo) throw new Error(obterTextos().erros.semPagamentoParaEstornar);
       return chamarApi<Lancamento>({
         caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos/${ativo.id}/estorno`,
         metodo: "POST",

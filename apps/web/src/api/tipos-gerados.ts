@@ -3001,6 +3001,8 @@ export interface components {
             tipo: "corrente" | "poupanca" | "carteira";
             saldoInicialCentavos: number;
             saldoCentavos: number;
+            /** @description Conta onde cai o que é lançado sem conta */
+            padrao: boolean;
         };
         Lancamento: {
             id: string;

@@ -6,6 +6,8 @@ import { App } from "./App";
 import { ErroDaApi } from "./api/cliente";
 import { trocarUsuarioDaSessao } from "./api/usuario";
 import "./estilos.css";
+import { aplicarCores, CORES_PADRAO } from "./tema/cores";
+import { obterTextos } from "./textos";
 
 const MAXIMO_DE_TENTATIVAS = 2;
 const CODIGO_DE_SENHA_ERRADA = "credenciais_invalidas";
@@ -26,6 +28,9 @@ const clienteDeConsultas = new QueryClient({
   },
 });
 
+aplicarCores({ cores: CORES_PADRAO });
+document.title = obterTextos().geral.nomeDoApp;
+document.documentElement.lang = obterTextos().formato.localidade;
 const raiz = document.getElementById("raiz");
 if (!raiz) throw new Error("Elemento #raiz não encontrado no index.html");
 

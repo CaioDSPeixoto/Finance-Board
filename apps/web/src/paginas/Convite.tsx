@@ -2,14 +2,16 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ErroDaApi } from "../api/cliente";
 import { useAceitarConvite, useCadastrar, useConsultaDeConvite, useEntrar, useSair, type Usuario } from "../api/usuario";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
 import { guardarFamiliaEscolhida } from "../utilidades/familiaEscolhida";
 
-const ROTULOS_DO_PAPEL = { editor: "editor (lança, edita e paga)", leitor: "leitor (só vê)" } as const;
 const CODIGO_DE_QUEM_JA_E_MEMBRO = "ja_e_membro";
 const CODIGO_DE_CONTA_CRIADA_SEM_SESSAO = "conta_criada_sem_sessao";
 const TAMANHO_MINIMO_DA_SENHA = 8;
 
 export function Convite({ usuario }: { usuario: Usuario | null }) {
+  const textos = useTextos();
   const { codigo = "" } = useParams();
   const navegar = useNavigate();
   const consulta = useConsultaDeConvite({ codigo });
@@ -49,7 +51,7 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
     try {
       if (modo === "criar") {
         if (senha !== confirmacao) {
-          setErro("As senhas não são iguais.");
+          setErro(textos.convite.senhasDiferentes);
           return;
         }
         const resposta = await cadastrar.mutateAsync({ email: email.trim().toLowerCase(), senha, codigo });
@@ -60,35 +62,32 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
       await usarConvite();
     } catch (falha) {
       if (falha instanceof ErroDaApi && falha.codigo === CODIGO_DE_CONTA_CRIADA_SEM_SESSAO) setContaCriadaSemSessao(true);
-      setErro(falha instanceof Error ? falha.message : "Não foi possível continuar.");
+      setErro(falha instanceof Error ? falha.message : textos.convite.naoFoiPossivelContinuar);
     }
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Finance Board</h1>
-      {consulta.isPending && <p className="text-slate-400">Conferindo o convite...</p>}
+    <main className={classes.paginaCentralizada}>
+      <h1 className={classes.tituloDaPagina}>{textos.geral.nomeDoApp}</h1>
+      {consulta.isPending && <p className={classes.textoSuave}>{textos.convite.conferindo}</p>}
       {consulta.isError && (
         <div className="flex flex-col gap-3">
-          <p role="alert" className="rounded-lg bg-red-950 p-3 text-red-200">
+          <p role="alert" className={classes.alertaDeErro}>
             {consulta.error.message}
           </p>
-          <button type="button" onClick={() => navegar("/", { replace: true })} className="rounded-lg bg-slate-800 p-3">
-            Ir para o início
+          <button type="button" onClick={() => navegar("/", { replace: true })} className={classes.botaoSecundario}>
+            {textos.convite.irParaOInicio}
           </button>
         </div>
       )}
       {consulta.data && (
         <>
-          <p className="text-slate-300">
-            Você foi convidado para a família <strong className="text-slate-100">{consulta.data.familiaNome}</strong> como{" "}
-            {ROTULOS_DO_PAPEL[consulta.data.papel]}.
-          </p>
+          <p>{textos.convite.convidadoPara(consulta.data.familiaNome, textos.convite.papelNoConvite[consulta.data.papel])}</p>
           {usuario ? (
             <div className="flex flex-col gap-3">
-              <p className="break-all text-sm text-slate-400">Você está entrando como {usuario.email}.</p>
+              <p className={`break-all ${classes.textoSuave}`}>{textos.convite.entrandoComo(usuario.email)}</p>
               {erro && (
-                <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
+                <p role="alert" className={classes.alertaDeErro}>
                   {erro}
                 </p>
               )}
@@ -96,17 +95,17 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                 type="button"
                 disabled={ocupado}
                 onClick={() => usarConvite().catch((falha: Error) => setErro(falha.message))}
-                className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60"
+                className={classes.botaoPrimario}
               >
-                {aceitar.isPending ? "Entrando..." : "Entrar na família"}
+                {aceitar.isPending ? textos.entrar.entrando : textos.convite.entrarNaFamilia}
               </button>
-              <button type="button" disabled={sair.isPending} onClick={() => sair.mutate()} className="rounded-lg bg-slate-800 p-3 text-sm disabled:opacity-60">
-                Não sou {usuario.email}
+              <button type="button" disabled={sair.isPending} onClick={() => sair.mutate()} className={`${classes.botaoSecundario} text-sm`}>
+                {textos.convite.naoSou(usuario.email)}
               </button>
             </div>
           ) : (
             <form onSubmit={aoEnviar} className="flex flex-col gap-4">
-              <div className="flex rounded-xl bg-slate-800 p-1 text-sm font-semibold">
+              <div className={classes.segmentado}>
                 {(["criar", "entrar"] as const).map((opcao) => (
                   <button
                     key={opcao}
@@ -115,25 +114,18 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                       setModo(opcao);
                       setErro(null);
                     }}
-                    className={`flex-1 rounded-lg py-2 ${modo === opcao ? "bg-slate-950 text-sky-300" : "text-slate-400"}`}
+                    className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
                   >
-                    {opcao === "criar" ? "Criar conta" : "Já tenho conta"}
+                    {opcao === "criar" ? textos.convite.criarConta : textos.convite.jaTenhoConta}
                   </button>
                 ))}
               </div>
-              <label className="flex flex-col gap-1 text-sm">
-                E-mail
-                <input
-                  type="email"
-                  autoComplete="username"
-                  required
-                  value={email}
-                  onChange={(evento) => setEmail(evento.target.value)}
-                  className="rounded-lg bg-slate-800 p-3 text-slate-100 outline-none focus:ring-2 focus:ring-sky-400"
-                />
+              <label className={classes.rotuloDeCampo}>
+                {textos.entrar.email}
+                <input type="email" autoComplete="username" required value={email} onChange={(evento) => setEmail(evento.target.value)} className={classes.campo} />
               </label>
-              <label className="flex flex-col gap-1 text-sm">
-                Senha{modo === "criar" ? ` (mínimo ${TAMANHO_MINIMO_DA_SENHA} caracteres)` : ""}
+              <label className={classes.rotuloDeCampo}>
+                {modo === "criar" ? textos.convite.senhaComMinimo(TAMANHO_MINIMO_DA_SENHA) : textos.entrar.senha}
                 <input
                   type="password"
                   autoComplete={modo === "criar" ? "new-password" : "current-password"}
@@ -141,34 +133,34 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                   minLength={modo === "criar" ? TAMANHO_MINIMO_DA_SENHA : undefined}
                   value={senha}
                   onChange={(evento) => setSenha(evento.target.value)}
-                  className="rounded-lg bg-slate-800 p-3 text-slate-100 outline-none focus:ring-2 focus:ring-sky-400"
+                  className={classes.campo}
                 />
               </label>
               {modo === "criar" && (
-                <label className="flex flex-col gap-1 text-sm">
-                  Repita a senha
+                <label className={classes.rotuloDeCampo}>
+                  {textos.convite.repitaASenha}
                   <input
                     type="password"
                     autoComplete="new-password"
                     required
                     value={confirmacao}
                     onChange={(evento) => setConfirmacao(evento.target.value)}
-                    className="rounded-lg bg-slate-800 p-3 text-slate-100 outline-none focus:ring-2 focus:ring-sky-400"
+                    className={classes.campo}
                   />
                 </label>
               )}
               {erro && (
-                <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
+                <p role="alert" className={classes.alertaDeErro}>
                   {erro}
                 </p>
               )}
               {contaCriadaSemSessao ? (
-                <button type="button" onClick={() => navegar("/entrar", { replace: true })} className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950">
-                  Ir para a tela de entrar
+                <button type="button" onClick={() => navegar("/entrar", { replace: true })} className={classes.botaoPrimario}>
+                  {textos.convite.irParaEntrar}
                 </button>
               ) : (
-                <button type="submit" disabled={ocupado} className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60">
-                  {ocupado ? "Aguarde..." : modo === "criar" ? "Criar conta e entrar" : "Entrar e usar o convite"}
+                <button type="submit" disabled={ocupado} className={classes.botaoPrimario}>
+                  {ocupado ? textos.geral.aguarde : modo === "criar" ? textos.convite.criarContaEEntrar : textos.convite.entrarEUsarConvite}
                 </button>
               )}
             </form>

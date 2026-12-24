@@ -1,42 +1,50 @@
+import { Link } from "react-router";
 import { useCategorias, useResumo } from "../api/financeiro";
+import { Icone } from "../componentes/Icone";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
+  const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const resumo = useResumo({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
-
-  if (resumo.isPending) return <p className="p-6 text-slate-400">Carregando...</p>;
-  if (resumo.isError) return <p className="p-6 text-red-300">Não foi possível carregar o resumo. {resumo.error.message}</p>;
-
+  if (resumo.isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
+  if (resumo.isError) return <p className={`m-4 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(resumo.error.message)}</p>;
   const dados = resumo.data;
-  const semContas = dados.contas.length === 0;
-
   return (
-    <main className="flex flex-col gap-5 p-4">
+    <main className={classes.pagina}>
       <header>
-        <p className="text-sm text-slate-400">{familia.nome}</p>
-        <h1 className="text-xl font-bold">Início</h1>
+        <p className={classes.subtituloDaPagina}>{familia.nome}</p>
+        <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
       </header>
-
-      <section className="rounded-2xl bg-slate-800 p-4">
-        <p className="text-sm text-slate-400">Saldo das contas</p>
-        <p className="text-3xl font-bold">{formatarCentavos(dados.saldoTotalCentavos)}</p>
-        {semContas && <p className="mt-2 text-sm text-slate-400">Cadastre suas contas em Mais para acompanhar o saldo.</p>}
+      <Link to="/contas" className={`${classes.cartao} flex items-end justify-between gap-3`}>
+        <span>
+          <span className={`block ${classes.textoSuave}`}>{textos.inicio.saldo}</span>
+          <span className="block text-3xl font-bold">{formatarCentavos(dados.saldoTotalCentavos)}</span>
+        </span>
+        <span className="flex items-center text-sm text-destaque-claro">
+          {textos.inicio.verContas}
+          <Icone nome="seguir" tamanho={18} />
+        </span>
+      </Link>
+      <section className="grid grid-cols-3 gap-2">
+        <Indicador
+          rotulo={textos.inicio.vencidos}
+          valor={formatarCentavos(dados.vencidos.totalCentavos)}
+          detalhe={textos.inicio.quantidadeDeContas(dados.vencidos.quantidade)}
+          alerta={dados.vencidos.quantidade > 0}
+        />
+        <Indicador rotulo={textos.inicio.aPagarEm7Dias} valor={formatarCentavos(dados.aPagarNosProximosDiasCentavos)} detalhe="" alerta={false} />
+        <Indicador rotulo={textos.inicio.aReceberEm7Dias} valor={formatarCentavos(dados.aReceberNosProximosDiasCentavos)} detalhe="" alerta={false} />
       </section>
-
-      <section className="grid grid-cols-3 gap-2 text-sm">
-        <Cartao rotulo="Vencidos" valor={formatarCentavos(dados.vencidos.totalCentavos)} detalhe={`${dados.vencidos.quantidade} conta(s)`} alerta={dados.vencidos.quantidade > 0} />
-        <Cartao rotulo="A pagar em 7 dias" valor={formatarCentavos(dados.aPagarNosProximosDiasCentavos)} detalhe="" alerta={false} />
-        <Cartao rotulo="A receber em 7 dias" valor={formatarCentavos(dados.aReceberNosProximosDiasCentavos)} detalhe="" alerta={false} />
-      </section>
-
       <section>
-        <h2 className="mb-2 font-semibold">Próximos vencimentos</h2>
+        <h2 className={classes.tituloDaSecao}>{textos.inicio.proximosVencimentos}</h2>
         {dados.proximosVencimentos.length === 0 ? (
-          <p className="text-sm text-slate-400">Nada vencendo nos próximos dias.</p>
+          <p className={classes.textoSuave}>{textos.inicio.nadaVencendo}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {dados.proximosVencimentos.map((lancamento) => (
@@ -49,12 +57,12 @@ export function Inicio() {
   );
 }
 
-function Cartao({ rotulo, valor, detalhe, alerta }: { rotulo: string; valor: string; detalhe: string; alerta: boolean }) {
+function Indicador({ rotulo, valor, detalhe, alerta }: { rotulo: string; valor: string; detalhe: string; alerta: boolean }) {
   return (
-    <div className={`rounded-xl p-3 ${alerta ? "bg-red-950" : "bg-slate-800"}`}>
-      <p className="text-xs text-slate-400">{rotulo}</p>
+    <div className={`rounded-2xl p-3 ${alerta ? "bg-perigo-fundo text-texto-sobre-perigo" : "bg-superficie"}`}>
+      <p className={classes.textoPequenoSuave}>{rotulo}</p>
       <p className="font-semibold">{valor}</p>
-      {detalhe && <p className="text-xs text-slate-400">{detalhe}</p>}
+      {detalhe && <p className={classes.textoPequenoSuave}>{detalhe}</p>}
     </div>
   );
 }

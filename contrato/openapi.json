@@ -271,6 +271,10 @@
           },
           "saldoCentavos": {
             "type": "integer"
+          },
+          "padrao": {
+            "type": "boolean",
+            "description": "Conta onde cai o que é lançado sem conta"
           }
         },
         "required": [
@@ -278,7 +282,8 @@
           "nome",
           "tipo",
           "saldoInicialCentavos",
-          "saldoCentavos"
+          "saldoCentavos",
+          "padrao"
         ]
       },
       "Lancamento": {

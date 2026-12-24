@@ -1,8 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { ErroDaApi } from "../api/cliente";
 import { useEntrar } from "../api/usuario";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
 
 export function Entrar() {
+  const textos = useTextos();
   const entrar = useEntrar();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -12,45 +15,34 @@ export function Entrar() {
     entrar.mutate({ email: email.trim().toLowerCase(), senha });
   }
 
-  const mensagemDeErro = entrar.error instanceof ErroDaApi ? entrar.error.message : entrar.error ? "Erro inesperado." : null;
+  const mensagemDeErro = entrar.error instanceof ErroDaApi ? entrar.error.message : entrar.error ? textos.erros.erro_desconhecido : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
-      <h1 className="text-2xl font-bold">Finance Board</h1>
+    <main className={classes.paginaCentralizada}>
+      <h1 className={classes.tituloDaPagina}>{textos.geral.nomeDoApp}</h1>
       <form onSubmit={aoEnviar} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
-          E-mail
-          <input
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(evento) => setEmail(evento.target.value)}
-            className="rounded-lg bg-slate-800 p-3 text-base text-slate-100 outline-none focus:ring-2 focus:ring-sky-400"
-          />
+        <label className={classes.rotuloDeCampo}>
+          {textos.entrar.email}
+          <input type="email" autoComplete="username" required value={email} onChange={(evento) => setEmail(evento.target.value)} className={classes.campo} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
-          Senha
+        <label className={classes.rotuloDeCampo}>
+          {textos.entrar.senha}
           <input
             type="password"
             autoComplete="current-password"
             required
             value={senha}
             onChange={(evento) => setSenha(evento.target.value)}
-            className="rounded-lg bg-slate-800 p-3 text-base text-slate-100 outline-none focus:ring-2 focus:ring-sky-400"
+            className={classes.campo}
           />
         </label>
         {mensagemDeErro && (
-          <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
+          <p role="alert" className={classes.alertaDeErro}>
             {mensagemDeErro}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={entrar.isPending}
-          className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60"
-        >
-          {entrar.isPending ? "Entrando..." : "Entrar"}
+        <button type="submit" disabled={entrar.isPending} className={classes.botaoPrimario}>
+          {entrar.isPending ? textos.entrar.entrando : textos.entrar.entrar}
         </button>
       </form>
     </main>

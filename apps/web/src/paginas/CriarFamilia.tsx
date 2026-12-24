@@ -1,9 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { useCriarFamilia, type Familia } from "../api/financeiro";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
 
 export function CriarFamilia({ aoCriar }: { aoCriar: (familia: Familia) => void }) {
+  const textos = useTextos();
   const criar = useCriarFamilia();
-  const [nome, setNome] = useState("Casa");
+  const [nome, setNome] = useState(textos.criarFamilia.nomeSugerido);
 
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
@@ -11,29 +14,23 @@ export function CriarFamilia({ aoCriar }: { aoCriar: (familia: Familia) => void 
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
+    <main className={classes.paginaCentralizada}>
       <div>
-        <h1 className="text-2xl font-bold">Vamos começar</h1>
-        <p className="mt-2 text-slate-400">Crie o espaço onde ficam suas contas e lançamentos. Você pode convidar outras pessoas depois.</p>
+        <h1 className={classes.tituloDaPagina}>{textos.criarFamilia.titulo}</h1>
+        <p className={`mt-2 ${classes.textoSuave}`}>{textos.criarFamilia.explicacao}</p>
       </div>
       <form onSubmit={aoEnviar} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
-          Nome
-          <input
-            value={nome}
-            onChange={(evento) => setNome(evento.target.value)}
-            maxLength={60}
-            required
-            className="rounded-lg bg-slate-800 p-3 text-base outline-none focus:ring-2 focus:ring-sky-400"
-          />
+        <label className={classes.rotuloDeCampo}>
+          {textos.criarFamilia.nome}
+          <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
         </label>
         {criar.error && (
-          <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
+          <p role="alert" className={classes.alertaDeErro}>
             {criar.error.message}
           </p>
         )}
-        <button type="submit" disabled={criar.isPending || !nome.trim()} className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60">
-          {criar.isPending ? "Criando..." : "Criar"}
+        <button type="submit" disabled={criar.isPending || !nome.trim()} className={classes.botaoPrimario}>
+          {criar.isPending ? textos.criarFamilia.criando : textos.criarFamilia.criar}
         </button>
       </form>
     </main>

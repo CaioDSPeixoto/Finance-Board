@@ -1,7 +1,9 @@
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { obterIntervaloDoMes } from "../dominio/datas.ts";
 import {
+  CONTA_PADRAO,
   ID_DA_CATEGORIA_SEM_CATEGORIA,
+  ID_DA_CONTA_PADRAO,
   PAPEIS_QUE_ESCREVEM,
   PAPEIS_QUE_EXCLUEM,
   PAPEIS_QUE_LEEM,
@@ -274,8 +276,8 @@ export async function pagarLancamento({
           status: 409,
         });
       }
-      const contaDoPagamento = contaId === undefined ? dados.contaId : contaId;
-      if (contaDoPagamento) await exigirContaAtiva({ transacao, familiaId, contaId: contaDoPagamento });
+      const contaDoPagamento: string = (contaId === undefined ? dados.contaId : contaId) || ID_DA_CONTA_PADRAO;
+      await exigirContaAtiva({ transacao, familiaId, contaId: contaDoPagamento });
       const sentido = dados.tipo === "entrada" ? 1 : -1;
       const novoPago = dados.pagoCentavos + valorDoPagamento;
       const quitado = novoPago >= valorDoLancamento;
@@ -285,16 +287,19 @@ export async function pagarLancamento({
         valorCentavos: valorDoPagamento,
         data,
         contaId: contaDoPagamento,
-        efeitoNoSaldoCentavos: contaDoPagamento ? sentido * valorDoPagamento : 0,
+        efeitoNoSaldoCentavos: sentido * valorDoPagamento,
         estornado: false,
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      if (contaDoPagamento) {
-        transacao.update(banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`), {
+      transacao.set(
+        banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`),
+        {
+          ...(contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : {}),
           efeitosAcumuladosCentavos: FieldValue.increment(sentido * valorDoPagamento),
-        });
-      }
+        },
+        { merge: true },
+      );
       const valorConfirmado = {
         ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
         ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
@@ -568,6 +573,7 @@ async function exigirContaAtiva({
 }): Promise<void> {
   const referencia = obterBanco().doc(`familias/${familiaId}/contas/${contaId}`);
   const conta = transacao ? await transacao.get(referencia) : await referencia.get();
+  if (contaId === ID_DA_CONTA_PADRAO && !conta.exists) return;
   if (!conta.exists || conta.data()?.ativa !== true) {
     throw new ErroDeNegocio({ codigo: "conta_invalida", mensagem: "Conta inválida.", status: 400 });
   }

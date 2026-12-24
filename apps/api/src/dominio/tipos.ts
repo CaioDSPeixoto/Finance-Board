@@ -29,5 +29,7 @@ export type OrigemDoLancamento = (typeof ORIGENS_DE_LANCAMENTO)[keyof typeof ORI
 export const MESES_GERADOS_A_FRENTE = 12;
 export const SITUACOES_DO_FIXO = ["ativo", "pausado", "encerrado"] as const;
 export type SituacaoDoFixo = (typeof SITUACOES_DO_FIXO)[number];
+export const ID_DA_CONTA_PADRAO = "padrao";
+export const CONTA_PADRAO = { nome: "Padrão", tipo: "carteira", saldoInicialCentavos: 0, ativa: true, padrao: true } as const;
 export const ID_DA_CATEGORIA_SEM_CATEGORIA = "sem-categoria";
 export const VALOR_MAXIMO_EM_CENTAVOS = 100_000_000_00;

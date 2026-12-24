@@ -12,6 +12,10 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | Contas fixas geram as contas dos próximos 12 meses, e o Início completa a janela | Sem agendador externo e sem custo extra | Projeção sem gravar (não dá para pagar o que não existe) |
 | O editor pode pausar, retomar, encerrar e reabrir contas fixas. Só o dono exclui o fixo | Tudo é reversível pela tela e os lançamentos retirados ficam no histórico | Restringir pausar e encerrar ao dono |
 | Resumo na tela inicial com detalhe ao tocar | Pedido de uso simples | Telas densas por aba, como na v1 |
+| O Início mostra um único **Saldo**, somando todas as contas. O valor de cada conta fica na tela Contas | Pedido do dono: um número que centraliza tudo, com detalhe só quando quiser | Lista "Saldo das contas" no Início |
+| Toda família tem a conta **Padrão**, que recebe o que é pago ou recebido sem escolher conta e entra no saldo | Lançar sem conta continua valendo, mas o dinheiro aparece em todos os totais | "Sem conta" fora do saldo |
+| Navegação com Início, Lançamentos e Menu, botão Lançar em pílula acima da barra, e Contas, Contas fixas e Família como itens do Menu | Pedido do dono: o "Mais" com formulários soltos ficou confuso | Aba "Mais" com tudo na mesma tela |
+| Textos e cores das telas ficam em um lugar só (`textos/` e `tema/` no front), e a paleta padrão do Tailwind fica desligada | Pedido do dono: permitir outros idiomas e cores escolhidas pelo cliente. Detalhes em `padronizacao-de-textos-e-cores.md` | Texto e cor escritos em cada tela |
 | Lançamento sem categoria é aceito e vai para "sem categoria", com aviso | Lançar rápido vem antes de classificar | Obrigar categoria |
 | 18 categorias padrão, algumas marcadas como essenciais | Capacidade de pagamento do plano de dívidas depende de saber o que é essencial | Categorias vazias |
 | Categoria padrão e cartão padrão por recomendação | Menos toques ao lançar | Formulário sempre em branco |
@@ -53,7 +57,7 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | Cadastro de conta só pelo link de um convite válido. Não há cadastro aberto na tela de entrar | Ninguém de fora cria conta no app | Cadastro aberto, contas criadas à mão no console |
 | Com um código válido, o cadastro avisa quando o e-mail já tem conta ("entre com ela") | O link vai para alguém conhecido, e o aviso evita criar conta duplicada. Quem não tem código não consegue testar e-mails | Mensagem genérica para todo erro de cadastro |
 | Código de convite com 12 caracteres e limite de 20 tentativas por hora por origem nas rotas públicas | Torna inviável adivinhar um código ativo | 8 caracteres sem limite |
-| A tela abre na última família escolhida no aparelho, e dá para trocar e criar outras em Mais > Família | Um login pode ter várias famílias | Abrir sempre a primeira da lista |
+| A tela abre na última família escolhida no aparelho, e dá para trocar e criar outras em Menu > Família | Um login pode ter várias famílias | Abrir sempre a primeira da lista |
 | Só o dono exclui a família, digitando o nome para confirmar. A exclusão é lógica: os membros perdem o acesso e os convites deixam de valer | Evita apagar por engano e preserva os dados | Apagar de verdade |
 | Sem testes automatizados por ora | Decisão do dono | |
 | Repositório público sem dados pessoais, chaves ou `.env` | Segurança. O `.gitignore` bloqueia `.env*`, chaves, `exports/` e `docs/perfil-pessoal*` | |
@@ -68,6 +72,7 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | Qual projeto Firebase de produção usar e quando criar | Antes do primeiro uso real |
 | O cartão pertence à família, com titular, ou é pessoal? | Pertence à família, com titular |
 | Quais telas mostram os dois olhares (competência e caixa)? | |
-| Idiomas além do pt-BR | |
+| Idiomas além do pt-BR | As telas já leem os textos de um módulo por idioma; falta decidir quais idiomas e onde o usuário escolhe |
+| Onde guardar as cores escolhidas pelo cliente (por usuário ou por família) | |
 | Chat com IA: qual provedor, custo por mês e aceite de enviar dados financeiros a um serviço externo | Decidir antes de implementar |
 | Canais de notificação além do app | |

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import {
   useCancelarConvite,
   useConvites,
@@ -13,13 +13,15 @@ import {
   type Membro,
 } from "../api/financeiro";
 import { useUsuarioAtual } from "../api/usuario";
+import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
+import { formatarDataEHora } from "../utilidades/datas";
 import { CriarFamilia } from "./CriarFamilia";
 
-const ROTULOS_DO_PAPEL = { dono: "Dono", editor: "Editor", leitor: "Leitor" } as const;
-const DESCRICOES_DO_PAPEL = { editor: "Lança, edita e paga", leitor: "Só vê" } as const;
-
 export function Familia() {
+  const textos = useTextos();
   const { familia, escolherFamilia, mostrarAviso } = useFamiliaAtual();
   const familias = useFamilias();
   const [criandoNova, setCriandoNova] = useState(false);
@@ -32,38 +34,35 @@ export function Familia() {
         aoCriar={(criada) => {
           escolherFamilia(criada.id);
           setCriandoNova(false);
-          mostrarAviso({ texto: `Família ${criada.nome} criada` });
+          mostrarAviso({ texto: textos.familia.familiaCriada(criada.nome) });
         }}
       />
     );
   }
 
   return (
-    <main className="flex flex-col gap-6 p-4">
-      <header>
-        <Link to="/mais" className="text-sm text-slate-400">
-          ← Mais
-        </Link>
-        <h1 className="text-xl font-bold">{familia.nome}</h1>
-        <p className="text-sm text-slate-400">Você é {ROTULOS_DO_PAPEL[familia.papel].toLowerCase()} desta família.</p>
-      </header>
+    <main className={classes.pagina}>
+      <div>
+        <CabecalhoDeSubpagina titulo={familia.nome} />
+        <p className={classes.subtituloDaPagina}>{textos.familia.voceE[familia.papel]}</p>
+      </div>
 
       <section className="flex flex-col gap-2">
-        <h2 className="font-semibold">Trocar de família</h2>
-        {outrasFamilias.length === 0 && <p className="text-sm text-slate-400">Você só tem esta família.</p>}
+        <h2 className={classes.tituloDaSecao}>{textos.familia.trocarDeFamilia}</h2>
+        {outrasFamilias.length === 0 && <p className={classes.textoSuave}>{textos.familia.soEstaFamilia}</p>}
         {outrasFamilias.map((item) => (
           <button
             key={item.id}
             type="button"
             onClick={() => escolherFamilia(item.id)}
-            className="flex items-center justify-between rounded-xl bg-slate-800/70 p-3 text-left"
+            className={`${classes.itemDeLista} flex items-center justify-between p-4 text-left`}
           >
             <span>{item.nome}</span>
-            <span className="text-xs text-slate-400">{ROTULOS_DO_PAPEL[item.papel]}</span>
+            <span className={classes.textoPequenoSuave}>{textos.papeis[item.papel]}</span>
           </button>
         ))}
-        <button type="button" onClick={() => setCriandoNova(true)} className="rounded-lg bg-slate-800 p-3">
-          Criar nova família
+        <button type="button" onClick={() => setCriandoNova(true)} className={classes.botaoSecundario}>
+          {textos.familia.criarNovaFamilia}
         </button>
       </section>
 
@@ -75,6 +74,7 @@ export function Familia() {
 }
 
 function Membros() {
+  const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const membros = useMembros({ familiaId: familia.id });
   const mudarPapel = useMudarPapel({ familiaId: familia.id });
@@ -88,55 +88,55 @@ function Membros() {
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="font-semibold">Membros</h2>
-      {membros.isPending && <p className="text-sm text-slate-400">Carregando...</p>}
-      {membros.isError && <p className="text-sm text-red-300">{membros.error.message}</p>}
+      <h2 className={classes.tituloDaSecao}>{textos.familia.membros}</h2>
+      {membros.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
+      {membros.isError && <p className={classes.alertaDeErro}>{membros.error.message}</p>}
       <ul className="flex flex-col gap-2">
         {membros.data?.map((membro: Membro) => (
-          <li key={membro.uid} className="flex flex-col gap-2 rounded-xl bg-slate-800/70 p-3">
+          <li key={membro.uid} className={`${classes.itemDeLista} flex flex-col gap-2 p-4`}>
             <div className="flex items-center justify-between gap-2">
               <span className="min-w-0 break-all">
-                {membro.email || "Sem e-mail"}
-                {membro.ehVoce && <span className="text-slate-400"> (você)</span>}
+                {membro.email || textos.geral.semEmail}
+                {membro.ehVoce && <span className="text-texto-suave"> {textos.geral.voce}</span>}
               </span>
               {!ehDono || membro.papel === "dono" ? (
-                <span className="shrink-0 text-xs text-slate-400">{ROTULOS_DO_PAPEL[membro.papel]}</span>
+                <span className={`shrink-0 ${classes.textoPequenoSuave}`}>{textos.papeis[membro.papel]}</span>
               ) : (
                 <select
-                  aria-label={`Papel de ${membro.email}`}
+                  aria-label={textos.familia.papelDe(membro.email)}
                   value={membro.papel}
                   disabled={mudarPapel.isPending}
                   onChange={(evento) =>
                     mudarPapel.mutate({ membroUid: membro.uid, papel: evento.target.value as "editor" | "leitor" }, { onError: aoFalhar })
                   }
-                  className="shrink-0 rounded-lg bg-slate-900 p-2"
+                  className={`${classes.selecao} shrink-0`}
                 >
-                  <option value="editor">Editor</option>
-                  <option value="leitor">Leitor</option>
+                  <option value="editor">{textos.papeis.editor}</option>
+                  <option value="leitor">{textos.papeis.leitor}</option>
                 </select>
               )}
             </div>
-            {ehDono && membro.papel !== "dono" && (
-              removendo === membro.uid ? (
+            {ehDono &&
+              membro.papel !== "dono" &&
+              (removendo === membro.uid ? (
                 <div className="flex gap-2">
                   <button
                     type="button"
                     disabled={remover.isPending}
                     onClick={() => remover.mutate({ membroUid: membro.uid, saindo: false }, { onError: aoFalhar, onSettled: () => setRemovendo(null) })}
-                    className="flex-1 rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                    className={`${classes.botaoPerigo} flex-1 text-sm`}
                   >
-                    Remover
+                    {textos.familia.remover}
                   </button>
-                  <button type="button" onClick={() => setRemovendo(null)} className="flex-1 rounded-lg bg-slate-700 px-3 py-2 text-sm">
-                    Voltar
+                  <button type="button" onClick={() => setRemovendo(null)} className={`${classes.botaoSecundario} flex-1 text-sm`}>
+                    {textos.geral.voltar}
                   </button>
                 </div>
               ) : (
-                <button type="button" onClick={() => setRemovendo(membro.uid)} className="self-start rounded-lg bg-slate-800 px-3 py-2 text-sm text-red-200">
-                  Remover da família
+                <button type="button" onClick={() => setRemovendo(membro.uid)} className={`${classes.botaoPerigoSuave} self-start text-sm`}>
+                  {textos.familia.removerDaFamilia}
                 </button>
-              )
-            )}
+              ))}
           </li>
         ))}
       </ul>
@@ -145,6 +145,7 @@ function Membros() {
 }
 
 function Convites() {
+  const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const convites = useConvites({ familiaId: familia.id, ativo: true });
   const gerar = useGerarConvite({ familiaId: familia.id });
@@ -153,18 +154,18 @@ function Convites() {
 
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-semibold">Convidar alguém</h2>
-      <p className="text-sm text-slate-400">O convite vale por 24 horas e serve para uma pessoa só. Quem receber cria a conta pelo link.</p>
+      <h2 className={classes.tituloDaSecao}>{textos.familia.convidarAlguem}</h2>
+      <p className={classes.textoSuave}>{textos.familia.explicacaoDoConvite}</p>
       <div className="flex gap-2">
         {(["editor", "leitor"] as const).map((opcao) => (
           <button
             key={opcao}
             type="button"
             onClick={() => setPapel(opcao)}
-            className={`flex-1 rounded-lg p-2 text-sm ${papel === opcao ? "bg-sky-500 text-slate-950" : "bg-slate-800"}`}
+            className={`flex-1 rounded-xl p-2 text-sm ${papel === opcao ? classes.chipAtivo : classes.chipInativo}`}
           >
-            <span className="block font-semibold">{ROTULOS_DO_PAPEL[opcao]}</span>
-            <span className="block text-xs">{DESCRICOES_DO_PAPEL[opcao]}</span>
+            <span className="block font-semibold">{textos.papeis[opcao]}</span>
+            <span className="block text-xs">{textos.papeis.descricoes[opcao]}</span>
           </button>
         ))}
       </div>
@@ -172,9 +173,9 @@ function Convites() {
         type="button"
         disabled={gerar.isPending}
         onClick={() => gerar.mutate({ papel }, { onError: (erro) => mostrarAviso({ texto: erro.message }) })}
-        className="rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60"
+        className={classes.botaoPrimario}
       >
-        {gerar.isPending ? "Gerando..." : "Gerar convite"}
+        {gerar.isPending ? textos.familia.gerando : textos.familia.gerarConvite}
       </button>
       <ul className="flex flex-col gap-2">
         {convites.data?.map((convite) => (
@@ -191,37 +192,37 @@ function Convites() {
 }
 
 function ItemDeConvite({ convite, aoCancelar, cancelando }: { convite: Convite; aoCancelar: () => void; cancelando: boolean }) {
+  const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const link = `${window.location.origin}/convite/${convite.codigo}`;
-  const validoAte = new Date(convite.expiraEm).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
   async function compartilhar() {
-    const texto = `Convite para a família ${familia.nome} no Finance Board`;
+    const texto = textos.familia.textoDoCompartilhamento(familia.nome);
     try {
       if (navigator.share) {
-        await navigator.share({ title: "Finance Board", text: texto, url: link });
+        await navigator.share({ title: textos.geral.nomeDoApp, text: texto, url: link });
         return;
       }
       await navigator.clipboard.writeText(link);
-      mostrarAviso({ texto: "Link copiado" });
+      mostrarAviso({ texto: textos.familia.linkCopiado });
     } catch (erro) {
-      if ((erro as Error).name !== "AbortError") mostrarAviso({ texto: "Não foi possível compartilhar. Copie o código." });
+      if ((erro as Error).name !== "AbortError") mostrarAviso({ texto: textos.familia.naoFoiPossivelCompartilhar });
     }
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-xl bg-slate-800/70 p-3">
+    <li className={`${classes.itemDeLista} flex flex-col gap-2 p-4`}>
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-lg tracking-widest">{convite.codigo}</span>
-        <span className="text-xs text-slate-400">{ROTULOS_DO_PAPEL[convite.papel]}</span>
+        <span className={classes.textoPequenoSuave}>{textos.papeis[convite.papel]}</span>
       </div>
-      <p className="text-xs text-slate-400">Vale até {validoAte}</p>
+      <p className={classes.textoPequenoSuave}>{textos.familia.valeAte(formatarDataEHora({ instante: convite.expiraEm }))}</p>
       <div className="flex gap-2">
-        <button type="button" onClick={compartilhar} className="flex-1 rounded-lg bg-sky-500 px-3 py-2 text-sm font-semibold text-slate-950">
-          Enviar link
+        <button type="button" onClick={compartilhar} className={`${classes.botaoPrimario} flex-1 text-sm`}>
+          {textos.familia.enviarLink}
         </button>
-        <button type="button" disabled={cancelando} onClick={aoCancelar} className="rounded-lg bg-slate-700 px-3 py-2 text-sm disabled:opacity-60">
-          Cancelar
+        <button type="button" disabled={cancelando} onClick={aoCancelar} className={`${classes.botaoSecundario} text-sm`}>
+          {textos.geral.cancelar}
         </button>
       </div>
     </li>
@@ -229,6 +230,7 @@ function ItemDeConvite({ convite, aoCancelar, cancelando }: { convite: Convite; 
 }
 
 function ZonaDeSaida() {
+  const textos = useTextos();
   const { familia, escolherFamilia, mostrarAviso } = useFamiliaAtual();
   const navegar = useNavigate();
   const usuario = useUsuarioAtual();
@@ -248,30 +250,28 @@ function ZonaDeSaida() {
 
   if (!confirmando) {
     return (
-      <section className="border-t border-slate-800 pt-4">
-        <button type="button" onClick={() => setConfirmando(true)} className="w-full rounded-lg bg-slate-800 p-3 text-red-200">
-          {ehDono ? "Excluir família" : "Sair da família"}
+      <section className="border-t border-borda pt-4">
+        <button type="button" onClick={() => setConfirmando(true)} className={`${classes.botaoPerigoSuave} w-full`}>
+          {ehDono ? textos.familia.excluirFamilia : textos.familia.sairDaFamilia}
         </button>
       </section>
     );
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl bg-red-950/60 p-3">
+    <section className={classes.caixaDeConfirmacao}>
       {ehDono ? (
         <>
-          <p className="text-red-100">
-            A família {familia.nome} sai da lista de todos os membros e os convites deixam de valer. Para confirmar, digite o nome da família.
-          </p>
+          <p>{textos.familia.confirmarExcluir(familia.nome)}</p>
           <input
             value={nomeDigitado}
             onChange={(evento) => setNomeDigitado(evento.target.value)}
-            aria-label="Nome da família"
-            className="rounded-lg bg-slate-900 p-3 outline-none focus:ring-2 focus:ring-red-400"
+            aria-label={textos.familia.nomeDaFamilia}
+            className={classes.campo}
           />
         </>
       ) : (
-        <p className="text-red-100">Você deixa de ver a família {familia.nome}. Para voltar, precisa de um convite novo.</p>
+        <p>{textos.familia.confirmarSair(familia.nome)}</p>
       )}
       <div className="flex gap-2">
         <button
@@ -282,12 +282,12 @@ function ZonaDeSaida() {
               ? excluir.mutate({ nome: nomeDigitado }, { onSuccess: irParaOutraFamilia, onError: (erro) => mostrarAviso({ texto: erro.message }) })
               : meuUid && sair.mutate({ membroUid: meuUid, saindo: true }, { onSuccess: irParaOutraFamilia, onError: (erro) => mostrarAviso({ texto: erro.message }) })
           }
-          className="flex-1 rounded-lg bg-red-600 p-3 font-semibold text-white disabled:opacity-60"
+          className={`${classes.botaoPerigo} flex-1`}
         >
-          {ehDono ? "Excluir" : "Sair"}
+          {ehDono ? textos.geral.excluir : textos.familia.sair}
         </button>
-        <button type="button" onClick={() => setConfirmando(false)} className="flex-1 rounded-lg bg-slate-700 p-3">
-          Voltar
+        <button type="button" onClick={() => setConfirmando(false)} className={`${classes.botaoSecundario} flex-1`}>
+          {textos.geral.voltar}
         </button>
       </div>
     </section>

@@ -1,0 +1,64 @@
+# Padronização de textos e cores do front
+
+Regra que vale acima de qualquer tela: **nenhum componente escreve texto visível ou cor fixa.** Todo texto sai do módulo de textos e toda cor sai do tema. É o que permite, no futuro, trocar o idioma e deixar cada cliente escolher as cores do app sem mexer nas telas.
+
+## 1. Onde fica cada coisa
+
+| O quê | Arquivo | Como usar |
+|---|---|---|
+| Textos em português | `apps/web/src/textos/pt-BR.ts` | Objeto `ptBR`, agrupado por tela (`inicio`, `lancamentos`, `fixos`, `familia`...) e por uso geral (`geral`, `erros`, `navegacao`, `papeis`) |
+| Acesso aos textos | `apps/web/src/textos/index.ts` | `useTextos()` dentro de componente, `obterTextos()` fora dele, `obterMensagemDeErro()` para os códigos de erro da API |
+| Cores | `apps/web/src/tema/cores.ts` | `CORES_PADRAO` define a paleta; `aplicarCores()` grava cada cor numa variável CSS `--cor-*` |
+| Nomes das cores para o Tailwind | `apps/web/src/estilos.css` | Bloco `@theme inline` liga cada `--cor-*` a uma classe (`bg-superficie`, `text-texto-suave`, `bg-destaque`...) |
+| Classes repetidas | `apps/web/src/tema/classes.ts` | Botões, campos, cartões, alertas, segmentados e chips. A tela usa `classes.botaoPrimario` em vez de repetir a lista de classes |
+| Ícones | `apps/web/src/componentes/Icone.tsx` | `<Icone nome="..." />`. O traço usa `currentColor`, então a cor vem da classe de texto em volta |
+
+O nome do app, a cor da barra do navegador e o manifesto da PWA também saem desses módulos (`vite.config.ts`, `main.tsx`). Exceções conhecidas: o ícone `public/icone.svg` tem as cores escritas no arquivo, e as cores do manifesto são gravadas no build, então a cor escolhida pelo cliente não muda o ícone nem a tela de abertura do app instalado.
+
+## 2. Textos
+
+- Separadores e sinais (` · `, `+`, `-`) também ficam em `textos.formato`. O símbolo da moeda é derivado de `formato.moeda` por `obterSimboloDaMoeda()`.
+- Texto que depende de um valor vira função: `valeAte: (data: string) => \`Vale até ${data}\``. A tela não monta frase concatenando pedaços, porque a ordem das palavras muda de um idioma para outro.
+- Plural também fica dentro da função (`quantidadeDeContas`), pelo mesmo motivo.
+- Rótulos de enum (papel, tipo de conta, situação do fixo) ficam como mapa no módulo de textos: `textos.papeis[membro.papel]`, `textos.contas.tipos[conta.tipo]`.
+- Erros da API chegam com um código (`convite_invalido`, `sem_permissao`...). O cliente HTTP troca o código pelo texto de `erros` com `obterMensagemDeErro`. Código sem texto cadastrado mostra a mensagem do servidor.
+- Formato de moeda e data usa `textos.formato.localidade` e `textos.formato.moeda`, nunca `"pt-BR"` escrito na tela.
+- Não vão para o módulo de textos: códigos internos (ids, nomes de rota, códigos de erro comparados no código) e mensagens de erro de programação que o usuário nunca vê.
+
+### Como adicionar outro idioma
+
+1. Copiar `pt-BR.ts` para, por exemplo, `en-US.ts`, mantendo as mesmas chaves. O tipo `Textos` obriga o arquivo novo a ter todas, exceto em `erros`, que é um mapa livre: ali é preciso conferir à mão que cada código da API tem texto.
+2. Registrar o arquivo em `TEXTOS_POR_IDIOMA`, em `textos/index.ts`.
+3. Trocar a escolha fixa de `IDIOMA_ATUAL` por uma preferência do usuário.
+
+Hoje `useTextos()` lê o idioma de uma constante, sem estado. Escolher o idioma ao abrir o app basta; para trocar com o app aberto sem recarregar a página, `useTextos()` precisa passar a ler o idioma de um contexto React. As mensagens de erro já exibidas ficam no idioma em que foram montadas.
+
+## 3. Cores
+
+- A paleta padrão do Tailwind está **desligada** (`--color-*: initial` em `estilos.css`). Uma classe como `bg-slate-800` ou `text-red-300` não gera nada, então cor fixa escrita numa tela aparece quebrada na hora e não passa despercebida.
+- As cores têm nome pelo **papel** na tela, não pelo tom: `superficie`, `textoSuave`, `destaque`, `perigo`, `sucesso`. Trocar o azul de destaque por verde não exige renomear nada.
+- Transparência usa o modificador do Tailwind sobre o token (`bg-fundo-profundo/95`).
+
+### Papéis das cores
+
+| Cor | Uso |
+|---|---|
+| `fundo`, `fundoProfundo` | Fundo da página e da barra de navegação |
+| `superficie`, `superficieAlta` | Cartões e itens de lista; campos e botões secundários |
+| `borda` | Divisórias |
+| `texto`, `textoSuave`, `textoApagado` | Texto principal, legenda e item inativo |
+| `destaque`, `destaqueClaro`, `textoSobreDestaque` | Ação principal, link e texto em cima do destaque |
+| `sucesso`, `aviso`, `perigo` | Entrada e quitado, vencendo hoje, vencido e erro |
+| `perigoForte`, `perigoFundo`, `textoSobrePerigo` | Botão de excluir, caixa de confirmação e alerta |
+| `sobreposicao` | Fundo escurecido atrás da folha de lançar |
+
+### Como deixar o cliente escolher as cores
+
+`aplicarCores({ cores })` já troca todas as variáveis em tempo de execução. Para personalizar, basta guardar um objeto `Cores` por usuário (ou por família) e chamar `aplicarCores` com ele ao abrir o app, no lugar de `CORES_PADRAO`. Um tema claro é só outro objeto `Cores`.
+
+## 4. Conferência antes de entregar uma tela
+
+- Nenhum texto entre tags ou em `placeholder`, `aria-label` e `title` escrito direto no componente.
+- Nenhuma classe de cor da paleta do Tailwind (`slate`, `sky`, `red`, `emerald`, `amber`, `white`, `black`...).
+- Nenhuma cor em hexadecimal ou `rgb()` fora de `tema/cores.ts` (o ícone da PWA é a exceção citada na seção 1).
+- Botão, campo e cartão novos usam `classes` quando já existe uma combinação igual.

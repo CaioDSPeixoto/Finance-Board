@@ -17,24 +17,32 @@ Este documento define como as funcionalidades de `produto.md` aparecem na tela. 
 
 ## 2. Navegação
 
-Cinco abas e um botão de lançar. **Estado atual (v2.0):** estão implementadas Início, Contas e Mais. Cartões entra na v2.1 e Planejar na v2.2. O botão "+" fica oculto para o leitor.
+**Estado atual (v2.0):** a barra de baixo tem três abas, **Início**, **Lançamentos** e **Menu**, e um botão **Lançar** em forma de pílula logo acima dela, oculto para o leitor. O Menu abre as telas de cadastro e configuração, cada uma com voltar para o Menu:
+
+| Item do Menu | Conteúdo |
+|---|---|
+| **Contas** | Saldo de cada conta, incluindo a Padrão, e cadastro de conta nova |
+| **Contas fixas** | Gastos e entradas que se repetem todo mês |
+| **Família** | Membros, convites, troca e criação de família |
+
+A conta **Padrão** existe em toda família e recebe tudo o que é pago ou recebido sem escolher uma conta. Ela entra no saldo como qualquer outra. Quem não cadastra contas usa só ela e nem vê o seletor de conta.
+
+Desenho completo, a ser alcançado nas fases seguintes (Cartões na v2.1, Planejar na v2.2):
 
 | Aba | Conteúdo |
 |---|---|
 | **Início** | Resumo de tudo (seção 3) |
-| **Contas** | A pagar, a receber e pagas, do mês |
+| **Lançamentos** | A pagar, a receber e pagas, do mês |
 | **Cartões** | Cada cartão com fatura e limite |
 | **Planejar** | Previsão, plano de pagamento, dívidas e financiamentos |
-| **Mais** | Investimentos, metas, lembretes anuais, categorias, configurações |
-
-Botão **"+"** fixo no centro, em todas as telas.
+| **Menu** | Contas, contas fixas, família e, depois, investimentos, metas, lembretes anuais, categorias, \\ em pílula acima da barra, em todas as telas.
 
 ## 3. Tela Início (resumo)
 
 No máximo seis blocos, nesta ordem. Cada um abre o detalhe com um toque.
 
 1. **Termômetro de saúde:** semáforo (verde, amarelo, vermelho, com ícone para não depender só de cor) e **uma frase** com a causa principal. Exemplo de texto: "Seu mês não fecha: faltam R$ X para cobrir o essencial e as parcelas." Toque abre os 8 indicadores.
-2. **Hoje:** saldo das contas, a pagar nos próximos 7 dias, a receber.
+2. **Hoje:** um único **Saldo**, somando todas as contas, a pagar nos próximos 7 dias, a receber. O saldo de cada conta fica na tela Contas, aberta com um toque no Saldo.
 3. **Próximos vencimentos:** as 5 próximas contas, cada uma com botão **Pagar**.
 4. **Cartões:** carrossel com um cartão por vez: fatura atual, "vence em N dias", barra de limite em três faixas (dentro, excedente, acima). Toque abre a fatura.
 5. **Previsão:** gráfico pequeno do saldo dia a dia nos próximos 30 dias, com marca no primeiro dia no vermelho. Toque abre o Planejar.
@@ -139,6 +147,7 @@ Quem pula tudo e vai direto lançar também consegue usar. O app só avisa que a
 ## 9. Visual
 
 - Valores em fonte grande, textos curtos, uma cor de destaque.
+- Todo texto e toda cor das telas vêm de um lugar só, para permitir outros idiomas e cores escolhidas pelo cliente (ver `padronizacao-de-textos-e-cores.md`).
 - Semáforo sempre com ícone e texto, para não depender só de cor.
 - Modo claro e escuro, como hoje.
 - Estados de carregamento rápidos (esqueletos), sem telas bloqueantes.

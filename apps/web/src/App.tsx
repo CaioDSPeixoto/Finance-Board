@@ -10,14 +10,18 @@ import { Entrar } from "./paginas/Entrar";
 import { Familia } from "./paginas/Familia";
 import { Fixos } from "./paginas/Fixos";
 import { Inicio } from "./paginas/Inicio";
-import { Mais } from "./paginas/Mais";
+import { Lancamentos } from "./paginas/Lancamentos";
+import { Menu } from "./paginas/Menu";
+import { classes } from "./tema/classes";
+import { useTextos } from "./textos";
 import { guardarFamiliaEscolhida, lerFamiliaEscolhida } from "./utilidades/familiaEscolhida";
 
 export function App() {
+  const textos = useTextos();
   const { data: usuario, isPending, isError } = useUsuarioAtual();
 
-  if (isPending) return <p className="p-6 text-slate-400">Carregando...</p>;
-  if (isError) return <p className="p-6 text-red-300">Não foi possível falar com o servidor. Atualize a página.</p>;
+  if (isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
+  if (isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.servidorIndisponivel}</p>;
 
   return (
     <Routes>
@@ -25,10 +29,12 @@ export function App() {
       <Route path="/entrar" element={usuario ? <Navigate to="/" replace /> : <Entrar />} />
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
+        <Route path="/lancamentos" element={<Lancamentos />} />
+        <Route path="/menu" element={<Menu />} />
         <Route path="/contas" element={<Contas />} />
-        <Route path="/mais" element={<Mais />} />
         <Route path="/fixos" element={<Fixos />} />
         <Route path="/familia" element={<Familia />} />
+        <Route path="/mais" element={<Navigate to="/menu" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
@@ -36,6 +42,7 @@ export function App() {
 }
 
 function PortaDaFamilia() {
+  const textos = useTextos();
   const familias = useFamilias();
   const navegar = useNavigate();
   const [escolhida, setEscolhida] = useState(lerFamiliaEscolhida);
@@ -43,8 +50,8 @@ function PortaDaFamilia() {
     guardarFamiliaEscolhida({ familiaId });
     setEscolhida(familiaId);
   }
-  if (familias.isPending) return <p className="p-6 text-slate-400">Carregando...</p>;
-  if (familias.isError) return <p className="p-6 text-red-300">Não foi possível carregar suas famílias. {familias.error.message}</p>;
+  if (familias.isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
+  if (familias.isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(familias.error.message)}</p>;
   const familia = familias.data.find((item) => item.id === escolhida) ?? familias.data[0];
   if (!familia) {
     return (

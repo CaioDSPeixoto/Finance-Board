@@ -9,11 +9,11 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 | Parte | Estado |
 |---|---|
 | Login (e-mail e senha), sessão por cookie, sair e sair em todos os aparelhos | Pronto e testado contra o Firebase de desenvolvimento |
-| Famílias com papéis (dono, editor, leitor), contas bancárias, categorias | Pronto. Validado por 44 casos de ponta a ponta contra o Firestore de desenvolvimento |
+| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (117 casos) contra o Firestore de desenvolvimento |
 | Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
-| Telas: entrar, início, contas do mês, lançar rápido, mais (contas bancárias) | Compilam e geram build. Ainda não usadas em um navegador de verdade |
-| Contas fixas e entradas fixas (Mais > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
-| Famílias e convites (Mais > Família): trocar e criar família, membros, convite por código ou link, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
+| Telas: entrar, início com um único saldo, lançamentos do mês, botão Lançar, Menu (Contas, Contas fixas, Família) | Compilam e geram build. Ainda não usadas em um navegador depois do redesenho. Textos e cores vêm de um lugar só (ver `docs/padronizacao-de-textos-e-cores.md`) |
+| Contas fixas e entradas fixas (Menu > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
+| Famílias e convites (Menu > Família): trocar e criar família, membros, convite por código ou link, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
 | Atalhos | Planejado para completar a v2.0 |
 | Cartões, fatura, parcelamento, simulador, ordem de pagamento, investimentos, lembretes | Planejados (ver `docs/produto.md`) |
 | Testes automatizados | Nenhum, por decisão do autor, por enquanto |
@@ -33,6 +33,7 @@ docs/          Documentação de produto, experiência de uso, arquitetura e dad
 |---|---|
 | `docs/produto.md` | O que o produto faz, regras de cálculo, fases e critérios de aceite |
 | `docs/experiencia-de-uso.md` | Como as telas devem se comportar (lançar em poucos toques, resumo primeiro) |
+| `docs/padronizacao-de-textos-e-cores.md` | Onde ficam os textos e as cores do front, e como adicionar idioma ou tema |
 | `docs/arquitetura.md` | Back-end separado, login, sessão, segurança, implantação na Vercel |
 | `docs/modelo-de-dados.md` | Coleções do Firestore, regras de transação e API |
 | `docs/requisitos-herdados-da-v1.md` | Defeitos da versão anterior que a v2 precisa evitar |

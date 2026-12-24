@@ -63,6 +63,9 @@ Os campos de data de vencimento são **texto `AAAA-MM-DD`** (ordenam e filtram p
 | `contas` | `nome`, `tipo` (corrente, poupanca, carteira, investimento), `saldoInicialCentavos`, `dataSaldoInicial`, `ativa` |
 | `categorias` | `nome`, `tipo` (despesa, entrada), `essencial` (bool), `cor`, `icone`, `sistema` (bool, protegida) |
 
+- **Conta Padrão:** toda família tem a conta de id `padrao` (nome "Padrão", tipo carteira, saldo inicial zero), criada junto com a família. Na API, o campo `padrao` da conta é derivado desse id. Pagamento ou recebimento de lançamento sem conta escolhida grava o efeito nela. Família antiga sem esse documento ganha a conta no primeiro pagamento sem conta, e a listagem de contas a mostra com saldo zero enquanto ela não existir. O saldo do Início soma todas as contas, inclusive a Padrão.
+- Pagamentos gravados sem conta **antes** da conta Padrão existir não têm efeito em nenhum saldo, e o estorno deles também não. Levá-los para a Padrão exige um ajuste pontual de dados.
+
 ### 3.3 Cartões e faturas
 | Coleção | Campos |
 |---|---|

@@ -1,7 +1,9 @@
 import { FieldValue } from "firebase-admin/firestore";
 import { CATEGORIAS_PADRAO } from "../dominio/categorias-padrao.ts";
 import {
+  CONTA_PADRAO,
   ENTIDADES_DO_HISTORICO,
+  ID_DA_CONTA_PADRAO,
   PAPEIS_QUE_EXCLUEM,
   PAPEIS_QUE_GERENCIAM,
   PAPEIS_QUE_LEEM,
@@ -58,6 +60,7 @@ export async function criarFamilia({
     nomeExibicao: email.split("@")[0],
     entrouEm: FieldValue.serverTimestamp(),
   });
+  lote.set(familiaRef.collection("contas").doc(ID_DA_CONTA_PADRAO), { ...CONTA_PADRAO, efeitosAcumuladosCentavos: 0, criadoEm: FieldValue.serverTimestamp() });
   for (const { id, ...categoria } of CATEGORIAS_PADRAO) {
     lote.set(familiaRef.collection("categorias").doc(id), { ...categoria, ativa: true, criadoEm: FieldValue.serverTimestamp() });
   }

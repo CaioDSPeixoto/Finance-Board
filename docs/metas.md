@@ -38,9 +38,10 @@ Estas são preferências declaradas pelo dono do projeto. Valem como critério d
 
 | Fase | Escopo | Estado |
 |---|---|---|
-| **v2.0 Base** | Login, família, papéis, contas, categorias, lançamentos, pagamentos, estorno, adiamento, exclusão, resumo, consulta de versão | **Implementada**: API (15 rotas) e front (início, contas, mais, folha de lançar). Validada por 44 casos de ponta a ponta contra o Firestore de desenvolvimento |
+| **v2.0 Base** | Login, família, papéis, contas, categorias, lançamentos, pagamentos, estorno, adiamento, exclusão, resumo, consulta de versão | **Implementada**: API (15 rotas) e front (início, lançamentos, menu com contas, contas fixas e família, botão Lançar). Validada pelo teste de ponta a ponta da API (117 casos) contra o Firestore de desenvolvimento |
 | v2.0, contas fixas | Contas e entradas fixas com geração de 12 meses, valor aproximado confirmado ao pagar, editar, pausar, retomar e encerrar | **Implementada**, validada no teste de ponta a ponta |
 | v2.0, famílias e convites | Trocar e criar família, membros com papel, convite por código ou link (24 horas, uso único), cadastro só pelo convite, sair e excluir família | **Implementada**, validada no teste de ponta a ponta |
+| v2.0, conta Padrão e telas | Conta Padrão em toda família para o que é lançado sem conta, um único Saldo no Início, navegação Início, Lançamentos e Menu, textos e cores centralizados | **Implementada**. A conta Padrão está validada no teste de ponta a ponta da API; as telas só compilam e geram build, falta uso em navegador |
 | v2.0, itens que faltam | Atalhos, histórico visível na tela | **Pendente** |
 | **v2.1 Cartões** | Cartão, fatura, limite comprometido, parcelamento no cartão, pagamento de fatura, teto mensal de crédito, alertas | Não iniciada |
 | **v2.2 Decisão** | Simulador de compra, ordem de pagamento, plano de dívidas, previsão por dia, saúde financeira, lembretes anuais, modo reestruturação | Não iniciada |

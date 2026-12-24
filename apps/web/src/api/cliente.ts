@@ -1,6 +1,9 @@
+import { obterMensagemDeErro } from "../textos";
 import type { components } from "./tipos-gerados";
 
 type CorpoDeErro = components["schemas"]["Erro"];
+const CODIGO_SEM_CONEXAO = "sem_conexao";
+const CODIGO_DESCONHECIDO = "erro_desconhecido";
 
 export class ErroDaApi extends Error {
   readonly codigo: string;
@@ -39,16 +42,17 @@ export async function chamarApi<TResposta>({
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
   } catch {
-    throw new ErroDaApi({ codigo: "sem_conexao", mensagem: "Sem conexão com o servidor. Tente novamente.", status: 0 });
+    throw new ErroDaApi({ codigo: CODIGO_SEM_CONEXAO, mensagem: obterMensagemDeErro({ codigo: CODIGO_SEM_CONEXAO, mensagemDoServidor: undefined }), status: 0 });
   }
 
   if (resposta.status === 204) return undefined as TResposta;
 
   if (!resposta.ok) {
     const erro = (await resposta.json().catch(() => null)) as CorpoDeErro | null;
+    const codigo = erro?.codigo ?? CODIGO_DESCONHECIDO;
     throw new ErroDaApi({
-      codigo: erro?.codigo ?? "erro_desconhecido",
-      mensagem: erro?.mensagem ?? "Erro inesperado.",
+      codigo,
+      mensagem: obterMensagemDeErro({ codigo, mensagemDoServidor: erro?.mensagem }),
       status: resposta.status,
       campos: erro?.campos,
     });

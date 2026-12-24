@@ -1,5 +1,5 @@
 import { FieldValue } from "firebase-admin/firestore";
-import { PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM, type TipoDeConta } from "../dominio/tipos.ts";
+import { CONTA_PADRAO, ID_DA_CONTA_PADRAO, PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM, type TipoDeConta } from "../dominio/tipos.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
 import { exigirPapel } from "./permissoes.ts";
@@ -11,6 +11,7 @@ export type ContaDto = {
   tipo: TipoDeConta;
   saldoInicialCentavos: number;
   saldoCentavos: number;
+  padrao: boolean;
 };
 
 export async function listarContas({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ContaDto[]> {
@@ -20,10 +21,9 @@ export async function listarContas({ familiaId, uid }: { familiaId: string; uid:
 
 export async function listarContasDaFamilia({ familiaId }: { familiaId: string }): Promise<ContaDto[]> {
   const snapshot = await obterBanco().collection(`familias/${familiaId}/contas`).get();
-
-  return snapshot.docs
+  const contas = snapshot.docs
     .filter((documento) => documento.data().ativa === true)
-    .map((documento) => {
+    .map((documento): ContaDto => {
       const dados = documento.data();
       const saldoInicialCentavos = dados.saldoInicialCentavos as number;
       return {
@@ -32,9 +32,13 @@ export async function listarContasDaFamilia({ familiaId }: { familiaId: string }
         tipo: dados.tipo as TipoDeConta,
         saldoInicialCentavos,
         saldoCentavos: saldoInicialCentavos + ((dados.efeitosAcumuladosCentavos as number | undefined) ?? 0),
+        padrao: documento.id === ID_DA_CONTA_PADRAO,
       };
-    })
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    });
+  if (!contas.some((conta) => conta.padrao)) {
+    contas.push({ id: ID_DA_CONTA_PADRAO, nome: CONTA_PADRAO.nome, tipo: CONTA_PADRAO.tipo, saldoInicialCentavos: 0, saldoCentavos: 0, padrao: true });
+  }
+  return contas.sort((a, b) => Number(b.padrao) - Number(a.padrao) || a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 export async function criarConta({
@@ -64,7 +68,7 @@ export async function criarConta({
     acao: async (transacao) => {
       transacao.set(contaRef, { ...dados, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: "conta", entidadeId: contaRef.id, acao: "criada", antes: null, depois: dados });
-      return { id: contaRef.id, nome, tipo, saldoInicialCentavos, saldoCentavos: saldoInicialCentavos };
+      return { id: contaRef.id, nome, tipo, saldoInicialCentavos, saldoCentavos: saldoInicialCentavos, padrao: false };
     },
   });
 }

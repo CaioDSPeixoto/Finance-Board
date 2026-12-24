@@ -1,5 +1,4 @@
 import { useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
 import {
   useCategorias,
   useContas,
@@ -11,15 +10,19 @@ import {
   type Categoria,
   type Fixo,
 } from "../api/financeiro";
+import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeValor } from "../componentes/CampoDeValor";
+import { SeletorDeConta } from "../componentes/SeletorDeConta";
 import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { useTextos } from "../textos";
 import { formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
-const ROTULOS_DA_SITUACAO = { ativo: "", pausado: "Pausada", encerrado: "Encerrada" } as const;
 const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export function Fixos() {
+  const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const fixos = useFixos({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
@@ -31,50 +34,44 @@ export function Fixos() {
   const totalQueEntra = ativos.filter((fixo) => fixo.tipo === "entrada").reduce((total, fixo) => total + fixo.valorCentavos, 0);
 
   return (
-    <main className="flex flex-col gap-6 p-4">
-      <header className="flex items-center justify-between">
-        <div>
-          <Link to="/mais" className="text-sm text-slate-400">
-            ← Mais
-          </Link>
-          <h1 className="text-xl font-bold">Contas fixas</h1>
-        </div>
-        {podeEscrever && !formularioAberto && (
-          <button type="button" onClick={() => setFormularioAberto(true)} className="rounded-lg bg-sky-500 px-3 py-2 text-sm font-semibold text-slate-950">
-            Adicionar
-          </button>
-        )}
-      </header>
+    <main className={classes.pagina}>
+      <CabecalhoDeSubpagina
+        titulo={textos.fixos.titulo}
+        acao={
+          podeEscrever &&
+          !formularioAberto && (
+            <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
+              {textos.geral.adicionar}
+            </button>
+          )
+        }
+      />
 
       {fixos.data && (
-
         <section className="grid grid-cols-2 gap-3">
-          <div className="rounded-xl bg-slate-800/70 p-3">
-            <p className="text-xs text-slate-400">Sai todo mês</p>
-            <p className="text-lg font-semibold">{formatarCentavos(totalQueSai)}</p>
+          <div className={classes.cartao}>
+            <p className={classes.textoPequenoSuave}>{textos.fixos.saiTodoMes}</p>
+            <p className={`text-lg font-semibold ${classes.valorDeSaida}`}>{formatarCentavos(totalQueSai)}</p>
           </div>
-          <div className="rounded-xl bg-slate-800/70 p-3">
-            <p className="text-xs text-slate-400">Entra todo mês</p>
-            <p className="text-lg font-semibold text-emerald-300">{formatarCentavos(totalQueEntra)}</p>
+          <div className={classes.cartao}>
+            <p className={classes.textoPequenoSuave}>{textos.fixos.entraTodoMes}</p>
+            <p className={`text-lg font-semibold ${classes.valorDeEntrada}`}>{formatarCentavos(totalQueEntra)}</p>
           </div>
         </section>
-
       )}
 
       {formularioAberto && <FormularioDeFixo aoTerminar={() => setFormularioAberto(false)} />}
 
-      {fixos.isPending && <p className="text-sm text-slate-400">Carregando...</p>}
+      {fixos.isPending && <p className={classes.textoSuave}>{textos.geral.carregando}</p>}
       {fixos.isError && (
-        <p role="alert" className="rounded-lg bg-red-950 p-3 text-sm text-red-200">
-          Não foi possível carregar as contas fixas. {fixos.error.message}
+        <p role="alert" className={classes.alertaDeErro}>
+          {textos.fixos.naoFoiPossivelCarregar(fixos.error.message)}
         </p>
       )}
-      {fixos.data && lista.length === 0 && !formularioAberto && (
-        <p className="text-sm text-slate-400">Nenhuma conta fixa ainda. Cadastre aluguel, luz, água, internet, salário e o que mais se repete todo mês.</p>
-      )}
+      {fixos.data && lista.length === 0 && !formularioAberto && <p className={classes.textoSuave}>{textos.fixos.nenhumaAinda}</p>}
 
-      <ListaDeFixos titulo="Gastos fixos" fixos={lista.filter((fixo) => fixo.tipo === "despesa")} categorias={categorias.data ?? []} />
-      <ListaDeFixos titulo="Entradas fixas" fixos={lista.filter((fixo) => fixo.tipo === "entrada")} categorias={categorias.data ?? []} />
+      <ListaDeFixos titulo={textos.fixos.gastosFixos} fixos={lista.filter((fixo) => fixo.tipo === "despesa")} categorias={categorias.data ?? []} />
+      <ListaDeFixos titulo={textos.fixos.entradasFixas} fixos={lista.filter((fixo) => fixo.tipo === "entrada")} categorias={categorias.data ?? []} />
     </main>
   );
 }
@@ -83,7 +80,7 @@ function ListaDeFixos({ titulo, fixos, categorias }: { titulo: string; fixos: Fi
   if (fixos.length === 0) return null;
   return (
     <section>
-      <h2 className="mb-2 font-semibold">{titulo}</h2>
+      <h2 className={classes.tituloDaSecao}>{titulo}</h2>
       <ul className="flex flex-col gap-2">
         {fixos.map((fixo) => (
           <ItemDeFixo key={fixo.id} fixo={fixo} categorias={categorias} />
@@ -94,6 +91,7 @@ function ListaDeFixos({ titulo, fixos, categorias }: { titulo: string; fixos: Fi
 }
 
 function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] }) {
+  const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const editar = useEditarFixo({ familiaId: familia.id });
   const mudarSituacao = useMudarSituacaoDoFixo({ familiaId: familia.id });
@@ -103,7 +101,8 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
   const [valorCentavos, setValorCentavos] = useState(fixo.valorCentavos);
   const [dia, setDia] = useState(fixo.diaDoVencimento);
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
-  const nomeDaCategoria = categorias.find((categoria) => categoria.id === fixo.categoriaId)?.nome ?? "Sem categoria";
+  const nomeDaCategoria = categorias.find((categoria) => categoria.id === fixo.categoriaId)?.nome ?? textos.geral.semCategoria;
+  const rotuloDaSituacao = textos.fixos.situacao[fixo.situacao];
   const ocupado = editar.isPending || mudarSituacao.isPending || excluir.isPending;
   const encerrado = fixo.situacao === "encerrado";
   const encerraEm = fixo.ultimoMes && !encerrado ? fixo.ultimoMes : null;
@@ -137,99 +136,97 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
   }
 
   return (
-    <li className="rounded-xl bg-slate-800/70">
-      <button type="button" onClick={alternarDetalhes} className="flex w-full items-center justify-between gap-3 p-3 text-left">
+    <li className={classes.itemDeLista}>
+      <button type="button" onClick={alternarDetalhes} className="flex w-full items-center justify-between gap-3 p-4 text-left">
         <span className="min-w-0">
           <span className="block truncate font-medium">{fixo.titulo}</span>
-          <span className="block text-xs text-slate-400">
-            Todo dia {fixo.diaDoVencimento} · {nomeDaCategoria}
-            {ROTULOS_DA_SITUACAO[fixo.situacao] && ` · ${ROTULOS_DA_SITUACAO[fixo.situacao]}`}
-            {encerraEm && ` · Encerra em ${formatarNomeDoMes({ mes: encerraEm })}`}
+          <span className={`block ${classes.textoPequenoSuave}`}>
+            {textos.fixos.todoDia(fixo.diaDoVencimento)}
+            {textos.formato.separador}
+            {nomeDaCategoria}
+            {rotuloDaSituacao && `${textos.formato.separador}${rotuloDaSituacao}`}
+            {encerraEm && `${textos.formato.separador}${textos.fixos.encerraEm(formatarNomeDoMes({ mes: encerraEm }))}`}
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`block font-semibold ${fixo.situacao === "ativo" ? "" : "text-slate-500"}`}>{formatarCentavos(fixo.valorCentavos)}</span>
-          {fixo.valorEstimado && <span className="block text-xs text-slate-400">valor aproximado</span>}
+          <span className={`block font-semibold ${fixo.situacao === "ativo" ? "" : "text-texto-apagado"}`}>{formatarCentavos(fixo.valorCentavos)}</span>
+          {fixo.valorEstimado && <span className={`block ${classes.textoPequenoSuave}`}>{textos.fixos.valorAproximado}</span>}
         </span>
       </button>
       {aberto && podeEscrever && encerrado && (
-        <div className="flex flex-wrap gap-2 border-t border-slate-700 p-3 text-sm">
+        <div className={`${classes.painelInterno} flex flex-wrap gap-2 text-sm`}>
           <button
             type="button"
             disabled={ocupado}
             onClick={() => mudarSituacao.mutate({ fixoId: fixo.id, acao: "reabertura" }, { onError: aoFalhar })}
-            className="rounded-lg bg-sky-500 px-3 py-2 font-semibold text-slate-950 disabled:opacity-60"
+            className={classes.botaoPrimario}
           >
-            Reabrir
+            {textos.fixos.reabrir}
           </button>
         </div>
       )}
       {aberto && podeEscrever && !encerrado && (
-        <div className="flex flex-col gap-3 border-t border-slate-700 p-3 text-sm">
+        <div className={`${classes.painelInterno} flex flex-col gap-3 text-sm`}>
           <div className="flex items-center gap-2">
             <div className="flex-1">
               <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
             </div>
             <label className="flex items-center gap-1">
-              Dia
+              {textos.fixos.dia}
               <input
                 type="number"
                 min={1}
                 max={31}
                 value={dia}
                 onChange={(evento) => setDia(Number(evento.target.value))}
-                className="w-16 rounded-lg bg-slate-900 p-2"
+                className={`${classes.campoCompacto} w-16`}
               />
             </label>
           </div>
-          <p className="text-xs text-slate-400">A mudança vale deste mês em diante, só para as contas ainda não pagas.</p>
+          <p className={classes.textoPequenoSuave}>{textos.fixos.mudancaValeDaquiEmDiante}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={ocupado || !mudouAlgo || valorCentavos <= 0 || dia < 1 || dia > 31}
               onClick={salvarAlteracoes}
-              className="rounded-lg bg-sky-500 px-3 py-2 font-semibold text-slate-950 disabled:opacity-60"
+              className={classes.botaoPrimario}
             >
-              Salvar
+              {textos.geral.salvar}
             </button>
             <button
               type="button"
               disabled={ocupado}
               onClick={() => mudarSituacao.mutate({ fixoId: fixo.id, acao: fixo.situacao === "pausado" ? "retomada" : "pausa" }, { onError: aoFalhar })}
-              className="rounded-lg bg-slate-700 px-3 py-2 disabled:opacity-60"
+              className={classes.botaoSecundario}
             >
-              {fixo.situacao === "pausado" ? "Retomar" : "Pausar"}
+              {fixo.situacao === "pausado" ? textos.fixos.retomar : textos.fixos.pausar}
             </button>
           </div>
           {confirmando === null ? (
-            <div className="flex flex-wrap gap-2 border-t border-slate-700 pt-3">
+            <div className="flex flex-wrap gap-2 border-t border-borda pt-3">
               {encerraEm ? (
                 <button
                   type="button"
                   disabled={ocupado}
                   onClick={() => mudarSituacao.mutate({ fixoId: fixo.id, acao: "reabertura" }, { onError: aoFalhar })}
-                  className="rounded-lg bg-slate-800 px-3 py-2 text-sky-300 disabled:opacity-60"
+                  className={`${classes.botaoSecundario} text-destaque-claro`}
                 >
-                  Desfazer encerramento
+                  {textos.fixos.desfazerEncerramento}
                 </button>
               ) : (
-                <button type="button" disabled={ocupado} onClick={() => setConfirmando("encerrar")} className="rounded-lg bg-slate-800 px-3 py-2 text-red-200 disabled:opacity-60">
-                  Encerrar depois deste mês
+                <button type="button" disabled={ocupado} onClick={() => setConfirmando("encerrar")} className={classes.botaoPerigoSuave}>
+                  {textos.fixos.encerrarDepoisDesteMes}
                 </button>
               )}
               {familia.papel === "dono" && (
-                <button type="button" disabled={ocupado} onClick={() => setConfirmando("excluir")} className="rounded-lg bg-slate-800 px-3 py-2 text-red-200 disabled:opacity-60">
-                  Excluir
+                <button type="button" disabled={ocupado} onClick={() => setConfirmando("excluir")} className={classes.botaoPerigoSuave}>
+                  {textos.geral.excluir}
                 </button>
               )}
             </div>
           ) : (
-            <div className="flex flex-col gap-2 rounded-lg bg-red-950/60 p-3">
-              <p className="text-red-100">
-                {confirmando === "encerrar"
-                  ? "As contas a partir do mês que vem, ainda não pagas, saem da lista. Você pode reabrir depois."
-                  : "O fixo e todas as contas dele ainda não pagas saem da lista. As já pagas ficam."}
-              </p>
+            <div className={classes.caixaDeConfirmacao}>
+              <p>{confirmando === "encerrar" ? textos.fixos.confirmarEncerrar : textos.fixos.confirmarExcluir}</p>
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -239,12 +236,12 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
                       ? mudarSituacao.mutate({ fixoId: fixo.id, acao: "encerramento", ultimoMes: mesAtual }, { onError: aoFalhar, onSuccess: () => setConfirmando(null) })
                       : excluir.mutate({ fixoId: fixo.id }, { onError: aoFalhar })
                   }
-                  className="flex-1 rounded-lg bg-red-600 px-3 py-2 font-semibold text-white disabled:opacity-60"
+                  className={`${classes.botaoPerigo} flex-1`}
                 >
-                  {confirmando === "encerrar" ? "Encerrar" : "Excluir"}
+                  {confirmando === "encerrar" ? textos.fixos.encerrar : textos.geral.excluir}
                 </button>
-                <button type="button" onClick={() => setConfirmando(null)} className="flex-1 rounded-lg bg-slate-700 px-3 py-2">
-                  Voltar
+                <button type="button" onClick={() => setConfirmando(null)} className={`${classes.botaoSecundario} flex-1`}>
+                  {textos.geral.voltar}
                 </button>
               </div>
             </div>
@@ -256,6 +253,7 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
 }
 
 function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
+  const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
   const contas = useContas({ familiaId: familia.id });
@@ -290,8 +288,8 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
   }
 
   return (
-    <form onSubmit={aoSalvar} className="flex flex-col gap-3 rounded-xl bg-slate-800/40 p-3">
-      <div className="flex rounded-xl bg-slate-800 p-1 text-sm font-semibold">
+    <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-3`}>
+      <div className={classes.segmentado}>
         {(["despesa", "entrada"] as const).map((opcao) => (
           <button
             key={opcao}
@@ -300,9 +298,9 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
               setTipo(opcao);
               setCategoriaId("");
             }}
-            className={`flex-1 rounded-lg py-2 ${tipo === opcao ? "bg-slate-950 text-sky-300" : "text-slate-400"}`}
+            className={`${classes.opcaoDoSegmentado} ${tipo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
           >
-            {opcao === "despesa" ? "Gasto" : "Entrada"}
+            {opcao === "despesa" ? textos.geral.gasto : textos.geral.entrada}
           </button>
         ))}
       </div>
@@ -311,59 +309,48 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
         onChange={(evento) => setTitulo(evento.target.value)}
         maxLength={120}
         required
-        placeholder={tipo === "despesa" ? "Nome (ex.: aluguel, luz, internet)" : "Nome (ex.: salário)"}
-        className="rounded-lg bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-sky-400"
+        placeholder={tipo === "despesa" ? textos.fixos.nomeDoGasto : textos.fixos.nomeDaEntrada}
+        className={classes.campo}
       />
       <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
-        O valor muda todo mês (você confirma ao pagar)
+        {textos.folha.valorMudaTodoMes}
       </label>
-      <div className="flex flex-wrap gap-2">
-        <select aria-label="Categoria" value={categoriaId} onChange={(evento) => setCategoriaId(evento.target.value)} className="rounded-lg bg-slate-800 p-3">
-          <option value="">Sem categoria</option>
-          {categoriasDoTipo.map((categoria) => (
-            <option key={categoria.id} value={categoria.id}>
-              {categoria.nome}
-            </option>
-          ))}
-        </select>
-        {(contas.data?.length ?? 0) > 0 && (
-          <select aria-label="Conta" value={contaId} onChange={(evento) => setContaId(evento.target.value)} className="rounded-lg bg-slate-800 p-3">
-            <option value="">Sem conta</option>
-            {contas.data?.map((conta) => (
-              <option key={conta.id} value={conta.id}>
-                {conta.nome}
-              </option>
-            ))}
-          </select>
-        )}
-      </div>
+      <select aria-label={textos.fixos.categoria} value={categoriaId} onChange={(evento) => setCategoriaId(evento.target.value)} className={`${classes.selecao} w-full`}>
+        <option value="">{textos.geral.semCategoria}</option>
+        {categoriasDoTipo.map((categoria) => (
+          <option key={categoria.id} value={categoria.id}>
+            {categoria.nome}
+          </option>
+        ))}
+      </select>
+      <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
-          Vence todo dia
+          {textos.fixos.venceTodoDia}
           <input
             type="number"
             min={1}
             max={31}
             value={dia}
             onChange={(evento) => setDia(Number(evento.target.value))}
-            className="w-16 rounded-lg bg-slate-800 p-2"
+            className={`${classes.campoCompacto} w-16`}
           />
         </label>
         <label className="flex items-center gap-2">
-          A partir de
+          {textos.fixos.aPartirDe}
           <input
             type="month"
-            placeholder="AAAA-MM"
+            placeholder={textos.fixos.formatoDoMes}
             value={primeiroMes}
             onChange={(evento) => setPrimeiroMes(evento.target.value)}
-            className="rounded-lg bg-slate-800 p-2"
+            className={classes.campoCompacto}
           />
         </label>
       </div>
       {criar.error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className={classes.alertaDeErro}>
           {criar.error.message}
         </p>
       )}
@@ -371,12 +358,12 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
         <button
           type="submit"
           disabled={criar.isPending || !titulo.trim() || valorCentavos <= 0 || dia < 1 || dia > 31 || !PADRAO_DE_MES.test(primeiroMes)}
-          className="flex-1 rounded-lg bg-sky-500 p-3 font-semibold text-slate-950 disabled:opacity-60"
+          className={`${classes.botaoPrimario} flex-1`}
         >
-          {criar.isPending ? "Salvando..." : "Salvar"}
+          {criar.isPending ? textos.geral.salvando : textos.geral.salvar}
         </button>
-        <button type="button" onClick={aoTerminar} className="rounded-lg bg-slate-800 px-4">
-          Cancelar
+        <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
+          {textos.geral.cancelar}
         </button>
       </div>
     </form>

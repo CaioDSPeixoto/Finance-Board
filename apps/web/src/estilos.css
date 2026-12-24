@@ -1,5 +1,28 @@
 @import "tailwindcss";
 
+/* As cores vêm de src/tema/cores.ts. A paleta padrão do Tailwind fica desligada para nenhuma tela usar cor fixa. */
+@theme inline {
+  --color-*: initial;
+  --color-fundo: var(--cor-fundo);
+  --color-fundo-profundo: var(--cor-fundo-profundo);
+  --color-superficie: var(--cor-superficie);
+  --color-superficie-alta: var(--cor-superficie-alta);
+  --color-borda: var(--cor-borda);
+  --color-texto: var(--cor-texto);
+  --color-texto-suave: var(--cor-texto-suave);
+  --color-texto-apagado: var(--cor-texto-apagado);
+  --color-destaque: var(--cor-destaque);
+  --color-destaque-claro: var(--cor-destaque-claro);
+  --color-texto-sobre-destaque: var(--cor-texto-sobre-destaque);
+  --color-sucesso: var(--cor-sucesso);
+  --color-aviso: var(--cor-aviso);
+  --color-perigo: var(--cor-perigo);
+  --color-perigo-forte: var(--cor-perigo-forte);
+  --color-perigo-fundo: var(--cor-perigo-fundo);
+  --color-texto-sobre-perigo: var(--cor-texto-sobre-perigo);
+  --color-sobreposicao: var(--cor-sobreposicao);
+}
+
 html,
 body,
 #raiz {
@@ -7,9 +30,10 @@ body,
 }
 
 body {
-  background-color: #0f172a;
-  color: #e2e8f0;
+  background-color: var(--cor-fundo);
+  color: var(--cor-texto);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @layer base {
@@ -28,6 +52,7 @@ body {
   input[type="checkbox"] {
     width: 20px;
     height: 20px;
+    accent-color: var(--cor-destaque);
   }
 
   label:has(> input[type="checkbox"]) {

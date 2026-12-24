@@ -90,6 +90,7 @@ export const esquemaConta = z
     tipo: z.enum(TIPOS_DE_CONTA),
     saldoInicialCentavos: z.number().int(),
     saldoCentavos: z.number().int(),
+    padrao: z.boolean().openapi({ description: "Conta onde cai o que é lançado sem conta" }),
   })
   .openapi("Conta");
 export const esquemaListaDeContas = z.object({ contas: z.array(esquemaConta) }).openapi("ListaDeContas");

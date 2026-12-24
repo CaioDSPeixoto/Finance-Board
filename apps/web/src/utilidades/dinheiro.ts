@@ -1,12 +1,20 @@
+import { obterTextos } from "../textos";
 const LIMITE_DE_DIGITOS = 11;
 const VALOR_MAXIMO_EM_CENTAVOS = 10_000_000_000;
 
 export function formatarCentavos(centavos: number): string {
-  return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const { localidade, moeda } = obterTextos().formato;
+  return (centavos / 100).toLocaleString(localidade, { style: "currency", currency: moeda });
+}
+
+export function obterSimboloDaMoeda(): string {
+  const { localidade, moeda } = obterTextos().formato;
+  const partes = new Intl.NumberFormat(localidade, { style: "currency", currency: moeda }).formatToParts(0);
+  return partes.find((parte) => parte.type === "currency")?.value ?? moeda;
 }
 
 export function formatarCentavosSemSimbolo(centavos: number): string {
-  return (centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (centavos / 100).toLocaleString(obterTextos().formato.localidade, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 export function converterDigitosEmCentavos(texto: string): number {
