@@ -37,6 +37,13 @@ export function Mais() {
         <h1 className="text-xl font-bold">Mais</h1>
       </header>
 
+      <Link to="/familia" className="flex items-center justify-between rounded-xl bg-slate-800/70 p-3">
+        <span>
+          <span className="block font-semibold">Família</span>
+          <span className="block text-xs text-slate-400">Membros, convites e troca de família</span>
+        </span>
+        <span className="text-slate-400">›</span>
+      </Link>
       <Link to="/fixos" className="flex items-center justify-between rounded-xl bg-slate-800/70 p-3">
         <span>
           <span className="block font-semibold">Contas fixas</span>

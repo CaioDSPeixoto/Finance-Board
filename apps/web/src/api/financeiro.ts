@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { chamarApi } from "./cliente";
 import type { components } from "./tipos-gerados";
 
@@ -9,6 +9,9 @@ export type Lancamento = components["schemas"]["Lancamento"];
 export type Pagamento = components["schemas"]["Pagamento"];
 export type Resumo = components["schemas"]["Resumo"];
 export type Fixo = components["schemas"]["Fixo"];
+export type Membro = components["schemas"]["Membro"];
+export type Convite = components["schemas"]["Convite"];
+type PapelConvidavel = components["schemas"]["DadosDoPapel"]["papel"];
 export type DadosDoFixo = components["schemas"]["DadosDoFixo"];
 export type AlteracoesDoFixo = components["schemas"]["AlteracoesDoFixo"];
 type DadosDaFamilia = components["schemas"]["DadosDaFamilia"];
@@ -196,6 +199,64 @@ export function useExcluirFixo({ familiaId }: { familiaId: string }) {
     mutationFn: ({ fixoId }: { fixoId: string }) => chamarApi<void>({ caminho: `/api/familias/${familiaId}/fixos/${fixoId}`, metodo: "DELETE" }),
     onSuccess: invalidar,
   });
+}
+export function useMembros({ familiaId }: { familiaId: string }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "membros"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeMembros"]>({ caminho: `/api/familias/${familiaId}/membros`, metodo: "GET" })).membros,
+  });
+}
+export function useConvites({ familiaId, ativo }: { familiaId: string; ativo: boolean }) {
+  return useQuery({
+    queryKey: ["familia", familiaId, "convites"],
+    queryFn: async () => (await chamarApi<components["schemas"]["ListaDeConvites"]>({ caminho: `/api/familias/${familiaId}/convites`, metodo: "GET" })).convites,
+    enabled: ativo,
+  });
+}
+export function useGerarConvite({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ papel }: { papel: PapelConvidavel }) => chamarApi<Convite>({ caminho: `/api/familias/${familiaId}/convites`, metodo: "POST", corpo: { papel } }),
+    onSuccess: invalidar,
+  });
+}
+export function useCancelarConvite({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ codigo }: { codigo: string }) => chamarApi<void>({ caminho: `/api/familias/${familiaId}/convites/${codigo}`, metodo: "DELETE" }),
+    onSuccess: invalidar,
+  });
+}
+export function useMudarPapel({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ membroUid, papel }: { membroUid: string; papel: PapelConvidavel }) =>
+      chamarApi<Membro>({ caminho: `/api/familias/${familiaId}/membros/${membroUid}`, metodo: "PATCH", corpo: { papel } }),
+    onSuccess: invalidar,
+  });
+}
+export function useRemoverMembro({ familiaId }: { familiaId: string }) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: ({ membroUid }: { membroUid: string; saindo: boolean }) =>
+      chamarApi<void>({ caminho: `/api/familias/${familiaId}/membros/${membroUid}`, metodo: "DELETE" }),
+    onSuccess: (_resposta, { saindo }) => {
+      if (saindo) tirarFamiliaDaTela({ clienteDeConsultas, familiaId });
+      else void clienteDeConsultas.invalidateQueries({ queryKey: ["familia", familiaId, "membros"] });
+    },
+  });
+}
+export function useExcluirFamilia({ familiaId }: { familiaId: string }) {
+  const clienteDeConsultas = useQueryClient();
+  return useMutation({
+    mutationFn: ({ nome }: { nome: string }) => chamarApi<void>({ caminho: `/api/familias/${familiaId}/exclusao`, metodo: "POST", corpo: { nome } }),
+    onSuccess: () => tirarFamiliaDaTela({ clienteDeConsultas, familiaId }),
+  });
+}
+function tirarFamiliaDaTela({ clienteDeConsultas, familiaId }: { clienteDeConsultas: QueryClient; familiaId: string }): void {
+  clienteDeConsultas.setQueryData<Familia[]>(["familias"], (familias) => familias?.filter((familia) => familia.id !== familiaId));
+  clienteDeConsultas.removeQueries({ queryKey: ["familia", familiaId] });
+  void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
 }
 function useInvalidarFamilia({ familiaId }: { familiaId: string }) {
   const clienteDeConsultas = useQueryClient();

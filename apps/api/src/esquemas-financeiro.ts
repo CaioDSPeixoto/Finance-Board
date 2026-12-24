@@ -1,8 +1,12 @@
 import { z } from "@hono/zod-openapi";
 import { ehDataValida, ehFusoValido, ehMesValido } from "./dominio/datas.ts";
+import { esquemaUsuario } from "./esquemas.ts";
 import {
+  PAPEIS_CONVIDAVEIS,
   PAPEIS_NA_FAMILIA,
   SITUACOES_DO_FIXO,
+  TAMANHO_DO_CODIGO_DE_CONVITE,
+  TAMANHO_MINIMO_DA_SENHA,
   TIPOS_DE_CONTA,
   TIPOS_DE_LANCAMENTO,
   TIPOS_DE_PAGAMENTO,
@@ -25,6 +29,15 @@ export const esquemaParametrosDoPagamento = z.object({
   lancamentoId: esquemaIdentificador,
   pagamentoId: esquemaIdentificador,
 });
+export const esquemaParametrosDoMembro = z.object({ familiaId: esquemaIdentificador, membroUid: esquemaIdentificador });
+const esquemaCodigoDoConvite = z
+  .string()
+  .max(20)
+  .transform((codigo) => codigo.toUpperCase().replace(/[^A-Z0-9]/g, ""))
+  .refine((codigo) => codigo.length === TAMANHO_DO_CODIGO_DE_CONVITE, "Código de convite inválido")
+  .openapi({ type: "string", example: "K7Q2-M9XA-P3RT" });
+export const esquemaParametrosDoConvite = z.object({ codigo: esquemaCodigoDoConvite });
+export const esquemaParametrosDoConviteDaFamilia = z.object({ familiaId: esquemaIdentificador, codigo: esquemaCodigoDoConvite });
 export const esquemaParametrosDoFixo = z.object({ familiaId: esquemaIdentificador, fixoId: esquemaIdentificador });
 const esquemaMes = z.string().refine((mes) => ehMesValido({ mes }), "Mês inválido").openapi({ example: "2026-12" });
 const esquemaDiaDoVencimento = z.number().int().min(1).max(31).openapi({ description: "Em mês mais curto, vale o último dia" });
@@ -45,6 +58,29 @@ export const esquemaDadosDaFamilia = z
     fuso: z.string().refine((fuso) => ehFusoValido({ fuso }), "Fuso horário inválido").openapi({ example: "America/Sao_Paulo" }),
   })
   .openapi("DadosDaFamilia");
+export const esquemaDadosDaExclusaoDaFamilia = z
+  .object({ nome: z.string().trim().min(1).max(60).openapi({ description: "Nome da família, para confirmar" }) })
+  .openapi("DadosDaExclusaoDaFamilia");
+export const esquemaMembro = z
+  .object({ uid: z.string(), email: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), ehVoce: z.boolean() })
+  .openapi("Membro");
+export const esquemaListaDeMembros = z.object({ membros: z.array(esquemaMembro) }).openapi("ListaDeMembros");
+export const esquemaDadosDoPapel = z.object({ papel: z.enum(PAPEIS_CONVIDAVEIS) }).openapi("DadosDoPapel");
+export const esquemaConvite = z
+  .object({ codigo: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), expiraEm: z.string() })
+  .openapi("Convite");
+export const esquemaListaDeConvites = z.object({ convites: z.array(esquemaConvite) }).openapi("ListaDeConvites");
+export const esquemaConsultaDeConvite = z
+  .object({ familiaNome: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), expiraEm: z.string() })
+  .openapi("ConsultaDeConvite");
+export const esquemaDadosDoCadastro = z
+  .object({
+    email: z.email().max(254),
+    senha: z.string().min(TAMANHO_MINIMO_DA_SENHA).max(128),
+    codigo: esquemaCodigoDoConvite,
+  })
+  .openapi("DadosDoCadastro");
+export const esquemaRespostaDoCadastro = z.object({ usuario: esquemaUsuario, familia: esquemaFamilia }).openapi("RespostaDoCadastro");
 export const esquemaVersaoDaFamilia = z.object({ versao: z.number().int() }).openapi("VersaoDaFamilia");
 
 export const esquemaConta = z

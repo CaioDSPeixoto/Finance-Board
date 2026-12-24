@@ -6,6 +6,7 @@ export type Aviso = { texto: string; aoDesfazer?: () => Promise<void> };
 type ContextoDaFamilia = {
   familia: Familia;
   mostrarAviso: (aviso: Aviso) => void;
+  escolherFamilia: (familiaId: string) => void;
 };
 
 const Contexto = createContext<ContextoDaFamilia | null>(null);

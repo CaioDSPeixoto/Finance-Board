@@ -13,7 +13,8 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 | Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
 | Telas: entrar, início, contas do mês, lançar rápido, mais (contas bancárias) | Compilam e geram build. Ainda não usadas em um navegador de verdade |
 | Contas fixas e entradas fixas (Mais > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
-| Convites e gestão de membros, atalhos | Planejados para completar a v2.0 |
+| Famílias e convites (Mais > Família): trocar e criar família, membros, convite por código ou link, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
+| Atalhos | Planejado para completar a v2.0 |
 | Cartões, fatura, parcelamento, simulador, ordem de pagamento, investimentos, lembretes | Planejados (ver `docs/produto.md`) |
 | Testes automatizados | Nenhum, por decisão do autor, por enquanto |
 
@@ -49,10 +50,12 @@ Pré-requisitos: Node 24 e um projeto Firebase **de desenvolvimento** com Authen
    - Crie o Firestore em **modo produção** (nega todo acesso de cliente). O arquivo `firestore.rules` na raiz tem a mesma regra e deve ser publicado nele (console do Firebase, ou `firebase deploy --only firestore:rules`). **Nunca publique esse arquivo no projeto do Retro-board (`retro-board-fa638`)**: ele nega tudo e derrubaria as salas do Retroboard.
    - Ative Authentication com e-mail e senha. **Não há tela de cadastro**: crie o usuário à mão, em Authentication > Usuários do console.
    - Gere a chave da conta de serviço e guarde o JSON fora do repositório.
+   - Em Firestore > Time-to-live, crie uma política no grupo de coleções `limitesDeTentativas` com o campo `expiraEm`, para os contadores antigos serem apagados sozinhos.
 2. Em `apps/api`, copie `.env.example` para `.env` e preencha todas as variáveis. **Não há valores padrão no código**: se faltar algo, a API não sobe.
    - `FIREBASE_SERVICE_ACCOUNT_KEY_BASE64`: a chave da conta de serviço em base64 (guarde o JSON fora do repositório).
    - `FIREBASE_WEB_API_KEY`: a chave de API da Web do projeto (restrita por API, não por referenciador HTTP).
    - `PROJETO_FIREBASE_ESPERADO`: o ID do projeto; a API se recusa a iniciar se a chave for de outro projeto.
+   - `SEGREDO_DO_LIMITE_DE_TENTATIVAS`: texto aleatório de pelo menos 32 caracteres, diferente em cada ambiente (por exemplo, `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Protege a origem guardada no limite de tentativas.
 3. Em `apps/web`, copie `.env.example` para `.env`.
 4. Instale e rode, cada um em um terminal:
    ```
@@ -71,6 +74,7 @@ São dois projetos da Vercel a partir deste repositório. **Nenhum deploy foi fe
 2. **Variáveis da API** (Settings > Environment Variables, todas obrigatórias, sem valor padrão no código). Use `apps/api/.env.example` como lista. Em produção: `COOKIE_SEGURO=true`, `ORIGEM_PERMITIDA` com o endereço exato do front (sem barra no fim), `AMBIENTE` e `PROJETO_FIREBASE_ESPERADO` do projeto Firebase correspondente. `PORTA_LOCAL` só vale localmente.
 3. **Projeto do front.** Importe o mesmo repositório com **Root Directory** `apps/web` (preset Vite). Não há variável obrigatória: `API_LOCAL_URL` só vale no `npm run dev`.
 4. **Conferir no ar:** entrar com o usuário de teste e confirmar que o cookie `sessao` é gravado e enviado nas chamadas seguintes (o front repassa `/api/*` à API, então o navegador só vê um endereço).
+5. **Limite de tentativas:** no projeto Firebase de cada ambiente, crie a política de TTL em `limitesDeTentativas`, campo `expiraEm`. Depois do deploy, abra um link de convite pelo celular no 4G e pelo computador no Wi-Fi: nos logs da API, os registros `origem_do_limite` das duas redes devem ter `marca` diferente. Se todas as marcas forem iguais, a API está vendo o IP do proxy e não o do cliente, e o limite precisa mudar de lugar.
 
 A primeira implantação de um projeto novo vai direto para produção da Vercel. Antes dela, aponte as variáveis para o projeto Firebase certo: **só o de desenvolvimento existe hoje**. O plano gratuito (Hobby) é para uso pessoal e não comercial.
 
@@ -101,7 +105,7 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 | Datas de vencimento | Texto `AAAA-MM-DD`, no fuso da família |
 | Papéis | Dono apaga e gerencia; editor lança, edita e paga; leitor só vê |
 | Lançamento sem categoria | Permitido; vira "Sem categoria" e o app lembra de classificar |
-| Convite por e-mail | Só com e-mail verificado, usando o envio embutido do Firebase Auth (sem provedor externo) |
+| Convites | Código ou link gerado pelo dono, vale 24 horas e uma pessoa, dá acesso direto. Conta nova só pelo link do convite |
 | Migração de dados da v1 | Não haverá; a v2 começa do zero |
 | Testes automatizados | Fora do escopo por enquanto |
 

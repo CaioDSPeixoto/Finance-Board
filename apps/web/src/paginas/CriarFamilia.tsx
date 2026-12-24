@@ -1,13 +1,13 @@
 import { useState, type FormEvent } from "react";
-import { useCriarFamilia } from "../api/financeiro";
+import { useCriarFamilia, type Familia } from "../api/financeiro";
 
-export function CriarFamilia() {
+export function CriarFamilia({ aoCriar }: { aoCriar: (familia: Familia) => void }) {
   const criar = useCriarFamilia();
   const [nome, setNome] = useState("Casa");
 
   function aoEnviar(evento: FormEvent) {
     evento.preventDefault();
-    criar.mutate({ nome: nome.trim(), fuso: Intl.DateTimeFormat().resolvedOptions().timeZone });
+    criar.mutate({ nome: nome.trim(), fuso: Intl.DateTimeFormat().resolvedOptions().timeZone }, { onSuccess: aoCriar });
   }
 
   return (

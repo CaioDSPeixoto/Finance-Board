@@ -4,6 +4,16 @@ export type PapelNaFamilia = (typeof PAPEIS_NA_FAMILIA)[number];
 export const PAPEIS_QUE_ESCREVEM: readonly PapelNaFamilia[] = ["dono", "editor"];
 export const PAPEIS_QUE_LEEM: readonly PapelNaFamilia[] = PAPEIS_NA_FAMILIA;
 export const PAPEIS_QUE_EXCLUEM: readonly PapelNaFamilia[] = ["dono"];
+export const PAPEIS_QUE_GERENCIAM: readonly PapelNaFamilia[] = ["dono"];
+export const PAPEIS_CONVIDAVEIS = ["editor", "leitor"] as const;
+export type PapelConvidavel = (typeof PAPEIS_CONVIDAVEIS)[number];
+export const HORAS_DE_VALIDADE_DO_CONVITE = 24;
+export const TAMANHO_DO_CODIGO_DE_CONVITE = 12;
+export const LIMITE_DE_TENTATIVAS_PUBLICAS_POR_HORA = 20;
+export const JANELA_DO_LIMITE_PUBLICO_EM_MINUTOS = 60;
+export const LETRAS_DO_CODIGO_DE_CONVITE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const ENTIDADES_DO_HISTORICO = { familia: "familia", fixo: "fixo", membro: "membro" } as const;
+export const TAMANHO_MINIMO_DA_SENHA = 8;
 
 export const TIPOS_DE_LANCAMENTO = ["despesa", "entrada"] as const;
 export type TipoDeLancamento = (typeof TIPOS_DE_LANCAMENTO)[number];

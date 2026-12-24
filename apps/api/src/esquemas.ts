@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-const esquemaUsuario = z
+export const esquemaUsuario = z
   .object({
     uid: z.string(),
     email: z.string(),

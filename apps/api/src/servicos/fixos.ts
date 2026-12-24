@@ -1,6 +1,7 @@
 import { FieldValue, type DocumentData, type DocumentReference, type QueryDocumentSnapshot, type Transaction } from "firebase-admin/firestore";
 import { listarMesesEntre, montarDataNoMes, obterHojeNoFuso, obterMesDaData, somarMeses } from "../dominio/datas.ts";
 import {
+  ENTIDADES_DO_HISTORICO,
   ID_DA_CATEGORIA_SEM_CATEGORIA,
   MESES_GERADOS_A_FRENTE,
   ORIGENS_DE_LANCAMENTO,
@@ -52,7 +53,6 @@ export type AlteracoesDoFixo = {
   diaDoVencimento?: number;
 };
 
-const ENTIDADE_DO_HISTORICO = "fixo";
 const CAMPOS_COPIADOS_PARA_O_LANCAMENTO = ["titulo", "valorCentavos", "valorEstimado", "categoriaId", "contaId"] as const;
 
 export async function listarFixos({ familiaId, uid }: { familiaId: string; uid: string }): Promise<FixoDto[]> {
@@ -106,7 +106,7 @@ export async function criarFixo({
       const gravarLancamentos = await prepararLancamentosDoFixo({ transacao, familiaId, fixoId: fixoRef.id, fixo, meses, uid });
       transacao.set(fixoRef, { ...fixo, geradoAte: meses.at(-1) ?? null, criadoEm: FieldValue.serverTimestamp() });
       gravarLancamentos();
-      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADE_DO_HISTORICO, entidadeId: fixoRef.id, acao: "criado", antes: null, depois: fixo });
+      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.fixo, entidadeId: fixoRef.id, acao: "criado", antes: null, depois: fixo });
       return paraFixoDto({ id: fixoRef.id, dados: fixo, mesAtual });
     },
   });
@@ -166,7 +166,7 @@ export async function editarFixo({
         transacao,
         familiaId,
         uid,
-        entidade: ENTIDADE_DO_HISTORICO,
+        entidade: ENTIDADES_DO_HISTORICO.fixo,
         entidadeId: fixoId,
         acao: "editado",
         antes: Object.fromEntries(Object.keys(mudancas).map((campo) => [campo, dados[campo]])),
@@ -194,7 +194,7 @@ export async function pausarFixo({ familiaId, uid, fixoId }: { familiaId: string
         transacao,
         familiaId,
         uid,
-        entidade: ENTIDADE_DO_HISTORICO,
+        entidade: ENTIDADES_DO_HISTORICO.fixo,
         entidadeId: fixoId,
         acao: "pausado",
         antes: null,
@@ -245,7 +245,7 @@ export async function retomarFixo({
         transacao,
         familiaId,
         uid,
-        entidade: ENTIDADE_DO_HISTORICO,
+        entidade: ENTIDADES_DO_HISTORICO.fixo,
         entidadeId: fixoId,
         acao: reabrir ? "reaberto" : "retomado",
         antes: { pausado: dados.pausado === true, ultimoMes: dados.ultimoMes ?? null },
@@ -290,7 +290,7 @@ export async function encerrarFixo({
         transacao,
         familiaId,
         uid,
-        entidade: ENTIDADE_DO_HISTORICO,
+        entidade: ENTIDADES_DO_HISTORICO.fixo,
         entidadeId: fixoId,
         acao: "encerrado",
         antes: { ultimoMes: dados.ultimoMes ?? null },
@@ -317,7 +317,7 @@ export async function excluirFixo({ familiaId, uid, fixoId }: { familiaId: strin
         transacao,
         familiaId,
         uid,
-        entidade: ENTIDADE_DO_HISTORICO,
+        entidade: ENTIDADES_DO_HISTORICO.fixo,
         entidadeId: fixoId,
         acao: "excluido",
         antes: null,

@@ -1,8 +1,13 @@
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import { criarSessaoComEmailESenha, validarSessao } from "../autenticacao.ts";
+import { esquemaDadosDoCadastro, esquemaRespostaDoCadastro } from "../esquemas-financeiro.ts";
 import { esquemaDadosDeEntrada, esquemaRespostaDeUsuario } from "../esquemas.ts";
 import { obterAutenticacao } from "../firebase.ts";
-import type { AmbienteDaRequisicao } from "../middlewares.ts";
+import { JANELA_DO_LIMITE_PUBLICO_EM_MINUTOS, LIMITE_DE_TENTATIVAS_PUBLICAS_POR_HORA } from "../dominio/tipos.ts";
+import { ErroDeNegocio } from "../erros.ts";
+import { obterOrigemDaRequisicao, type AmbienteDaRequisicao } from "../middlewares.ts";
+import { cadastrarComConvite } from "../servicos/convites.ts";
+import { exigirDentroDoLimite } from "../servicos/limiteDeTentativas.ts";
 import { apagarCookieDeSessao, gravarCookieDeSessao } from "../sessao.ts";
 import { respostaDeErro } from "./comum.ts";
 
@@ -17,6 +22,23 @@ const rotaDeEntrada = createRoute({
     400: respostaDeErro,
     401: respostaDeErro,
     403: respostaDeErro,
+    429: respostaDeErro,
+    502: respostaDeErro,
+  },
+});
+
+const rotaDeCadastro = createRoute({
+  method: "post",
+  path: "/api/auth/cadastrar",
+  tags: ["Autenticação"],
+  summary: "Cria a conta com um convite válido, entra na família do convite e já abre a sessão",
+  request: { body: { required: true, content: { "application/json": { schema: esquemaDadosDoCadastro } } } },
+  responses: {
+    201: { description: "Conta criada", content: { "application/json": { schema: esquemaRespostaDoCadastro } } },
+    400: respostaDeErro,
+    403: respostaDeErro,
+    404: respostaDeErro,
+    409: respostaDeErro,
     429: respostaDeErro,
     502: respostaDeErro,
   },
@@ -58,6 +80,30 @@ export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
     const usuario = await validarSessao({ cookieDeSessao, verificarRevogacao: false });
     gravarCookieDeSessao({ contexto, valor: cookieDeSessao });
     return contexto.json({ usuario }, 200);
+  })
+  .openapi(rotaDeCadastro, async (contexto) => {
+    const { email, senha, codigo } = contexto.req.valid("json");
+    await exigirDentroDoLimite({
+      acao: "convite_publico",
+      origem: obterOrigemDaRequisicao({ cabecalho: (nome) => contexto.req.header(nome) }),
+      maximo: LIMITE_DE_TENTATIVAS_PUBLICAS_POR_HORA,
+      janelaEmMinutos: JANELA_DO_LIMITE_PUBLICO_EM_MINUTOS,
+    });
+    const emailNormalizado = email.toLowerCase();
+    const familia = await cadastrarComConvite({ email: emailNormalizado, senha, codigo });
+    try {
+      const cookieDeSessao = await criarSessaoComEmailESenha({ email: emailNormalizado, senha });
+      const usuario = await validarSessao({ cookieDeSessao, verificarRevogacao: false });
+      gravarCookieDeSessao({ contexto, valor: cookieDeSessao });
+      return contexto.json({ usuario, familia }, 201);
+    } catch (erro) {
+      console.error(JSON.stringify({ nivel: "erro", tipo: "sessao_apos_cadastro", codigo: erro instanceof ErroDeNegocio ? erro.codigo : ((erro as { code?: string }).code ?? (erro as Error).name) }));
+      throw new ErroDeNegocio({
+        codigo: "conta_criada_sem_sessao",
+        mensagem: "Sua conta foi criada e você já está na família. Entre com o seu e-mail e senha.",
+        status: 502,
+      });
+    }
   })
   .openapi(rotaDeSaida, (contexto) => {
     apagarCookieDeSessao(contexto);

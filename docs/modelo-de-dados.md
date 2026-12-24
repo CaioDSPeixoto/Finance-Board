@@ -134,9 +134,12 @@ Pagamento de fatura: uma transferência que, **na mesma transação**, grava `pa
 - `historico`: `entidade`, `entidadeId`, `acao`, `antes`, `depois`, `por`, `em`. Gravado **na mesma transação** da alteração.
 
 ### 3.9 Convites
-Raiz `convites`: `familiaId`, `familiaNome`, `papel`, `areasVisiveis`, `tipo` (`email` ou `codigo`), `email` (minúsculo), `criadoPor`, `status`, `expiraEm`, `respondidoEm`.
-- Um convite pendente por (família, e-mail). Impede convidar quem já é membro. Expira (padrão 7 dias, configurável).
-- Convite por código: o dono aprova. O código é aleatório e fica em `familias.codigoConvite`.
+Raiz `convites/{codigo}` (o código, sem hífen, é o id do documento): `familiaId`, `papel` (`editor` ou `leitor`), `criadoPor`, `criadoEm`, `expiraEm` (24 horas), `usadoEm`, `usadoPor`, `canceladoEm`.
+- O código tem 12 letras e números sem os que confundem (0, O, 1, I, L) e é mostrado como `XXXX-XXXX-XXXX`. O link é `<endereço do app>/convite/<código>`. A API aceita o código com ou sem hífen e em minúsculas.
+- Vale enquanto não foi usado, não foi cancelado e não expirou. Usar o convite cria o membro com o papel do convite, marca `usadoEm` e `usadoPor` na mesma transação, e o código deixa de valer.
+- A consulta do convite (`GET /api/convites/{codigo}`) não exige login, para a tela mostrar o nome da família antes do cadastro. O cadastro (`POST /api/auth/cadastrar`) só aceita um código válido. As duas rotas públicas têm limite de 20 tentativas por hora por origem, contado em `limitesDeTentativas` (a origem é guardada só como HMAC com o segredo `SEGREDO_DO_LIMITE_DE_TENTATIVAS`, e IPv6 conta pelo prefixo /64). Cada contador tem `expiraEm`, e a política de TTL do Firestore apaga os vencidos. Sem cabeçalho de origem, o pedido não é limitado e o log registra o aviso.
+- Se o servidor cair entre criar a conta e usar o convite, a conta fica sem família e o convite continua valendo: a pessoa entra com "Já tenho conta" e usa o mesmo link.
+- Família excluída: `familias.excluidoEm` preenchido, cada documento de `membros` ganha `familiaExcluida: true` (o papel fica guardado e o acesso é barrado em `exigirPapel`), a família sai de `usuarios.familiaIds` de cada membro, os convites ativos são cancelados e o histórico registra a exclusão com os membros. Os dados financeiros continuam no banco.
 
 ## 4. Segurança
 

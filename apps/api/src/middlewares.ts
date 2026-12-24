@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import type { MiddlewareHandler } from "hono";
 import { validarSessao, type UsuarioDaSessao } from "./autenticacao.ts";
 import { obterConfiguracao } from "./configuracao.ts";
@@ -7,7 +8,21 @@ import { obterCookieDeSessao } from "./sessao.ts";
 export type AmbienteDaRequisicao = { Variables: { usuario: UsuarioDaSessao } };
 
 const METODOS_DE_ESCRITA = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const ROTAS_PUBLICAS = new Set(["/api/saude", "/api/auth/entrar", "/api/auth/sair"]);
+const ROTAS_PUBLICAS = new Set(["/api/saude", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar"]);
+const CONSULTA_PUBLICA_DE_CONVITE = /^\/api\/convites\/[A-Za-z0-9-]+$/;
+
+const CABECALHOS_DA_ORIGEM = ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"] as const;
+const GRUPOS_DO_PREFIXO_IPV6 = 4;
+const PREFIXO_DE_IPV4_EM_IPV6 = "::ffff:";
+
+export type OrigemDaRequisicao = { endereco: string; fonte: (typeof CABECALHOS_DA_ORIGEM)[number] };
+
+export function obterOrigemDaRequisicao({ cabecalho }: { cabecalho: (nome: string) => string | undefined }): OrigemDaRequisicao | null {
+  const fonte = CABECALHOS_DA_ORIGEM.find((nome) => cabecalho(nome)?.trim());
+  if (!fonte) return null;
+  const endereco = normalizarEndereco({ endereco: cabecalho(fonte)?.split(",")[0]?.trim() ?? "" });
+  return endereco ? { endereco, fonte } : null;
+}
 
 export const semCacheNoNavegador: MiddlewareHandler = async (contexto, proximo) => {
   await proximo();
@@ -22,7 +37,8 @@ export const exigirOrigemConfiavel: MiddlewareHandler = async (contexto, proximo
 };
 
 export const exigirSessaoExcetoRotasPublicas: MiddlewareHandler<AmbienteDaRequisicao> = async (contexto, proximo) => {
-  if (ROTAS_PUBLICAS.has(contexto.req.path)) {
+  const ehConsultaDeConvite = contexto.req.method === "GET" && CONSULTA_PUBLICA_DE_CONVITE.test(contexto.req.path);
+  if (ROTAS_PUBLICAS.has(contexto.req.path) || ehConsultaDeConvite) {
     await proximo();
     return;
   }
@@ -34,3 +50,21 @@ export const exigirSessaoExcetoRotasPublicas: MiddlewareHandler<AmbienteDaRequis
   contexto.set("usuario", await validarSessao({ cookieDeSessao, verificarRevogacao: true }));
   await proximo();
 };
+
+function normalizarEndereco({ endereco }: { endereco: string }): string {
+  const minusculo = endereco.toLowerCase().replace(/^\[|\](:\d+)?$/g, "");
+  const semPrefixoIpv4 = minusculo.startsWith(PREFIXO_DE_IPV4_EM_IPV6) ? minusculo.slice(PREFIXO_DE_IPV4_EM_IPV6.length) : minusculo;
+  const ipv4SemPorta = semPrefixoIpv4.replace(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/, "$1");
+  if (isIP(ipv4SemPorta) === 4) return ipv4SemPorta;
+  if (isIP(ipv4SemPorta) === 6) return recortarPrefixoIpv6({ endereco: ipv4SemPorta });
+  return "";
+}
+
+function recortarPrefixoIpv6({ endereco }: { endereco: string }): string {
+  const [inicio = "", fim = ""] = endereco.split("::");
+  const gruposDoInicio = inicio ? inicio.split(":") : [];
+  const gruposDoFim = fim ? fim.split(":") : [];
+  const zeros = Array.from({ length: Math.max(0, 8 - gruposDoInicio.length - gruposDoFim.length) }, () => "0");
+  const grupos = endereco.includes("::") ? [...gruposDoInicio, ...zeros, ...gruposDoFim] : gruposDoInicio;
+  return `${grupos.slice(0, GRUPOS_DO_PREFIXO_IPV6).map((grupo) => grupo.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}

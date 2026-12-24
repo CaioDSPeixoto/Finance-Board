@@ -7,7 +7,7 @@ import { FolhaDeLancar } from "./FolhaDeLancar";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
 
-export function Layout({ familia }: { familia: Familia }) {
+export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string) => void }) {
   const clienteDeConsultas = useQueryClient();
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const versaoAnterior = useRef<number | undefined>(undefined);
@@ -46,7 +46,7 @@ export function Layout({ familia }: { familia: Familia }) {
     `flex flex-1 flex-col items-center py-3 text-xs ${isActive ? "text-sky-300" : "text-slate-400"}`;
 
   return (
-    <ProvedorDaFamilia value={{ familia, mostrarAviso: setAviso }}>
+    <ProvedorDaFamilia value={{ familia, mostrarAviso: setAviso, escolherFamilia }}>
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
         <div className="flex-1 pb-24">
           <Outlet />

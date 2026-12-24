@@ -12,7 +12,7 @@ export async function exigirPapel({
   papeisPermitidos: readonly PapelNaFamilia[];
 }): Promise<PapelNaFamilia> {
   const membro = await obterBanco().doc(`familias/${familiaId}/membros/${uid}`).get();
-  if (!membro.exists) {
+  if (!membro.exists || membro.data()?.familiaExcluida === true) {
     throw new ErroDeNegocio({ codigo: "familia_nao_encontrada", mensagem: "Família não encontrada.", status: 404 });
   }
 

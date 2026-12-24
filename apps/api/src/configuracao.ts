@@ -5,6 +5,7 @@ export type Configuracao = {
   projetoFirebaseEsperado: string;
   contaDeServicoBase64: string;
   chaveWebFirebase: string;
+  segredoDoLimiteDeTentativas: string;
   origemPermitida: string;
   sessaoDuracaoSegundos: number;
   cookieSeguro: boolean;
@@ -12,6 +13,7 @@ export type Configuracao = {
 
 const DURACAO_MAXIMA_DA_SESSAO_EM_DIAS = 14;
 const SEGUNDOS_POR_DIA = 24 * 60 * 60;
+const TAMANHO_MINIMO_DO_SEGREDO = 32;
 
 let configuracaoEmCache: Configuracao | null = null;
 
@@ -44,6 +46,7 @@ function montarConfiguracaoDoAmbiente(): Configuracao {
     projetoFirebaseEsperado: obterVariavelObrigatoria("PROJETO_FIREBASE_ESPERADO"),
     contaDeServicoBase64: obterVariavelObrigatoria("FIREBASE_SERVICE_ACCOUNT_KEY_BASE64"),
     chaveWebFirebase: obterVariavelObrigatoria("FIREBASE_WEB_API_KEY"),
+    segredoDoLimiteDeTentativas: validarSegredo({ segredo: obterVariavelObrigatoria("SEGREDO_DO_LIMITE_DE_TENTATIVAS") }),
     origemPermitida: validarOrigemPermitida({ origem: obterVariavelObrigatoria("ORIGEM_PERMITIDA"), ambiente }),
     sessaoDuracaoSegundos: sessaoDuracaoDias * SEGUNDOS_POR_DIA,
     cookieSeguro: cookieSeguro === "true",
@@ -66,6 +69,12 @@ function validarOrigemPermitida({ origem, ambiente }: { origem: string; ambiente
   return origem;
 }
 
+function validarSegredo({ segredo }: { segredo: string }): string {
+  if (segredo.length < TAMANHO_MINIMO_DO_SEGREDO) {
+    throw new ErroDeConfiguracao(`SEGREDO_DO_LIMITE_DE_TENTATIVAS deve ter pelo menos ${TAMANHO_MINIMO_DO_SEGREDO} caracteres.`);
+  }
+  return segredo;
+}
 function obterVariavelObrigatoria(nome: string): string {
   const valor = process.env[nome]?.trim();
   if (!valor) throw new ErroDeConfiguracao(`Variável de ambiente ausente: ${nome}`);

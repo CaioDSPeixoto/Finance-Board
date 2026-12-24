@@ -42,12 +42,12 @@ Celular / computador
 
 ## 3. Autenticação
 
-Os usuários são os do Firebase Auth do projeto da v2 (e-mail e senha), criados à mão no console. Não há cadastro pela tela por enquanto. **Só o back-end conversa com o Firebase Auth**.
+Os usuários são os do Firebase Auth do projeto da v2 (e-mail e senha). O primeiro foi criado à mão no console; os demais entram pelo link de um convite, que é o único caminho de cadastro. **Só o back-end conversa com o Firebase Auth**.
 
 | Fluxo | Como funciona |
 |---|---|
 | **Entrar** | `POST /api/auth/entrar` com e-mail e senha. O back-end chama a API REST do Firebase Auth (login por e-mail e senha) usando a chave web guardada **só no servidor**, valida o resultado, cria um **cookie de sessão** e devolve só os dados do usuário. A senha não é guardada |
-| **Cadastrar** | `POST /api/auth/cadastrar`. Cria o usuário no Firebase Auth e envia o e-mail de verificação. **Planejado, ainda não implementado** |
+| **Cadastrar** | `POST /api/auth/cadastrar` com e-mail, senha e o código de um convite válido. Cria o usuário no Firebase Auth, coloca na família do convite e já abre a sessão. Sem convite válido, não há cadastro |
 | **Sair** | `POST /api/auth/sair` apaga o cookie e revoga a sessão. `POST /api/auth/sair-em-todos` revoga as sessões de todos os aparelhos |
 | **Esqueci a senha** | `POST /api/auth/redefinir-senha`. O back-end pede ao Firebase o e-mail de redefinição. **Planejado, ainda não implementado** |
 | **Quem sou eu** | `GET /api/eu`. Devolve usuário, famílias, papel e áreas visíveis |

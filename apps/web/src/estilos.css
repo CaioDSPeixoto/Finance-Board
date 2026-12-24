@@ -20,7 +20,8 @@ body {
     font-size: 16px;
   }
 
-  button {
+  button,
+  select {
     min-height: 44px;
   }
 
