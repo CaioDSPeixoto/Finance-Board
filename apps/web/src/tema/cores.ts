@@ -1,3 +1,5 @@
+import { montarCores } from "./temas";
+
 export type Cores = {
   fundo: string;
   fundoProfundo: string;
@@ -21,34 +23,11 @@ export type Cores = {
   perigoForte: string;
   perigoFundo: string;
   textoSobrePerigo: string;
+  textoDoAlerta: string;
   sobreposicao: string;
 };
 
-export const CORES_PADRAO: Cores = {
-  fundo: "#0b1220",
-  fundoProfundo: "#070c16",
-  superficie: "#131d2f",
-  superficieAlta: "#1d2a40",
-  borda: "#26354f",
-  bordaDoCampo: "#5a6d8c",
-  texto: "#eef2f8",
-  textoSuave: "#a3b1c6",
-  textoApagado: "#8d9bb2",
-  destaque: "#2f6fe4",
-  destaqueClaro: "#9cc0ff",
-  destaqueFundo: "#16284a",
-  textoSobreDestaque: "#ffffff",
-  foco: "#9cc0ff",
-  sucesso: "#4ade9a",
-  sucessoFundo: "#0f2e24",
-  aviso: "#fbbf47",
-  avisoFundo: "#33270d",
-  perigo: "#ff8a8a",
-  perigoForte: "#c42634",
-  perigoFundo: "#3b1218",
-  textoSobrePerigo: "#ffe4e6",
-  sobreposicao: "rgb(3 6 12 / 0.72)",
-};
+export const CORES_PADRAO: Cores = montarCores({ tema: "escuro", corDeDestaque: "azul" });
 
 export function aplicarCores({ cores }: { cores: Cores }): void {
   const raiz = document.documentElement;

@@ -60,6 +60,9 @@ Pré-requisitos: Node 24 e um projeto Firebase **de desenvolvimento** com Authen
    - `FIREBASE_WEB_API_KEY`: a chave de API da Web do projeto (restrita por API, não por referenciador HTTP).
    - `PROJETO_FIREBASE_ESPERADO`: o ID do projeto; a API se recusa a iniciar se a chave for de outro projeto.
    - `SEGREDO_DO_LIMITE_DE_TENTATIVAS`: texto aleatório de pelo menos 32 caracteres, diferente em cada ambiente (por exemplo, `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`). Protege a origem guardada no limite de tentativas.
+   - `SEGREDO_DAS_CHAVES_DA_SESSAO`: texto aleatório de pelo menos 32 caracteres, diferente em cada ambiente (gere como o de cima). Tranca a chave da pessoa dentro do cookie da sessão. Trocar o valor obriga todo mundo a entrar de novo.
+   - `SEGREDO_DA_RECUPERACAO`: outro texto aleatório de pelo menos 32 caracteres, diferente dos dois de cima. Entra na trava da recuperação pelo nome da mãe ou do pai. **Nunca troque nem perca este valor**, senão ninguém recupera a conta.
+   - `ADMINISTRADORES_DO_SISTEMA`: e-mails dos administradores, separados por ponto e vírgula (`a@x.com;b@y.com`). Eles veem todos os usuários, dão a permissão de convidar e bloqueiam contas. Esses e-mails não podem ser cadastrados por convite, então cada administrador precisa ter a conta antes de entrar na lista.
 3. Em `apps/web`, copie `.env.example` para `.env`.
 4. Instale e rode, cada um em um terminal:
    ```
@@ -112,6 +115,8 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 | Convites | Código ou link gerado pelo dono, vale 24 horas e uma pessoa, dá acesso direto. Conta nova só pelo link ou pelo código de um convite válido |
 | Migração de dados da v1 | Não haverá; a v2 começa do zero |
 | Testes automatizados | Fora do escopo por enquanto |
+| Criptografia | Valores, nomes, descrições e o antes e depois do histórico ficam cifrados no banco com a chave de cada família. Só quem é membro abre os dados, durante a sessão. Quem esquecer a senha e não tiver configurado a recuperação, ou esquecer também o nome da mãe ou do pai, perde os dados |
+| Administradores | E-mails em `ADMINISTRADORES_DO_SISTEMA`. Veem todas as contas, dão a permissão de convidar e bloqueiam contas. Só com o banco não leem os dados das famílias. Quem controla o banco e as variáveis de ambiente e sabe o nome da mãe ou do pai de alguém consegue abrir os dados dessa pessoa |
 
 ## Perguntas em aberto
 

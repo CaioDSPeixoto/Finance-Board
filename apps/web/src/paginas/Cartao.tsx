@@ -28,6 +28,7 @@ import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { obterMensagemDeErro, useTextos } from "../textos";
 import { deslocarMes, formatarDataCurta, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 
 const MODOS_DE_PAGAMENTO: readonly ModoDePagamentoDaFatura[] = ["total", "parcial"];
 
@@ -122,7 +123,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className={classes.textoSuave}>{fatura.abertoCentavos > 0 ? textos.cartoes.emAberto : textos.cartoes.total}</p>
-            <p className={classes.valorGrande}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</p>
+            <p className={classes.valorGrande}><ValorProtegido>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</ValorProtegido></p>
           </div>
           <span className={`text-right ${classes.textoPequenoSuave}`}>
             <span className="block">{textos.cartoes.fechaEm(formatarDataCurta({ data: fatura.fechamento }))}</span>
@@ -132,12 +133,12 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
         </div>
         {fatura.pagoCentavos > 0 && (
           <p className={classes.textoPequenoSuave}>
-            {textos.cartoes.total} {formatarCentavos(fatura.totalCentavos)}
+            {textos.cartoes.total} <ValorProtegido>{formatarCentavos(fatura.totalCentavos)}</ValorProtegido>
             {textos.formato.separador}
-            {textos.cartoes.pago} {formatarCentavos(fatura.pagoCentavos)}
+            {textos.cartoes.pago} <ValorProtegido>{formatarCentavos(fatura.pagoCentavos)}</ValorProtegido>
           </p>
         )}
-        {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</p>}
+        {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}><ValorProtegido>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</ValorProtegido></p>}
         {podePagar && !pagando && (
           <button type="button" onClick={() => setPagando(true)} className={`${classes.botaoPrimario} h-12`}>
             <Icone nome="confirmar" />
@@ -185,7 +186,7 @@ function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cart
       </span>
       <span className={`shrink-0 font-semibold ${ehCredito ? classes.valorDeEntrada : classes.valorDeSaida}`}>
         {ehCredito ? textos.formato.sinalDeEntrada : ""}
-        {formatarCentavos(item.valorCentavos)}
+        <ValorProtegido>{formatarCentavos(item.valorCentavos)}</ValorProtegido>
       </span>
     </>
   );
@@ -232,7 +233,7 @@ function Pagamentos({ cartaoId, mes, pagamentos }: { cartaoId: string; mes: stri
         {pagamentos.map((pagamento) => (
           <li key={pagamento.id} className={`${classes.itemDeLista} flex items-center justify-between gap-3 p-4`}>
             <span className="min-w-0">
-              <span className={`block font-medium ${pagamento.estornado ? "text-texto-apagado line-through" : ""}`}>{formatarCentavos(pagamento.valorCentavos)}</span>
+              <span className={`block font-medium ${pagamento.estornado ? "text-texto-apagado line-through" : ""}`}><ValorProtegido>{formatarCentavos(pagamento.valorCentavos)}</ValorProtegido></span>
               <span className={`block ${classes.textoPequenoSuave}`}>
                 {formatarDataCurta({ data: pagamento.data })}
                 {pagamento.estornado && `${textos.formato.separador}${textos.cartoes.estornado}`}
@@ -286,6 +287,10 @@ function FormularioDePagamento({
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
   const valorValido = valorCentavos > 0 && (modo === "total" || valorCentavos < abertoCentavos);
   const diferencaCentavos = modo === "total" ? valorCentavos - abertoCentavos : 0;
+  const perguntaSeLiberaLimite = diferencaCentavos > 0 && cartao.limiteJaUsadoCentavos > 0;
+  const [excedenteLiberaLimite, setExcedenteLiberaLimite] = useState(true);
+  const liberadoCentavos = perguntaSeLiberaLimite && excedenteLiberaLimite ? Math.min(diferencaCentavos, cartao.limiteJaUsadoCentavos) : 0;
+  const jurosPrevistosCentavos = Math.max(0, diferencaCentavos - liberadoCentavos);
 
   useEffect(() => {
     if (modo === "total") setValorCentavos(abertoCentavos);
@@ -294,18 +299,20 @@ function FormularioDePagamento({
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
     pagar.mutate(
-      { cartaoId: cartao.id, mes, dados: { valorCentavos, data: hoje, contaId: contaId || null, modo }, chaveDeIdempotencia },
+      { cartaoId: cartao.id, mes, dados: { valorCentavos, data: hoje, contaId: contaId || null, modo, excedenteLiberaLimite: perguntaSeLiberaLimite && excedenteLiberaLimite }, chaveDeIdempotencia },
       {
         onSuccess: (resultado) => {
           const texto =
-            resultado.roladoCentavos > 0
+            resultado.liberadoCentavos > 0
+              ? textos.cartoes.limiteLiberado(formatarCentavos(resultado.liberadoCentavos))
+              : resultado.roladoCentavos > 0
               ? textos.cartoes.restanteRegistrado(formatarCentavos(resultado.roladoCentavos))
               : resultado.jurosCentavos > 0
                 ? textos.cartoes.jurosRegistrados(formatarCentavos(resultado.jurosCentavos))
                 : resultado.creditoCentavos > 0
                   ? textos.cartoes.creditoRegistrado(formatarCentavos(resultado.creditoCentavos))
                   : textos.cartoes.faturaPaga;
-          mostrarAviso({ texto });
+          mostrarAviso({ texto, comValor: texto !== textos.cartoes.faturaPaga });
           aoTerminar();
         },
       },
@@ -332,8 +339,24 @@ function FormularioDePagamento({
         <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
       </label>
       <p className={classes.textoPequenoSuave}>{modo === "total" ? textos.cartoes.explicacaoDoTotal : textos.cartoes.explicacaoDoParcial}</p>
-      {diferencaCentavos > 0 && <p className={classes.situacaoAtencao}>{textos.cartoes.previaDeJuros(formatarCentavos(diferencaCentavos))}</p>}
-      {diferencaCentavos < 0 && <p className={classes.situacaoAtencao}>{textos.cartoes.previaDeCredito(formatarCentavos(-diferencaCentavos))}</p>}
+      {perguntaSeLiberaLimite && (
+        <fieldset className={`${classes.cartaoCompacto} flex flex-col gap-2`}>
+          <legend className={`mb-1 ${classes.rotuloDeCampo}`}>
+            <ValorProtegido>{textos.cartoes.perguntaDoExcedente(formatarCentavos(diferencaCentavos))}</ValorProtegido>
+          </legend>
+          <label className="flex items-center gap-3">
+            <input type="radio" name="excedente" checked={excedenteLiberaLimite} onChange={() => setExcedenteLiberaLimite(true)} />
+            <ValorProtegido>{textos.cartoes.excedenteLiberaLimite(formatarCentavos(cartao.limiteJaUsadoCentavos))}</ValorProtegido>
+          </label>
+          <label className="flex items-center gap-3">
+            <input type="radio" name="excedente" checked={!excedenteLiberaLimite} onChange={() => setExcedenteLiberaLimite(false)} />
+            {textos.cartoes.excedenteEhJuros}
+          </label>
+        </fieldset>
+      )}
+      {liberadoCentavos > 0 && <p className={classes.situacaoAtencao}><ValorProtegido>{textos.cartoes.previaDeLimiteLiberado(formatarCentavos(liberadoCentavos))}</ValorProtegido></p>}
+      {jurosPrevistosCentavos > 0 && <p className={classes.situacaoAtencao}><ValorProtegido>{textos.cartoes.previaDeJuros(formatarCentavos(jurosPrevistosCentavos))}</ValorProtegido></p>}
+      {diferencaCentavos < 0 && <p className={classes.situacaoAtencao}><ValorProtegido>{textos.cartoes.previaDeCredito(formatarCentavos(-diferencaCentavos))}</ValorProtegido></p>}
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
       <div className="flex gap-2">
@@ -358,12 +381,24 @@ function FormularioDeEdicao({ cartao, aoTerminar }: { cartao: DadosDoCartao; aoT
   const [emissor, setEmissor] = useState<Emissor>(cartao.emissor);
   const [bandeira, setBandeira] = useState<Bandeira>(cartao.bandeira);
   const [limiteCentavos, setLimiteCentavos] = useState(cartao.limiteCentavos);
+  const [limiteJaUsadoCentavos, setLimiteJaUsadoCentavos] = useState(cartao.limiteJaUsadoCentavos);
   const [contaId, setContaId] = useState(cartao.contaId ?? "");
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
     editar.mutate(
-      { cartaoId: cartao.id, alteracoes: { nome: nome.trim(), titular: titular.trim(), emissor, bandeira, limiteCentavos, contaId: contaId || null } },
+      {
+        cartaoId: cartao.id,
+        alteracoes: {
+          nome: nome.trim(),
+          titular: titular.trim(),
+          emissor,
+          bandeira,
+          limiteCentavos,
+          ...(limiteJaUsadoCentavos === cartao.limiteJaUsadoCentavos ? {} : { limiteJaUsadoCentavos }),
+          contaId: contaId || null,
+        },
+      },
       { onSuccess: aoTerminar },
     );
   }
@@ -391,10 +426,15 @@ function FormularioDeEdicao({ cartao, aoTerminar }: { cartao: DadosDoCartao; aoT
         {textos.cartoes.limite}
         <CampoDeValor centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
       </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.limiteJaUsado}
+        <CampoDeValor centavos={limiteJaUsadoCentavos} aoMudar={setLimiteJaUsadoCentavos} tamanho="normal" />
+      </label>
+      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.cartoes.explicacaoDoLimiteJaUsado}</p>
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       {editar.error && <EstadoDeErro mensagem={editar.error.message} />}
       <div className="flex gap-2">
-        <button type="submit" disabled={editar.isPending || !nome.trim() || !titular.trim() || limiteCentavos <= 0} className={`${classes.botaoPrimario} flex-1`}>
+        <button type="submit" disabled={editar.isPending || !nome.trim() || !titular.trim() || limiteCentavos <= 0 || limiteJaUsadoCentavos > limiteCentavos} className={`${classes.botaoPrimario} flex-1`}>
           {editar.isPending ? textos.geral.salvando : textos.geral.salvar}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
 import { Icone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
@@ -9,11 +10,19 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { deslocarMes, formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 
+const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export function Lancamentos() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
-  const [mes, setMes] = useState(mesAtual);
+  const [parametros] = useSearchParams();
+  const mesDoEndereco = parametros.get("mes");
+  const mesValidoDoEndereco = mesDoEndereco && PADRAO_DE_MES.test(mesDoEndereco) ? mesDoEndereco : null;
+  const [mes, setMes] = useState(mesValidoDoEndereco ?? mesAtual);
+  useEffect(() => {
+    if (mesValidoDoEndereco) setMes(mesValidoDoEndereco);
+  }, [mesValidoDoEndereco]);
   const lancamentos = useLancamentos({ familiaId: familia.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });

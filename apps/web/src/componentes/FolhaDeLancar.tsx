@@ -143,6 +143,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
       if (jaPago) await pagar.mutateAsync({ lancamentoId: lancamento.id, data: hoje, contaId: contaId || undefined, chaveDeIdempotencia: chaveDoPagamento });
       mostrarAviso({
         texto: (tipo === "entrada" ? textos.folha.entradaLancada : textos.folha.gastoLancado)(formatarCentavos(centavos)),
+        comValor: true,
         aoDesfazer:
           familia.papel === "dono"
             ? async () => {
@@ -163,6 +164,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     const compraId = itens[0]?.compraId;
     mostrarAviso({
       texto: textos.folha.compraLancada(formatarCentavos(centavos), cartaoEscolhido?.nome ?? ""),
+      comValor: true,
       aoDesfazer: familia.papel === "dono" && compraId ? () => excluirCompra.mutateAsync({ cartaoId, compraId }) : undefined,
     });
     aoFechar();

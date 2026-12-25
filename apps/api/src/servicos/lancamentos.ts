@@ -1,7 +1,9 @@
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { obterIntervaloDoMes } from "../dominio/datas.ts";
 import {
+  ACOES_DO_HISTORICO_DO_LANCAMENTO,
   CONTA_PADRAO,
+  ENTIDADES_DO_HISTORICO,
   ID_DA_CATEGORIA_SEM_CATEGORIA,
   ID_DA_CONTA_PADRAO,
   PAPEIS_QUE_ESCREVEM,
@@ -14,6 +16,7 @@ import {
 import { ErroDeNegocio } from "../erros.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
+import { lerParaSomar } from "./somasNaTransacao.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
@@ -163,6 +166,7 @@ export async function editarLancamento({
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
   const atual = await lerLancamento({ referencia: lancamentoRef });
   recusarItemDeCartao({ dados: atual });
+  if (atual.metaId && (alteracoes.valorCentavos !== undefined || alteracoes.categoriaId !== undefined)) recusarItemDeMeta();
   await validarReferencias({
     familiaId,
     tipo: atual.tipo,
@@ -288,6 +292,12 @@ export async function pagarLancamento({
       const sentido = dados.tipo === "entrada" ? 1 : -1;
       const novoPago = dados.pagoCentavos + valorDoPagamento;
       const quitado = novoPago >= valorDoLancamento;
+      const contaDoPagamentoRef = banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`);
+      const contaDestinoRef = contaDestinoId ? banco.doc(`familias/${familiaId}/contas/${contaDestinoId}`) : null;
+      const somas = await lerParaSomar({ transacao, referencias: contaDestinoRef ? [contaDoPagamentoRef, contaDestinoRef] : [contaDoPagamentoRef] });
+      somas.somar({ referencia: contaDoPagamentoRef, deltas: { efeitosAcumuladosCentavos: sentido * valorDoPagamento }, dadosSeNaoExistir: contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined });
+      if (contaDestinoRef) somas.somar({ referencia: contaDestinoRef, deltas: { efeitosAcumuladosCentavos: valorDoPagamento } });
+      somas.gravar();
       transacao.set(pagamentoRef, {
         lancamentoId,
         tipo: "pagamento",
@@ -300,17 +310,6 @@ export async function pagarLancamento({
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      transacao.set(
-        banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`),
-        {
-          ...(contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : {}),
-          efeitosAcumuladosCentavos: FieldValue.increment(sentido * valorDoPagamento),
-        },
-        { merge: true },
-      );
-      if (contaDestinoId) {
-        transacao.update(banco.doc(`familias/${familiaId}/contas/${contaDestinoId}`), { efeitosAcumuladosCentavos: FieldValue.increment(valorDoPagamento) });
-      }
       const valorConfirmado = {
         ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
         ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
@@ -374,18 +373,14 @@ export async function estornarPagamento({
 
       const valorEstornado = dadosDoPagamento.valorCentavos as number;
       const novoPago = dados.pagoCentavos - valorEstornado;
+      const contaRef = dadosDoPagamento.contaId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`) : null;
+      const contaDestinoRef = dadosDoPagamento.contaDestinoId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaDestinoId}`) : null;
+      const somas = await lerParaSomar({ transacao, referencias: [contaRef, contaDestinoRef].filter((referencia) => referencia !== null) });
+      if (contaRef) somas.somar({ referencia: contaRef, deltas: { efeitosAcumuladosCentavos: -(dadosDoPagamento.efeitoNoSaldoCentavos as number) } });
+      if (contaDestinoRef) somas.somar({ referencia: contaDestinoRef, deltas: { efeitosAcumuladosCentavos: -valorEstornado } });
+      somas.gravar();
 
       transacao.update(pagamentoRef, { estornado: true });
-      if (dadosDoPagamento.contaId) {
-        transacao.update(banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`), {
-          efeitosAcumuladosCentavos: FieldValue.increment(-(dadosDoPagamento.efeitoNoSaldoCentavos as number)),
-        });
-      }
-      if (dadosDoPagamento.contaDestinoId) {
-        transacao.update(banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaDestinoId}`), {
-          efeitosAcumuladosCentavos: FieldValue.increment(-valorEstornado),
-        });
-      }
       transacao.set(estornoRef, {
         lancamentoId,
         tipo: "estorno",
@@ -437,6 +432,7 @@ export async function adiarLancamento({
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       recusarItemDeCartao({ dados });
+      if (dados.metaId) recusarItemDeMeta();
       if (dados.quitado) {
         throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Um lançamento quitado não pode ser adiado.", status: 409 });
       }
@@ -446,9 +442,9 @@ export async function adiarLancamento({
         transacao,
         familiaId,
         uid,
-        entidade: "lancamento",
+        entidade: ENTIDADES_DO_HISTORICO.lancamento,
         entidadeId: lancamentoId,
-        acao: "adiado",
+        acao: ACOES_DO_HISTORICO_DO_LANCAMENTO.adiado,
         antes: { vencimento: dados.vencimento },
         depois: { vencimento },
       });
@@ -466,7 +462,7 @@ export async function excluirLancamento({
   uid: string;
   lancamentoId: string;
 }): Promise<void> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_EXCLUEM });
+  const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
 
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
 
@@ -476,6 +472,10 @@ export async function excluirLancamento({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
+      const pulandoOMesDaMeta = Boolean(dados.metaId);
+      if (!pulandoOMesDaMeta && !PAPEIS_QUE_EXCLUEM.includes(papel)) {
+        throw new ErroDeNegocio({ codigo: "sem_permissao", mensagem: "Você não tem permissão para esta ação.", status: 403 });
+      }
       recusarItemDeCartao({ dados });
       if (dados.pagoCentavos > 0) {
         throw new ErroDeNegocio({
@@ -486,7 +486,7 @@ export async function excluirLancamento({
       }
 
       transacao.update(lancamentoRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
-      registrarHistorico({ transacao, familiaId, uid, entidade: "lancamento", entidadeId: lancamentoId, acao: "excluido", antes: null, depois: null });
+      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.lancamento, entidadeId: lancamentoId, acao: ACOES_DO_HISTORICO_DO_LANCAMENTO.excluido, antes: null, depois: null });
     },
   });
 }
@@ -603,6 +603,14 @@ function recusarItemDeCartao({ dados }: { dados: DocumentData }): void {
   if (dados.cartaoId) {
     throw new ErroDeNegocio({ codigo: "item_do_cartao", mensagem: "Compras no cartão são mudadas pela fatura do cartão.", status: 409 });
   }
+}
+
+function recusarItemDeMeta(): never {
+  throw new ErroDeNegocio({
+    codigo: "lancamento_da_meta",
+    mensagem: "O valor e o mês do lançamento da meta são definidos pela meta. Ajuste a meta ou guarde o quanto quiser.",
+    status: 409,
+  });
 }
 
 function recortarCampos({ dados, campos }: { dados: DocumentData; campos: string[] }): Record<string, unknown> {

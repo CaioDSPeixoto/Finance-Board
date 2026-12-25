@@ -4,10 +4,11 @@ import { useNotificacoes, type Notificacao } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { formatarDataCurta, obterHojeNoFuso } from "../utilidades/datas";
+import { formatarDataCurta, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { guardarNotificacoesVistas, lerNotificacoesVistas } from "../utilidades/notificacoesVistas";
 import { Icone, type NomeDoIcone } from "./Icone";
+import { ValorProtegido } from "./ValorProtegido";
 import { EstadoDeErro, EstadoVazio, EsqueletoDeLista, IconeEmCirculo, type TomVisual } from "./Visual";
 
 type TipoDeNotificacao = Notificacao["tipo"];
@@ -18,6 +19,8 @@ const VISUAL_DO_TIPO: Record<TipoDeNotificacao, { icone: NomeDoIcone; tom: TomVi
   limiteAlto: { icone: "grafico", tom: "aviso" },
   contaVencendo: { icone: "calendario", tom: "aviso" },
   faturaVencendo: { icone: "cartoes", tom: "aviso" },
+  lancamentoAdiado: { icone: "relogio", tom: "neutro" },
+  lancamentoExcluido: { icone: "lixeira", tom: "neutro" },
 };
 
 export function SinoDeNotificacoes() {
@@ -121,15 +124,15 @@ function ItemDeNotificacao({ notificacao, aoAbrir }: { notificacao: Notificacao;
   const valor = formatarCentavos(notificacao.valorCentavos);
   const destino = notificacao.cartaoId
     ? `/cartoes/${notificacao.cartaoId}${notificacao.mes ? `?mes=${notificacao.mes}` : ""}`
-    : "/lancamentos";
+    : `/lancamentos?mes=${obterMesDaData({ data: notificacao.data })}`;
   const { titulo, detalhe } = montarTexto({ notificacao, textos, hoje, data, valor });
   return (
     <li>
       <Link to={destino} onClick={aoAbrir} className={classes.linhaClicavel}>
         <IconeEmCirculo icone={visual.icone} tom={visual.tom} tamanho="pequeno" />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{titulo}</span>
-          <span className={`block ${classes.textoPequenoSuave}`}>{detalhe}</span>
+          <span className="block font-medium"><ValorProtegido>{titulo}</ValorProtegido></span>
+          <span className={`block ${classes.textoPequenoSuave}`}><ValorProtegido>{detalhe}</ValorProtegido></span>
         </span>
         <span className="text-texto-apagado">
           <Icone nome="seguir" tamanho={18} />
@@ -154,6 +157,10 @@ function montarTexto({
 }): { titulo: string; detalhe: string } {
   const venceHoje = notificacao.data === hoje;
   switch (notificacao.tipo) {
+    case "lancamentoAdiado":
+      return { titulo: textos.notificacoes.lancamentoAdiado({ conta: notificacao.titulo }), detalhe: textos.notificacoes.adiadoPara({ data, valor }) };
+    case "lancamentoExcluido":
+      return { titulo: textos.notificacoes.lancamentoExcluido({ conta: notificacao.titulo }), detalhe: textos.notificacoes.excluidoDe({ data, valor }) };
     case "contaAtrasada":
       return { titulo: textos.notificacoes.contaAtrasada({ conta: notificacao.titulo }), detalhe: textos.notificacoes.venceuEm({ data, valor }) };
     case "contaVencendo":

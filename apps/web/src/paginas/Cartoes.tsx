@@ -14,6 +14,7 @@ import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { useTextos } from "../textos";
 import { formatarDataCurta } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 
 const DIA_DE_FECHAMENTO_SUGERIDO = 25;
 const DIA_DE_VENCIMENTO_SUGERIDO = 5;
@@ -73,7 +74,7 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
           <span className="flex items-end justify-between gap-3">
             <span>
               <span className="block text-xs opacity-80">{rotulo}</span>
-              <span className={`block ${classes.valorMedio}`}>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</span>
+              <span className={`block ${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</ValorProtegido></span>
             </span>
             <span className="flex flex-col items-end gap-1 text-xs">
               <span className="opacity-80">{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
@@ -105,6 +106,8 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
   const [bandeira, setBandeira] = useState<Bandeira>("mastercard");
   const nomeSugerido = emissor === "outro" ? "" : textos.cartoes.emissores[emissor];
   const [limiteCentavos, setLimiteCentavos] = useState(0);
+  const [disponivelInformado, setDisponivelInformado] = useState<number | null>(null);
+  const disponivelCentavos = disponivelInformado ?? limiteCentavos;
   const [diaDeFechamento, setDiaDeFechamento] = useState(DIA_DE_FECHAMENTO_SUGERIDO);
   const [diaDeVencimento, setDiaDeVencimento] = useState(DIA_DE_VENCIMENTO_SUGERIDO);
   const [contaId, setContaId] = useState("");
@@ -119,6 +122,7 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
         emissor,
         bandeira,
         limiteCentavos,
+        limiteJaUsadoCentavos: limiteCentavos - disponivelCentavos,
         diaDeFechamento,
         diaDeVencimento,
         contaId: contaId || undefined,
@@ -151,6 +155,12 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
         {textos.cartoes.limite}
         <CampoDeValor centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
       </label>
+      <label className={classes.rotuloDeCampo}>
+        {textos.cartoes.disponivelHoje}
+        <CampoDeValor centavos={disponivelCentavos} aoMudar={setDisponivelInformado} tamanho="normal" />
+      </label>
+      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.cartoes.explicacaoDoDisponivelHoje}</p>
+      {disponivelCentavos > limiteCentavos && <EstadoDeErro mensagem={textos.cartoes.disponivelAcimaDoLimite} />}
       <div className="flex flex-wrap gap-3 text-sm">
         <CampoDeDia rotulo={textos.cartoes.diaDeFechamento} valor={diaDeFechamento} aoMudar={setDiaDeFechamento} />
         <CampoDeDia rotulo={textos.cartoes.diaDeVencimento} valor={diaDeVencimento} aoMudar={setDiaDeVencimento} />
@@ -159,7 +169,7 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
-        <button type="submit" disabled={criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
+        <button type="submit" disabled={criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || disponivelCentavos > limiteCentavos || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
           {criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>

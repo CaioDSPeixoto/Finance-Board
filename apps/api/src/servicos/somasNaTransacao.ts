@@ -1,0 +1,38 @@
+import type { DocumentData, DocumentReference, DocumentSnapshot, Transaction } from "firebase-admin/firestore";
+
+type SomaPendente = { documento: DocumentSnapshot; deltas: Record<string, number>; dadosSeNaoExistir: DocumentData | null };
+
+export type SomasNaTransacao = {
+  somar: (soma: { referencia: DocumentReference; deltas: Record<string, number>; dadosSeNaoExistir?: DocumentData }) => void;
+  gravar: () => void;
+};
+
+/**
+ * Substitui o incremento do Firestore, que não funciona em campo cifrado: lê os documentos agora e grava os totais no fim.
+ * Precisa ser chamado depois das outras leituras e antes de qualquer escrita da transação.
+ */
+export async function lerParaSomar({ transacao, referencias }: { transacao: Transaction; referencias: DocumentReference[] }): Promise<SomasNaTransacao> {
+  const unicas = [...new Map(referencias.map((referencia) => [referencia.path, referencia])).values()];
+  const documentos = new Map((await Promise.all(unicas.map((referencia) => transacao.get(referencia)))).map((documento) => [documento.ref.path, documento]));
+  const pendentes = new Map<string, SomaPendente>();
+  return {
+    somar: ({ referencia, deltas, dadosSeNaoExistir }) => {
+      const documento = documentos.get(referencia.path);
+      if (!documento) throw new Error(`Documento não lido antes de somar: ${referencia.path}`);
+      const pendente = pendentes.get(referencia.path) ?? { documento, deltas: {}, dadosSeNaoExistir: null };
+      for (const [campo, delta] of Object.entries(deltas)) pendente.deltas[campo] = (pendente.deltas[campo] ?? 0) + delta;
+      pendente.dadosSeNaoExistir ??= dadosSeNaoExistir ?? null;
+      pendentes.set(referencia.path, pendente);
+    },
+    gravar: () => {
+      for (const { documento, deltas, dadosSeNaoExistir } of pendentes.values()) {
+        const atuais = documento.data() ?? {};
+        const totais = Object.fromEntries(Object.entries(deltas).map(([campo, delta]) => [campo, ((atuais[campo] as number | undefined) ?? 0) + delta]));
+        if (documento.exists) transacao.update(documento.ref, totais);
+        else if (dadosSeNaoExistir) transacao.set(documento.ref, { ...dadosSeNaoExistir, ...totais });
+        else throw new Error(`Documento não encontrado para somar: ${documento.ref.path}`);
+      }
+      pendentes.clear();
+    },
+  };
+}

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router";
 import { ErroDaApi } from "../api/cliente";
 import { useEntrar } from "../api/usuario";
 import { CampoDeCodigoDeConvite } from "../componentes/CampoDeCodigoDeConvite";
@@ -45,6 +46,9 @@ export function Entrar() {
         <button type="submit" disabled={entrar.isPending} className={`${classes.botaoPrimario} h-12`}>
           {entrar.isPending ? textos.entrar.entrando : textos.entrar.entrar}
         </button>
+        <Link to="/recuperar" className={`${classes.linkDeAcao} self-center`}>
+          {textos.recuperacao.esqueciASenha}
+        </Link>
       </form>
       {usandoConvite ? (
         <section className="flex flex-col gap-2 border-t border-borda pt-4">

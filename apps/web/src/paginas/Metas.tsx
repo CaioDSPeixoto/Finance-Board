@@ -11,6 +11,7 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 
 const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -67,11 +68,11 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
       <div className="flex flex-col gap-1.5">
         <BarraDeProgresso parte={meta.guardadoCentavos} total={meta.valorAlvoCentavos} tom={meta.situacao === "concluida" ? "sucesso" : "destaque"} rotulo={rotuloDaGuardado} />
         <div className={`flex justify-between gap-2 ${classes.textoPequenoSuave}`}>
-          <span className={classes.numero}>{rotuloDaGuardado}</span>
-          {meta.faltaCentavos > 0 && <span className={classes.numero}>{textos.metas.faltam(formatarCentavos(meta.faltaCentavos))}</span>}
+          <span className={classes.numero}><ValorProtegido>{rotuloDaGuardado}</ValorProtegido></span>
+          {meta.faltaCentavos > 0 && <span className={classes.numero}><ValorProtegido>{textos.metas.faltam(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></span>}
         </div>
       </div>
-      {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</p>}
+      {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}><ValorProtegido>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></p>}
       {meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={podeEscrever} />}
       {podeEscrever && meta.situacao !== "encerrada" && !editando && (
         <div className="flex gap-2 border-t border-borda pt-3">
@@ -124,7 +125,7 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
       {
         onSuccess: () => {
           chaveDoPagamento.current = crypto.randomUUID();
-          mostrarAviso({ texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)) });
+          mostrarAviso({ texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)), comValor: true });
           setGuardando(false);
         },
       },
@@ -135,10 +136,10 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
     <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm font-medium">{textos.metas.guardarEsteMes}</span>
-        <span className={`${classes.valorMedio}`}>{formatarCentavos(plano.sugestaoCentavos)}</span>
+        <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(plano.sugestaoCentavos)}</ValorProtegido></span>
       </div>
       <p className={classes.textoPequenoSuave}>{textos.metas.motivos[plano.motivo]}</p>
-      {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</p>}
+      {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}><ValorProtegido>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</ValorProtegido></p>}
       {podeEscrever && plano.lancamentoId && faltaNoMes > 0 && !guardando && (
         <button
           type="button"
@@ -161,7 +162,7 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
           {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
           <div className="flex gap-2">
             <button type="submit" disabled={pagar.isPending || valorCentavos <= 0 || valorCentavos > faltaNoMes} className={`${classes.botaoPrimario} flex-1`}>
-              {pagar.isPending ? textos.geral.salvando : textos.metas.guardarValor(formatarCentavos(valorCentavos))}
+              <ValorProtegido>{pagar.isPending ? textos.geral.salvando : textos.metas.guardarValor(formatarCentavos(valorCentavos))}</ValorProtegido>
             </button>
             <button type="button" onClick={() => setGuardando(false)} className={classes.botaoSecundario}>
               {textos.geral.cancelar}

@@ -20,6 +20,7 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 
 const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -55,12 +56,12 @@ export function Fixos() {
           <div className={`${classes.cartao} flex flex-col gap-2`}>
             <IconeEmCirculo icone="saida" tom="aviso" tamanho="pequeno" />
             <p className={classes.textoPequenoSuave}>{textos.fixos.saiTodoMes}</p>
-            <p className={`${classes.valorMedio} ${classes.valorDeSaida}`}>{formatarCentavos(totalQueSai)}</p>
+            <p className={`${classes.valorMedio} ${classes.valorDeSaida}`}><ValorProtegido>{formatarCentavos(totalQueSai)}</ValorProtegido></p>
           </div>
           <div className={`${classes.cartao} flex flex-col gap-2`}>
             <IconeEmCirculo icone="entrada" tom="sucesso" tamanho="pequeno" />
             <p className={classes.textoPequenoSuave}>{textos.fixos.entraTodoMes}</p>
-            <p className={`${classes.valorMedio} ${classes.valorDeEntrada}`}>{formatarCentavos(totalQueEntra)}</p>
+            <p className={`${classes.valorMedio} ${classes.valorDeEntrada}`}><ValorProtegido>{formatarCentavos(totalQueEntra)}</ValorProtegido></p>
           </div>
         </section>
       )}
@@ -164,7 +165,7 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
           </span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`block font-semibold ${fixo.situacao === "ativo" ? "" : "text-texto-apagado"}`}>{formatarCentavos(fixo.valorCentavos)}</span>
+          <span className={`block font-semibold ${fixo.situacao === "ativo" ? "" : "text-texto-apagado"}`}><ValorProtegido>{formatarCentavos(fixo.valorCentavos)}</ValorProtegido></span>
           {fixo.valorEstimado && <span className={`block ${classes.textoPequenoSuave}`}>{textos.fixos.valorAproximado}</span>}
         </span>
       </button>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ErroDaApi } from "../api/cliente";
 import { useAceitarConvite, useCadastrar, useConsultaDeConvite, useEntrar, useSair, type Usuario } from "../api/usuario";
+import { CamposDaRecuperacao, type ResponsavelDaRecuperacao } from "../componentes/CamposDaRecuperacao";
 import { MarcaDoApp } from "../componentes/MarcaDoApp";
 import { EstadoDeErro } from "../componentes/Visual";
 import { classes } from "../tema/classes";
@@ -26,8 +27,13 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
+  const [responsavel, setResponsavel] = useState<ResponsavelDaRecuperacao>("mae");
+  const [nomeDoResponsavel, setNomeDoResponsavel] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const ocupado = aceitar.isPending || entrar.isPending || cadastrar.isPending;
+  const ehDoSistema = consulta.data?.tipo === "sistema";
+  const modosPossiveis = ehDoSistema ? (["criar"] as const) : consulta.data?.permiteContaNova === false ? (["entrar"] as const) : (["criar", "entrar"] as const);
+  const modoEscolhido = (modosPossiveis as readonly string[]).includes(modo) ? modo : modosPossiveis[0];
 
   function irParaAFamilia(familiaId: string) {
     guardarFamiliaEscolhida({ familiaId });
@@ -51,13 +57,14 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
     evento.preventDefault();
     setErro(null);
     try {
-      if (modo === "criar") {
+      if (modoEscolhido === "criar") {
         if (senha !== confirmacao) {
           setErro(textos.convite.senhasDiferentes);
           return;
         }
-        const resposta = await cadastrar.mutateAsync({ email: email.trim().toLowerCase(), senha, codigo });
-        irParaAFamilia(resposta.familia.id);
+        const resposta = await cadastrar.mutateAsync({ email: email.trim().toLowerCase(), senha, codigo, recuperacao: { responsavel, nome: nomeDoResponsavel } });
+        if (resposta.familia) irParaAFamilia(resposta.familia.id);
+        else navegar("/", { replace: true });
         return;
       }
       await entrar.mutateAsync({ email: email.trim().toLowerCase(), senha });
@@ -82,8 +89,19 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
       )}
       {consulta.data && (
         <>
-          <p className={`${classes.cartao} text-base`}>{textos.convite.convidadoPara(consulta.data.familiaNome, textos.convite.papelNoConvite[consulta.data.papel])}</p>
-          {usuario ? (
+          <p className={`${classes.cartao} text-base`}>
+            {consulta.data.tipo === "sistema" || !consulta.data.papel
+              ? textos.convite.convidadoParaOSistema
+              : textos.convite.convidadoParaUmaFamilia(textos.convite.papelNoConvite[consulta.data.papel])}
+          </p>
+          {usuario && ehDoSistema ? (
+            <div className="flex flex-col gap-3">
+              <p className={classes.textoSuave}>{textos.convite.conviteSoParaContaNova}</p>
+              <button type="button" onClick={() => navegar("/", { replace: true })} className={classes.botaoSecundario}>
+                {textos.convite.irParaOInicio}
+              </button>
+            </div>
+          ) : usuario ? (
             <div className="flex flex-col gap-3">
               <p className={`break-all ${classes.textoSuave}`}>{textos.convite.entrandoComo(usuario.email)}</p>
               {erro && <EstadoDeErro mensagem={erro} />}
@@ -101,8 +119,10 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
             </div>
           ) : (
             <form onSubmit={aoEnviar} className={`${classes.cartao} flex flex-col gap-4 p-5`}>
+              {modosPossiveis.length === 1 && modoEscolhido === "entrar" && <p className={classes.textoSuave}>{textos.convite.conviteSoParaQuemTemConta}</p>}
+              {modosPossiveis.length > 1 && (
               <div className={classes.segmentado}>
-                {(["criar", "entrar"] as const).map((opcao) => (
+                {modosPossiveis.map((opcao) => (
                   <button
                     key={opcao}
                     type="button"
@@ -110,30 +130,31 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                       setModo(opcao);
                       setErro(null);
                     }}
-                    aria-pressed={modo === opcao}
-                className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
+                    aria-pressed={modoEscolhido === opcao}
+                className={`${classes.opcaoDoSegmentado} ${modoEscolhido === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
                   >
                     {opcao === "criar" ? textos.convite.criarConta : textos.convite.jaTenhoConta}
                   </button>
                 ))}
               </div>
+              )}
               <label className={classes.rotuloDeCampo}>
                 {textos.entrar.email}
                 <input type="email" autoComplete="username" required value={email} onChange={(evento) => setEmail(evento.target.value)} className={classes.campo} />
               </label>
               <label className={classes.rotuloDeCampo}>
-                {modo === "criar" ? textos.convite.senhaComMinimo(TAMANHO_MINIMO_DA_SENHA) : textos.entrar.senha}
+                {modoEscolhido === "criar" ? textos.convite.senhaComMinimo(TAMANHO_MINIMO_DA_SENHA) : textos.entrar.senha}
                 <input
                   type="password"
-                  autoComplete={modo === "criar" ? "new-password" : "current-password"}
+                  autoComplete={modoEscolhido === "criar" ? "new-password" : "current-password"}
                   required
-                  minLength={modo === "criar" ? TAMANHO_MINIMO_DA_SENHA : undefined}
+                  minLength={modoEscolhido === "criar" ? TAMANHO_MINIMO_DA_SENHA : undefined}
                   value={senha}
                   onChange={(evento) => setSenha(evento.target.value)}
                   className={classes.campo}
                 />
               </label>
-              {modo === "criar" && (
+              {modoEscolhido === "criar" && (
                 <label className={classes.rotuloDeCampo}>
                   {textos.convite.repitaASenha}
                   <input
@@ -146,6 +167,9 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                   />
                 </label>
               )}
+              {modoEscolhido === "criar" && (
+                <CamposDaRecuperacao responsavel={responsavel} nome={nomeDoResponsavel} aoMudarResponsavel={setResponsavel} aoMudarNome={setNomeDoResponsavel} />
+              )}
               {erro && <EstadoDeErro mensagem={erro} />}
               {contaCriadaSemSessao ? (
                 <button type="button" onClick={() => navegar("/entrar", { replace: true })} className={classes.botaoPrimario}>
@@ -153,7 +177,7 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
                 </button>
               ) : (
                 <button type="submit" disabled={ocupado} className={classes.botaoPrimario}>
-                  {ocupado ? textos.geral.aguarde : modo === "criar" ? textos.convite.criarContaEEntrar : textos.convite.entrarEUsarConvite}
+                  {ocupado ? textos.geral.aguarde : modoEscolhido === "criar" ? textos.convite.criarContaEEntrar : textos.convite.entrarEUsarConvite}
                 </button>
               )}
             </form>

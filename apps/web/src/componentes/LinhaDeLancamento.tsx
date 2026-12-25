@@ -15,6 +15,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
 import { Icone } from "./Icone";
 import { IconeEmCirculo, type TomVisual } from "./Visual";
+import { ValorProtegido } from "./ValorProtegido";
 
 export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lancamento; categorias: Categoria[] }) {
   const textos = useTextos();
@@ -85,7 +86,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       : textos.linha.pagar;
 
   return (
-    <li className={classes.itemDeLista}>
+    <li className={`${classes.itemDeLista} ${ehMeta ? `lancamento-de-meta ${lancamento.quitado ? "" : "lancamento-de-meta-em-aberto"}` : ""}`}>
       <button
         type="button"
         onClick={() => setAberta((valor) => !valor)}
@@ -99,15 +100,16 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
             {formatarDataCurta({ data: lancamento.vencimento })}
             {textos.formato.separador}
             {nomeDaCategoria}
+            {ehMeta && `${textos.formato.separador}${textos.linha.meta}`}
             {lancamento.fixoId && `${textos.formato.separador}${textos.linha.fixa}`}
             {lancamento.valorEstimado && `${textos.formato.separador}${textos.linha.valorAproximado}`}
           </span>
         </span>
         <span className="shrink-0 text-right">
           <span className={`block font-semibold ${ehEntrada ? classes.valorDeEntrada : classes.valorDeSaida}`}>
-            {ehEntrada ? textos.formato.sinalDeEntrada : textos.formato.sinalDeSaida} {formatarCentavos(lancamento.valorCentavos)}
+            {ehEntrada ? textos.formato.sinalDeEntrada : textos.formato.sinalDeSaida} <ValorProtegido>{formatarCentavos(lancamento.valorCentavos)}</ValorProtegido>
           </span>
-          <span className={`mt-1 ${situacao.classe}`}>{situacao.texto}</span>
+          <span className={`mt-1 ${situacao.classe}`}><ValorProtegido>{situacao.texto}</ValorProtegido></span>
         </span>
       </button>
       {aberta && podeEscrever && (
@@ -136,7 +138,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               className={`${classes.botaoPrimario} text-sm`}
             >
               <Icone nome="confirmar" tamanho={18} />
-              {guardando ? textos.metas.guardarValor(formatarCentavos(valorGuardado)) : textos.metas.guardar}
+              <ValorProtegido>{guardando ? textos.metas.guardarValor(formatarCentavos(valorGuardado)) : textos.metas.guardar}</ValorProtegido>
             </button>
           )}
           {guardando && (
@@ -152,7 +154,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               className={`${classes.botaoPrimario} text-sm`}
             >
               <Icone nome="confirmar" tamanho={18} />
-              {rotuloDoPagar}
+              <ValorProtegido>{rotuloDoPagar}</ValorProtegido>
             </button>
           )}
           {confirmandoValor && (
@@ -196,15 +198,15 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </button>
             </span>
           )}
-          {familia.papel === "dono" && lancamento.pagoCentavos === 0 && (
+          {(ehMeta ? podeEscrever : familia.papel === "dono") && lancamento.pagoCentavos === 0 && (
             <button
               type="button"
               disabled={ocupado}
               onClick={() => executar(() => excluir.mutateAsync({ lancamentoId: lancamento.id }))}
-              className={`${classes.botaoPerigoSuave} text-sm`}
+              className={`${ehMeta ? classes.botaoSecundario : classes.botaoPerigoSuave} text-sm`}
             >
-              <Icone nome="lixeira" tamanho={18} />
-              {textos.geral.excluir}
+              <Icone nome={ehMeta ? "seguir" : "lixeira"} tamanho={18} />
+              {ehMeta ? textos.metas.pularEsteMes : textos.geral.excluir}
             </button>
           )}
         </div>

@@ -1,6 +1,7 @@
 import { cert, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { instalarCifraNoFirestore } from "./cifra/cifraNoFirestore.ts";
 import { obterConfiguracao } from "./configuracao.ts";
 import { ErroDeConfiguracao } from "./erros.ts";
 
@@ -28,6 +29,7 @@ function obterAplicativo(): App {
     );
   }
 
+  instalarCifraNoFirestore();
   return initializeApp({ credential: cert(conta as ServiceAccount) });
 }
 

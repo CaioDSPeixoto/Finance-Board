@@ -165,6 +165,16 @@ Raiz `convites/{codigo}` (o código, sem hífen, é o id do documento): `familia
 
 ## 4. Segurança
 
+### 4.0 Criptografia dos dados
+
+- Cada família tem uma chave própria (AES-256-GCM). Dentro de `familias/{id}` e das subcoleções, os campos `nome`, `titulo`, `titular`, `observacao`, `antes`, `depois`, `resultado` e todo campo terminado em `Centavos` são gravados cifrados (texto que começa com `cfr2.`), amarrados ao caminho do documento e ao nome do campo. Ficam abertos, porque as consultas filtram por eles ou não identificam a pessoa: ids, datas e competências, `tipo`, `quitado`, situações, parcelas, emissor e bandeira do cartão, dias de fechamento e vencimento, e no histórico `entidade`, `entidadeId`, `acao`, `por` e `em`. O tamanho do texto cifrado revela o tamanho do valor.
+- A cifra é feita por `apps/api/src/cifra/cifraNoFirestore.ts`, que intercepta as gravações e leituras do Firestore. Campo cifrado não aceita `FieldValue.increment`; somas usam `servicos/somasNaTransacao.ts`, que lê e grava dentro da transação.
+- Cada pessoa tem um par de chaves RSA em `usuarios/{uid}.chaves`. A parte privada fica trancada duas vezes com scrypt: pela senha e pelo nome da mãe ou do pai (`responsavelDaRecuperacao`), normalizado sem acento, sem maiúscula e sem espaço extra, com pelo menos nome e sobrenome. A trava da recuperação também usa `SEGREDO_DA_RECUPERACAO`, então só o banco não basta para testar nomes.
+- Trocar a senha grava antes a chave trancada pela senha nova em `chaves.pelaSenhaNova`, troca a senha no Firebase e só então promove para `chaves.pelaSenha`. O login tenta as duas, para uma falha no meio não separar a senha das chaves. Configurar a recuperação pede a senha atual.
+- `familias/{id}/membros/{uid}.chaveDaFamilia` guarda a chave da família trancada pela chave pública do membro. Quem entra por convite fica com `null` até algum membro com acesso abrir o app (a lista de famílias libera os pendentes).
+- No login, a chave privada é aberta com a senha e vai para o cookie `chaves`, cifrado com `SEGREDO_DAS_CHAVES_DA_SESSAO`. Cada requisição abre só as chaves das famílias que usa.
+- A consulta pública de convite não mostra o nome da família, porque ele está cifrado.
+
 ### 4.1 Acesso ao Firestore
 
 O projeto Firestore é criado em **modo produção** e o arquivo `firestore.rules`, na raiz do repositório, **nega todo acesso de cliente** a qualquer caminho. Só a conta de serviço do back-end (Admin SDK) lê e grava, porque ela ignora as regras. A negação total é deliberada: nenhuma coleção da v2 tem regra para usuário final, então ninguém abre uma coleção por engano ao criar outra.

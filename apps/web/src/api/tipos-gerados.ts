@@ -222,6 +222,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/recuperar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca a senha esquecida usando o nome do responsável escolhido no cadastro e já abre a sessão */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDaRecuperacaoDaConta"];
+                };
+            };
+            responses: {
+                /** @description Senha trocada e sessão criada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RespostaDeUsuario"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/sair": {
         parameters: {
             query?: never;
@@ -747,6 +823,189 @@ export interface paths {
                 };
                 /** @description Erro */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/contas/{contaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Muda o nome da conta */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    contaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDoNomeDaConta"];
+                };
+            };
+            responses: {
+                /** @description Conta renomeada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Conta"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/contas/{contaId}/exclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exclui a conta (só o dono), levando lançamentos, fixos, cartões e o saldo para outra conta */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    contaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDaExclusaoDaConta"];
+                };
+            };
+            responses: {
+                /** @description Conta excluída */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                409: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1447,6 +1706,94 @@ export interface paths {
         };
         trace?: never;
     };
+    "/api/familias/{familiaId}/membros/{membroUid}/notificacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Liga ou desliga as notificações de um membro (quem gerencia a família, ou o próprio membro) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    membroUid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDasNotificacoesDoMembro"];
+                };
+            };
+            responses: {
+                /** @description Membro */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Membro"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/familias/{familiaId}/convites": {
         parameters: {
             query?: never;
@@ -1535,7 +1882,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["DadosDoPapel"];
+                    "application/json": components["schemas"]["DadosDoConviteDaFamilia"];
                 };
             };
             responses: {
@@ -4148,6 +4495,409 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/recuperacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Define o nome do responsável (mãe ou pai) que permite recuperar a conta e os dados se a senha for esquecida */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDaConfiguracaoDaRecuperacao"];
+                };
+            };
+            responses: {
+                /** @description Recuperação configurada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/eu/preferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aparência e privacidade escolhidas pelo usuário; valem em todos os aparelhos */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preferências */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Preferencias"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Altera as preferências informadas */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlteracoesDasPreferencias"];
+                };
+            };
+            responses: {
+                /** @description Preferências alteradas */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Preferencias"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/eu/senha": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Troca a senha conferindo a atual; os outros aparelhos precisam entrar de novo */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDaTrocaDeSenha"];
+                };
+            };
+            responses: {
+                /** @description Senha trocada */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/convites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Convites para o sistema que você gerou e ainda valem */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Convites */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListaDeConvitesDoSistema"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Convida uma pessoa para usar o sistema, sem família; exige a permissão de convidar */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DadosDoConviteDoSistema"];
+                };
+            };
+            responses: {
+                /** @description Convite */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConviteDoSistema"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/convites/{codigo}": {
         parameters: {
             query?: never;
@@ -4207,7 +4957,72 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
+        /** Cancela um convite para o sistema que você gerou */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    codigo: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Convite cancelado */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4305,6 +5120,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/usuarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Todas as contas do sistema (só administradores) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Usuários */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ListaDeUsuariosDoSistema"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/usuarios/{uid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Muda a permissão de convidar ou bloqueia a conta (só administradores) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    uid: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AlteracoesDoUsuarioDoSistema"];
+                };
+            };
+            responses: {
+                /** @description Usuário */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UsuarioDoSistema"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4316,6 +5308,14 @@ export interface components {
             uid: string;
             email: string;
             emailVerificado: boolean;
+            ehAdministrador: boolean;
+            /** @description Pode convidar pessoas novas para o sistema */
+            podeConvidar: boolean;
+            /**
+             * @description De quem é o nome usado para recuperar a conta; nulo quando ainda não foi configurado
+             * @enum {string|null}
+             */
+            responsavelDaRecuperacao: "mae" | "pai" | null;
         };
         Erro: {
             codigo: string;
@@ -4331,14 +5331,17 @@ export interface components {
         };
         RespostaDoCadastro: {
             usuario: components["schemas"]["Usuario"];
-            familia: components["schemas"]["Familia"];
+            familia?: components["schemas"]["Familia"];
         };
+        /** @description Ausente quando o convite era para o sistema, sem família */
         Familia: {
             id: string;
             nome: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
             fuso: string;
+            /** @description A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados */
+            acessoPendente: boolean;
         };
         DadosDoCadastro: {
             /** Format: email */
@@ -4346,6 +5349,18 @@ export interface components {
             senha: string;
             /** @example K7Q2-M9XA-P3RT */
             codigo: string;
+            recuperacao: components["schemas"]["Recuperacao"];
+        };
+        Recuperacao: {
+            /** @enum {string} */
+            responsavel: "mae" | "pai";
+            nome: string;
+        };
+        DadosDaRecuperacaoDaConta: {
+            /** Format: email */
+            email: string;
+            nomeDoResponsavel: string;
+            novaSenha: string;
         };
         ListaDeFamilias: {
             familias: components["schemas"]["Familia"][];
@@ -4443,6 +5458,13 @@ export interface components {
             tipo: "corrente" | "poupanca" | "carteira" | "reserva";
             saldoInicialCentavos: number;
         };
+        DadosDoNomeDaConta: {
+            nome: string;
+        };
+        DadosDaExclusaoDaConta: {
+            /** @description Conta que recebe os lançamentos, fixos, cartões e o saldo */
+            contaDestinoId: string;
+        };
         ListaDeCategorias: {
             categorias: components["schemas"]["Categoria"][];
         };
@@ -4473,7 +5495,7 @@ export interface components {
             /** @description Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho */
             id: string;
             /** @enum {string} */
-            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto";
+            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "lancamentoAdiado" | "lancamentoExcluido";
             titulo: string;
             valorCentavos: number;
             data: string;
@@ -4497,17 +5519,27 @@ export interface components {
             email: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
+            recebeNotificacoes: boolean;
             ehVoce: boolean;
         };
         DadosDoPapel: {
             /** @enum {string} */
             papel: "editor" | "leitor";
         };
+        DadosDasNotificacoesDoMembro: {
+            recebeNotificacoes: boolean;
+        };
         Convite: {
             codigo: string;
             /** @enum {string} */
             papel: "editor" | "leitor";
+            recebeNotificacoes: boolean;
             expiraEm: string;
+        };
+        DadosDoConviteDaFamilia: {
+            /** @enum {string} */
+            papel: "editor" | "leitor";
+            recebeNotificacoes: boolean;
         };
         ListaDeConvites: {
             convites: components["schemas"]["Convite"][];
@@ -4633,6 +5665,8 @@ export interface components {
             diaDeFechamento: number;
             diaDeVencimento: number;
             contaId: string | null;
+            /** @description Parte do limite que já estava usada antes do app e ainda não foi liberada */
+            limiteJaUsadoCentavos: number;
             usadoCentavos: number;
             disponivelCentavos: number;
             faturaAtual: components["schemas"]["Fatura"];
@@ -4647,6 +5681,8 @@ export interface components {
             bandeira: "mastercard" | "visa" | "elo" | "americanExpress" | "hipercard" | "semBandeira";
             /** @description Valor em centavos */
             limiteCentavos: number;
+            /** @description Parte do limite já usada antes do app */
+            limiteJaUsadoCentavos: number;
             /** @description Em mês mais curto, vale o último dia */
             diaDeFechamento: number;
             /** @description Em mês mais curto, vale o último dia */
@@ -4662,6 +5698,7 @@ export interface components {
             bandeira?: "mastercard" | "visa" | "elo" | "americanExpress" | "hipercard" | "semBandeira";
             /** @description Valor em centavos */
             limiteCentavos?: number;
+            limiteJaUsadoCentavos?: number;
             contaId?: string | null;
         };
         ListaDeItensDaFatura: {
@@ -4707,6 +5744,7 @@ export interface components {
             jurosCentavos: number;
             creditoCentavos: number;
             roladoCentavos: number;
+            liberadoCentavos: number;
             criadoEm: string;
         };
         ResultadoDoPagamentoDaFatura: {
@@ -4714,6 +5752,7 @@ export interface components {
             jurosCentavos: number;
             creditoCentavos: number;
             roladoCentavos: number;
+            liberadoCentavos: number;
         };
         DadosDoPagamentoDaFatura: {
             /** @description Valor que saiu da conta */
@@ -4726,6 +5765,8 @@ export interface components {
              * @enum {string}
              */
             modo: "total" | "parcial";
+            /** @description No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros */
+            excedenteLiberaLimite?: boolean;
         };
         ListaDeFaturas: {
             faturas: components["schemas"]["Fatura"][];
@@ -4780,11 +5821,73 @@ export interface components {
             prazoMes?: string;
             contaOrigemId?: string | null;
         };
-        ConsultaDeConvite: {
-            familiaNome: string;
+        DadosDaConfiguracaoDaRecuperacao: {
+            senhaAtual: string;
             /** @enum {string} */
-            papel: "editor" | "leitor";
+            responsavel: "mae" | "pai";
+            nome: string;
+        };
+        Preferencias: {
+            /** @enum {string} */
+            tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
+            /** @enum {string} */
+            corDeDestaque: "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            /** @enum {string} */
+            tamanhoDaFonte: "pequena" | "normal" | "grande" | "muitoGrande";
+            ocultarValores: boolean;
+            reduzirAnimacoes: boolean;
+        };
+        AlteracoesDasPreferencias: {
+            /** @enum {string} */
+            tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
+            /** @enum {string} */
+            corDeDestaque?: "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            /** @enum {string} */
+            tamanhoDaFonte?: "pequena" | "normal" | "grande" | "muitoGrande";
+            ocultarValores?: boolean;
+            reduzirAnimacoes?: boolean;
+        };
+        DadosDaTrocaDeSenha: {
+            senhaAtual: string;
+            novaSenha: string;
+        };
+        ConviteDoSistema: {
+            codigo: string;
+            podeConvidar: boolean;
             expiraEm: string;
+        };
+        DadosDoConviteDoSistema: {
+            /** @description A pessoa poderá convidar outras; só vale quando quem convida é administrador */
+            podeConvidar: boolean;
+        };
+        ListaDeConvitesDoSistema: {
+            convites: components["schemas"]["ConviteDoSistema"][];
+        };
+        ConsultaDeConvite: {
+            /** @enum {string} */
+            tipo: "familia" | "sistema";
+            familiaNome: string | null;
+            /** @enum {string|null} */
+            papel: "editor" | "leitor" | null;
+            /** @description Quem não tem conta pode criar uma com este convite */
+            permiteContaNova: boolean;
+            expiraEm: string;
+        };
+        ListaDeUsuariosDoSistema: {
+            usuarios: components["schemas"]["UsuarioDoSistema"][];
+        };
+        UsuarioDoSistema: {
+            uid: string;
+            email: string;
+            ehAdministrador: boolean;
+            podeConvidar: boolean;
+            bloqueado: boolean;
+            criadoEm: string;
+            ultimoAcessoEm: string | null;
+        };
+        AlteracoesDoUsuarioDoSistema: {
+            podeConvidar?: boolean;
+            bloqueado?: boolean;
         };
     };
     responses: never;

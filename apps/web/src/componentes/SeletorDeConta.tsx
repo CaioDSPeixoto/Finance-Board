@@ -15,12 +15,13 @@ export function SeletorDeConta({
 }) {
   const textos = useTextos();
   const contasEscolhiveis = contas.filter((conta) => !conta.padrao);
+  const nomeDaPadrao = contas.find((conta) => conta.padrao)?.nome ?? textos.contas.padrao;
   if (contasEscolhiveis.length === 0) return null;
   return (
     <label className={classes.rotuloDeCampo}>
       {rotulo ?? textos.folha.conta}
       <select value={valor} onChange={(evento) => aoMudar(evento.target.value)} className={`${classes.selecao} w-full`}>
-        <option value="">{textos.contas.padrao}</option>
+        <option value="">{nomeDaPadrao}</option>
         {contasEscolhiveis.map((conta) => (
           <option key={conta.id} value={conta.id}>
             {conta.nome}

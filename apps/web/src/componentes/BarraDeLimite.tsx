@@ -3,6 +3,7 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { BarraDeProgresso } from "./Visual";
+import { ValorProtegido } from "./ValorProtegido";
 
 const PERCENTUAL_DE_ATENCAO_DO_LIMITE = 0.8;
 
@@ -15,8 +16,8 @@ export function BarraDeLimite({ cartao }: { cartao: Cartao }) {
     <div className="flex flex-col gap-1.5">
       <BarraDeProgresso parte={cartao.usadoCentavos} total={cartao.limiteCentavos} tom={estourado ? "perigo" : perto ? "aviso" : "destaque"} rotulo={usado} />
       <div className={`flex justify-between gap-2 ${classes.textoPequenoSuave}`}>
-        <span className={classes.numero}>{usado}</span>
-        <span className={`${classes.numero} ${estourado ? classes.situacaoVencida : ""}`}>{textos.cartoes.disponivel(formatarCentavos(cartao.disponivelCentavos))}</span>
+        <span className={classes.numero}><ValorProtegido>{usado}</ValorProtegido></span>
+        <span className={`${classes.numero} ${estourado ? classes.situacaoVencida : ""}`}><ValorProtegido>{textos.cartoes.disponivel(formatarCentavos(cartao.disponivelCentavos))}</ValorProtegido></span>
       </div>
     </div>
   );

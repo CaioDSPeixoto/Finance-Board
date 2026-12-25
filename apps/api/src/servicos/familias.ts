@@ -12,12 +12,14 @@ import {
 } from "../dominio/tipos.ts";
 import { ErroDeNegocio } from "../erros.ts";
 import { obterAutenticacao, obterBanco } from "../firebase.ts";
+import { lerCamposAbertos } from "../cifra/cifraNoFirestore.ts";
+import { carregarChaveDaFamilia, criarChaveDaFamilia, liberarAcessosPendentes } from "./chavesDoUsuario.ts";
 import { registrarHistorico } from "./historico.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
-export type FamiliaDto = { id: string; nome: string; papel: PapelNaFamilia; fuso: string };
-export type MembroDto = { uid: string; email: string; papel: PapelNaFamilia; ehVoce: boolean };
+export type FamiliaDto = { id: string; nome: string; papel: PapelNaFamilia; fuso: string; acessoPendente: boolean };
+export type MembroDto = { uid: string; email: string; papel: PapelNaFamilia; recebeNotificacoes: boolean; ehVoce: boolean };
 
 const LIMITE_DE_USUARIOS_POR_CONSULTA = 100;
 
@@ -32,8 +34,12 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
         banco.doc(`familias/${familiaId}`).get(),
         banco.doc(`familias/${familiaId}/membros/${uid}`).get(),
       ]);
-      if (!familia.exists || !membro.exists || familia.data()?.excluidoEm) return null;
-      return { id: familia.id, nome: familia.data()?.nome, papel: membro.data()?.papel, fuso: familia.data()?.fuso } as FamiliaDto;
+      const abertos = lerCamposAbertos({ documento: familia });
+      if (!abertos || !membro.exists || abertos.excluidoEm) return null;
+      const temAcesso = carregarChaveDaFamilia({ familiaId, membro: membro.data() });
+      if (temAcesso) await liberarAcessosPendentes({ familiaId });
+      const nome = temAcesso ? (familia.data()?.nome as string) : "";
+      return { id: familia.id, nome, papel: membro.data()?.papel, fuso: abertos.fuso, acessoPendente: !temAcesso } as FamiliaDto;
     }),
   );
   return familias.filter((familia): familia is FamiliaDto => familia !== null);
@@ -41,23 +47,22 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
 
 export async function criarFamilia({
   uid,
-  email,
   nome,
   fuso,
 }: {
   uid: string;
-  email: string;
   nome: string;
   fuso: string;
 }): Promise<FamiliaDto> {
   const banco = obterBanco();
   const familiaRef = banco.collection("familias").doc();
+  const chaveDaFamilia = await criarChaveDaFamilia({ familiaId: familiaRef.id, uid });
   const lote = banco.batch();
 
   lote.set(familiaRef, { nome, donoId: uid, moeda: "BRL", fuso, versao: 0, criadoEm: FieldValue.serverTimestamp() });
   lote.set(familiaRef.collection("membros").doc(uid), {
     papel: "dono",
-    nomeExibicao: email.split("@")[0],
+    chaveDaFamilia,
     entrouEm: FieldValue.serverTimestamp(),
   });
   lote.set(familiaRef.collection("contas").doc(ID_DA_CONTA_PADRAO), { ...CONTA_PADRAO, efeitosAcumuladosCentavos: 0, criadoEm: FieldValue.serverTimestamp() });
@@ -67,7 +72,7 @@ export async function criarFamilia({
   lote.set(banco.doc(`usuarios/${uid}`), { familiaIds: FieldValue.arrayUnion(familiaRef.id) }, { merge: true });
   await lote.commit();
 
-  return { id: familiaRef.id, nome, papel: "dono", fuso };
+  return { id: familiaRef.id, nome, papel: "dono", fuso, acessoPendente: false };
 }
 
 export async function obterVersaoDaFamilia({ familiaId, uid }: { familiaId: string; uid: string }): Promise<number> {
@@ -97,7 +102,7 @@ export async function renomearFamilia({ familiaId, uid, nome }: { familiaId: str
         antes: { nome: nomeAnterior },
         depois: { nome },
       });
-      return { id: familiaId, nome, papel, fuso: familia.data()?.fuso };
+      return { id: familiaId, nome, papel, fuso: familia.data()?.fuso, acessoPendente: false };
     },
   });
 }
@@ -141,7 +146,13 @@ export async function listarMembros({ familiaId, uid }: { familiaId: string; uid
   const membros = await obterBanco().collection(`familias/${familiaId}/membros`).get();
   const emailPorUid = await buscarEmails({ uids: membros.docs.map((membro) => membro.id) });
   return membros.docs
-    .map((membro) => ({ uid: membro.id, email: emailPorUid.get(membro.id) ?? "", papel: membro.data().papel as PapelNaFamilia, ehVoce: membro.id === uid }))
+    .map((membro) => ({
+      uid: membro.id,
+      email: emailPorUid.get(membro.id) ?? "",
+      papel: membro.data().papel as PapelNaFamilia,
+      recebeNotificacoes: membro.data().recebeNotificacoes !== false,
+      ehVoce: membro.id === uid,
+    }))
     .sort((a, b) => Number(b.papel === "dono") - Number(a.papel === "dono") || a.email.localeCompare(b.email, "pt-BR"));
 }
 
@@ -177,7 +188,44 @@ export async function mudarPapelDoMembro({
         antes: { papel: membro.data()?.papel },
         depois: { papel },
       });
-      return { uid: membroUid, email: emailPorUid.get(membroUid) ?? "", papel, ehVoce: membroUid === uid };
+      return { uid: membroUid, email: emailPorUid.get(membroUid) ?? "", papel, recebeNotificacoes: membro.data()?.recebeNotificacoes !== false, ehVoce: membroUid === uid };
+    },
+  });
+}
+
+export async function mudarNotificacoesDoMembro({
+  familiaId,
+  uid,
+  membroUid,
+  recebeNotificacoes,
+}: {
+  familiaId: string;
+  uid: string;
+  membroUid: string;
+  recebeNotificacoes: boolean;
+}): Promise<MembroDto> {
+  await exigirPapel({ familiaId, uid, papeisPermitidos: membroUid === uid ? PAPEIS_QUE_LEEM : PAPEIS_QUE_GERENCIAM });
+  const membroRef = obterBanco().doc(`familias/${familiaId}/membros/${membroUid}`);
+  const emailPorUid = await buscarEmails({ uids: [membroUid] });
+  return executarEmTransacao({
+    familiaId,
+    uid,
+    chaveDeIdempotencia: undefined,
+    acao: async (transacao) => {
+      const membro = await transacao.get(membroRef);
+      if (!membro.exists) throw new ErroDeNegocio({ codigo: "membro_nao_encontrado", mensagem: "Membro não encontrado.", status: 404 });
+      transacao.update(membroRef, { recebeNotificacoes });
+      registrarHistorico({
+        transacao,
+        familiaId,
+        uid,
+        entidade: ENTIDADES_DO_HISTORICO.membro,
+        entidadeId: membroUid,
+        acao: "notificacoes_alteradas",
+        antes: { recebeNotificacoes: membro.data()?.recebeNotificacoes !== false },
+        depois: { recebeNotificacoes },
+      });
+      return { uid: membroUid, email: emailPorUid.get(membroUid) ?? "", papel: membro.data()?.papel as PapelNaFamilia, recebeNotificacoes, ehVoce: membroUid === uid };
     },
   });
 }

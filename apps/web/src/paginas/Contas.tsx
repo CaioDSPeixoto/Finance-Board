@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { useContas, useCriarConta, type Conta } from "../api/financeiro";
+import { useContas, useCriarConta, useExcluirConta, useRenomearConta, type Conta } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Icone } from "../componentes/Icone";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 import { EsqueletoDeLista, EstadoDeErro, IconeEmCirculo, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -32,6 +33,7 @@ export function Contas() {
           )
         }
       />
+      <p className={classes.textoSuave}>{textos.contas.explicacao}</p>
       {contas.isPending && <EsqueletoDeLista />}
       {contas.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(contas.error.message)} aoTentarDeNovo={() => void contas.refetch()} />}
       {contas.data && (
@@ -40,7 +42,7 @@ export function Contas() {
             <Icone nome="carteira" tamanho={18} />
             {textos.contas.saldoTotal}
           </p>
-          <p className={`${classes.valorGrande} ${saldoTotal < 0 ? classes.valorDeFalta : ""}`}>{formatarCentavos(saldoTotal)}</p>
+          <p className={`${classes.valorGrande} ${saldoTotal < 0 ? classes.valorDeFalta : ""}`}><ValorProtegido>{formatarCentavos(saldoTotal)}</ValorProtegido></p>
         </section>
       )}
       {formularioAberto && <FormularioDeConta aoTerminar={() => setFormularioAberto(false)} />}
@@ -48,21 +50,104 @@ export function Contas() {
         <Secao titulo={textos.contas.suasContas}>
           <ul className={classes.listaAgrupada}>
             {contas.data.map((conta) => (
-              <li key={conta.id} className="flex items-center gap-3 p-4">
-                <IconeEmCirculo icone="carteira" tom={conta.padrao ? "neutro" : "destaque"} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{conta.padrao ? textos.contas.padrao : conta.nome}</span>
-                  <span className={`block ${classes.textoPequenoSuave}`}>{conta.padrao ? textos.contas.descricaoDaPadrao : textos.contas.tipos[conta.tipo]}</span>
-                </span>
-                <span className={`shrink-0 font-semibold ${classes.numero} ${conta.saldoCentavos < 0 ? classes.valorDeFalta : ""}`}>
-                  {formatarCentavos(conta.saldoCentavos)}
-                </span>
-              </li>
+              <LinhaDaConta key={conta.id} conta={conta} contas={contas.data} podeEscrever={podeEscrever} />
             ))}
           </ul>
         </Secao>
       )}
     </main>
+  );
+}
+
+function LinhaDaConta({ conta, contas, podeEscrever }: { conta: Conta; contas: Conta[]; podeEscrever: boolean }) {
+  const textos = useTextos();
+  const { familia, mostrarAviso } = useFamiliaAtual();
+  const renomear = useRenomearConta({ familiaId: familia.id });
+  const excluir = useExcluirConta({ familiaId: familia.id });
+  const [aberta, setAberta] = useState(false);
+  const [nome, setNome] = useState(conta.nome);
+  const [excluindo, setExcluindo] = useState(false);
+  const ehDaMeta = conta.tipo === "reserva";
+  const destinosPossiveis = contas.filter((outra) => outra.id !== conta.id && outra.tipo !== "reserva");
+  const [contaDestinoId, setContaDestinoId] = useState(destinosPossiveis[0]?.id ?? "");
+  const podeExcluir = familia.papel === "dono" && !conta.padrao && !ehDaMeta && destinosPossiveis.length > 0;
+  const nomeDoDestino = destinosPossiveis.find((destino) => destino.id === contaDestinoId)?.nome ?? "";
+
+  function aoRenomear(evento: FormEvent) {
+    evento.preventDefault();
+    renomear.mutate({ contaId: conta.id, nome: nome.trim() }, { onSuccess: () => setAberta(false) });
+  }
+
+  function aoExcluir() {
+    excluir.mutate(
+      { contaId: conta.id, contaDestinoId },
+      { onSuccess: () => mostrarAviso({ texto: textos.contas.contaExcluida({ conta: conta.nome, destino: nomeDoDestino }) }) },
+    );
+  }
+
+  return (
+    <li>
+      <button
+        type="button"
+        disabled={!podeEscrever || ehDaMeta}
+        aria-expanded={aberta}
+        onClick={() => setAberta((valor) => !valor)}
+        className={`${classes.linhaClicavel} disabled:cursor-default disabled:hover:bg-transparent`}
+      >
+        <IconeEmCirculo icone={ehDaMeta ? "meta" : "carteira"} tom={conta.padrao ? "neutro" : "destaque"} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{conta.nome}</span>
+          <span className={`block ${classes.textoPequenoSuave}`}>{conta.padrao ? textos.contas.descricaoDaPadrao : textos.contas.tipos[conta.tipo]}</span>
+        </span>
+        <span className={`shrink-0 font-semibold ${classes.numero} ${conta.saldoCentavos < 0 ? classes.valorDeFalta : ""}`}>
+          <ValorProtegido>{formatarCentavos(conta.saldoCentavos)}</ValorProtegido>
+        </span>
+      </button>
+      {aberta && (
+        <div className={`flex flex-col gap-3 ${classes.painelInterno}`}>
+          <form onSubmit={aoRenomear} className="flex items-end gap-2">
+            <label className={`${classes.rotuloDeCampo} flex-1`}>
+              {textos.contas.nomeDaConta}
+              <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
+            </label>
+            <button type="submit" disabled={renomear.isPending || !nome.trim() || nome.trim() === conta.nome} className={classes.botaoPrimario}>
+              {renomear.isPending ? textos.geral.salvando : textos.geral.salvar}
+            </button>
+          </form>
+          {renomear.error && <EstadoDeErro mensagem={renomear.error.message} />}
+          {podeExcluir && !excluindo && (
+            <button type="button" onClick={() => setExcluindo(true)} className={`${classes.botaoPerigoSuave} self-start text-sm`}>
+              <Icone nome="lixeira" tamanho={18} />
+              {textos.contas.excluirConta}
+            </button>
+          )}
+          {podeExcluir && excluindo && (
+            <div className={classes.caixaDeConfirmacao}>
+              <p className="text-sm">{textos.contas.explicacaoDaExclusao}</p>
+              <label className={classes.rotuloDeCampo}>
+                {textos.contas.levarPara}
+                <select value={contaDestinoId} onChange={(evento) => setContaDestinoId(evento.target.value)} className={`${classes.selecao} w-full`}>
+                  {destinosPossiveis.map((destino) => (
+                    <option key={destino.id} value={destino.id}>
+                      {destino.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {excluir.error && <EstadoDeErro mensagem={excluir.error.message} />}
+              <div className="flex gap-2">
+                <button type="button" disabled={excluir.isPending || !contaDestinoId} onClick={aoExcluir} className={`${classes.botaoPerigo} flex-1`}>
+                  {excluir.isPending ? textos.geral.salvando : textos.contas.confirmarExclusao(nomeDoDestino)}
+                </button>
+                <button type="button" onClick={() => setExcluindo(false)} className={classes.botaoSecundario}>
+                  {textos.geral.cancelar}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 

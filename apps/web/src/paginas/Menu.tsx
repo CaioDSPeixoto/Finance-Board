@@ -25,6 +25,13 @@ export function Menu() {
         <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />
         <ItemDoMenu para="/metas" icone="meta" titulo={textos.metas.titulo} descricao={textos.metas.descricaoNoMenu} />
         <ItemDoMenu para="/familia" icone="familia" titulo={textos.familia.titulo} descricao={textos.familia.descricaoNoMenu} />
+        <ItemDoMenu para="/configuracoes" icone="configuracoes" titulo={textos.configuracoes.titulo} descricao={textos.configuracoes.descricaoNoMenu} />
+        {usuario.data?.podeConvidar && (
+          <ItemDoMenu para="/convidar" icone="convite" titulo={textos.convidarPessoas.titulo} descricao={textos.convidarPessoas.descricaoNoMenu} />
+        )}
+        {usuario.data?.ehAdministrador && (
+          <ItemDoMenu para="/usuarios" icone="familia" titulo={textos.usuariosDoSistema.titulo} descricao={textos.usuariosDoSistema.descricaoNoMenu} />
+        )}
       </ul>
       <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={`${classes.botaoPerigoSuave} h-12 w-full`}>
         <Icone nome="sair" />

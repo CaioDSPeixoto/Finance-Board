@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useValoresOcultos } from "../api/usuario";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { Icone, type NomeDoIcone } from "./Icone";
@@ -32,10 +33,11 @@ export function IconeEmCirculo({ icone, tom, tamanho = "normal" }: { icone: Nome
 
 export function BarraDeProgresso({ parte, total, tom, rotulo }: { parte: number; total: number; tom: TomVisual; rotulo: string }) {
   const percentual = total > 0 ? Math.min(100, Math.max(0, (parte / total) * 100)) : 0;
+  const ocultos = useValoresOcultos();
   return (
     <div
       role="progressbar"
-      aria-label={rotulo}
+      aria-label={ocultos ? undefined : rotulo}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percentual)}

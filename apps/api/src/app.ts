@@ -16,7 +16,9 @@ import { rotasDeFamilias } from "./rotas/familias.ts";
 import { rotasDeFixos } from "./rotas/fixos.ts";
 import { rotasDeLancamentos } from "./rotas/lancamentos.ts";
 import { rotasDeMetas } from "./rotas/metas.ts";
+import { rotasDePreferencias } from "./rotas/preferencias.ts";
 import { rotasDeSaude } from "./rotas/saude.ts";
+import { rotasDeUsuarios } from "./rotas/usuarios.ts";
 
 const TAMANHO_MAXIMO_DO_CORPO_EM_BYTES = 64 * 1024;
 const STATUS_QUE_GERAM_AVISO = new Set([403, 429]);
@@ -57,7 +59,9 @@ app.route("/", rotasDeLancamentos);
 app.route("/", rotasDeFixos);
 app.route("/", rotasDeCartoes);
 app.route("/", rotasDeMetas);
+app.route("/", rotasDePreferencias);
 app.route("/", rotasDeConvites);
+app.route("/", rotasDeUsuarios);
 
 app.openAPIRegistry.registerComponent("securitySchemes", "cookieDeSessao", {
   type: "apiKey",

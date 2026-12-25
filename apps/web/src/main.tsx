@@ -6,7 +6,9 @@ import { App } from "./App";
 import { ErroDaApi } from "./api/cliente";
 import { trocarUsuarioDaSessao } from "./api/usuario";
 import "./estilos.css";
+import { aplicarPreferencias } from "./tema/aplicarPreferencias";
 import { aplicarCores, CORES_PADRAO } from "./tema/cores";
+import { lerPreferenciasGuardadas } from "./utilidades/preferenciasGuardadas";
 import { obterTextos } from "./textos";
 
 const MAXIMO_DE_TENTATIVAS = 2;
@@ -28,7 +30,9 @@ const clienteDeConsultas = new QueryClient({
   },
 });
 
-aplicarCores({ cores: CORES_PADRAO });
+const preferenciasGuardadas = lerPreferenciasGuardadas();
+if (preferenciasGuardadas) aplicarPreferencias({ preferencias: preferenciasGuardadas });
+else aplicarCores({ cores: CORES_PADRAO });
 document.title = obterTextos().geral.nomeDoApp;
 document.documentElement.lang = obterTextos().formato.localidade;
 const raiz = document.getElementById("raiz");

@@ -1,4 +1,4 @@
-import { FieldValue, type DocumentData, type Transaction } from "firebase-admin/firestore";
+import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import {
   calcularAbertoDaFatura,
   calcularCicloDaCompra,
@@ -34,6 +34,7 @@ import {
 import { ErroDeNegocio } from "../erros.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
+import { lerParaSomar, type SomasNaTransacao } from "./somasNaTransacao.ts";
 import { exigirContaAtiva, validarReferencias } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
@@ -63,6 +64,7 @@ export type CartaoDto = {
   diaDeFechamento: number;
   diaDeVencimento: number;
   contaId: string | null;
+  limiteJaUsadoCentavos: number;
   usadoCentavos: number;
   disponivelCentavos: number;
   faturaAtual: FaturaDto;
@@ -91,6 +93,7 @@ export type PagamentoDaFaturaDto = {
   jurosCentavos: number;
   creditoCentavos: number;
   roladoCentavos: number;
+  liberadoCentavos: number;
   criadoEm: string;
 };
 
@@ -105,6 +108,7 @@ export type ResultadoDoPagamentoDaFaturaDto = {
   jurosCentavos: number;
   creditoCentavos: number;
   roladoCentavos: number;
+  liberadoCentavos: number;
 };
 
 export type DadosDoCartao = {
@@ -113,6 +117,7 @@ export type DadosDoCartao = {
   emissor: EmissorDeCartao;
   bandeira: BandeiraDeCartao;
   limiteCentavos: number;
+  limiteJaUsadoCentavos: number;
   diaDeFechamento: number;
   diaDeVencimento: number;
   contaId: string | null | undefined;
@@ -124,6 +129,7 @@ export type AlteracoesDoCartao = {
   emissor?: EmissorDeCartao;
   bandeira?: BandeiraDeCartao;
   limiteCentavos?: number;
+  limiteJaUsadoCentavos?: number;
   contaId?: string | null;
 };
 
@@ -141,6 +147,7 @@ type DadosDoCartaoGravado = {
   emissor: EmissorDeCartao;
   bandeira: BandeiraDeCartao;
   limiteCentavos: number;
+  limiteJaUsadoCentavos: number;
   diaDeFechamento: number;
   diaDeVencimento: number;
   contaId: string | null;
@@ -163,7 +170,8 @@ export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid
       const faturasDoCartao = faturas
         .filter((fatura) => fatura.data().cartaoId === documento.id)
         .map((fatura) => paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartao: lerIdentidadeDoCartao({ dados }), hoje }));
-      const usadoCentavos = faturasDoCartao.reduce((total, fatura) => total + Math.max(0, fatura.abertoCentavos), 0);
+      const limiteJaUsadoCentavos = (dados.limiteJaUsadoCentavos as number | undefined) ?? 0;
+      const usadoCentavos = limiteJaUsadoCentavos + faturasDoCartao.reduce((total, fatura) => total + Math.max(0, fatura.abertoCentavos), 0);
       const cicloAtual = calcularCicloDaCompra({ data: hoje, diaDeFechamento: dados.diaDeFechamento, diaDeVencimento: dados.diaDeVencimento });
       const faturaAtual =
         faturasDoCartao.find((fatura) => fatura.mes === cicloAtual.mes) ??
@@ -180,6 +188,7 @@ export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid
         diaDeFechamento: dados.diaDeFechamento,
         diaDeVencimento: dados.diaDeVencimento,
         contaId: dados.contaId ?? null,
+        limiteJaUsadoCentavos,
         usadoCentavos,
         disponivelCentavos: dados.limiteCentavos - usadoCentavos,
         faturaAtual,
@@ -224,8 +233,9 @@ export async function criarCartao({
         diaDeFechamento: dados.diaDeFechamento,
         diaDeVencimento: dados.diaDeVencimento,
         contaId,
-        usadoCentavos: 0,
-        disponivelCentavos: dados.limiteCentavos,
+        limiteJaUsadoCentavos: dados.limiteJaUsadoCentavos,
+        usadoCentavos: dados.limiteJaUsadoCentavos,
+        disponivelCentavos: dados.limiteCentavos - dados.limiteJaUsadoCentavos,
         faturaAtual: montarFaturaVazia({ cartaoId: cartaoRef.id, cartao: { nome: dados.nome, emissor: dados.emissor }, ciclo: cicloAtual, hoje }),
         faturaAPagar: null,
       };
@@ -253,6 +263,9 @@ export async function editarCartao({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const atual = await lerCartao({ transacao, familiaId, cartaoId });
+      if ((alteracoes.limiteJaUsadoCentavos ?? atual.limiteJaUsadoCentavos) > (alteracoes.limiteCentavos ?? atual.limiteCentavos)) {
+        throw new ErroDeNegocio({ codigo: "limite_ja_usado_acima_do_limite", mensagem: "O limite já usado não pode passar do limite do cartão.", status: 400 });
+      }
       transacao.update(cartaoRef, { ...alteracoes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
@@ -300,17 +313,22 @@ export async function registrarCompra({
     acao: async (transacao) => {
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const primeiroCiclo = calcularCicloDaCompra({ data: dados.data, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
-      const itens: ItemDaFaturaDto[] = [];
-      valoresDasParcelas.forEach((valorCentavos, indice) => {
-        const ciclo = calcularCicloDoMes({
+      const ciclos = valoresDasParcelas.map((_, indice) =>
+        calcularCicloDoMes({
           mes: somarMeses({ mes: primeiroCiclo.mes, meses: indice }),
           diaDeFechamento: cartao.diaDeFechamento,
           diaDeVencimento: cartao.diaDeVencimento,
-        });
+        }),
+      );
+      const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
+      const itens: ItemDaFaturaDto[] = [];
+      valoresDasParcelas.forEach((valorCentavos, indice) => {
+        const ciclo = ciclos[indice]!;
         const referencia = referenciasDasParcelas[indice]!;
         const parcelado = dados.parcelas > 1;
         const item = gravarItemNaFatura({
           transacao,
+          somas,
           familiaId,
           uid,
           referencia: referencia.id,
@@ -330,6 +348,7 @@ export async function registrarCompra({
         });
         itens.push(item);
       });
+      somas.gravar();
       registrarHistorico({
         transacao,
         familiaId,
@@ -381,12 +400,12 @@ export async function excluirCompra({
           status: 409,
         });
       }
+      const somas = await lerParaSomar({ transacao, referencias: faturas.map((fatura) => fatura.ref) });
       for (const parcela of parcelas) {
         transacao.update(parcela.ref, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
-        transacao.update(banco.doc(`familias/${familiaId}/faturas/${parcela.data().faturaId}`), {
-          totalCentavos: FieldValue.increment(-(parcela.data().valorCentavos as number)),
-        });
+        somas.somar({ referencia: banco.doc(`familias/${familiaId}/faturas/${parcela.data().faturaId}`), deltas: { totalCentavos: -(parcela.data().valorCentavos as number) } });
       }
+      somas.gravar();
       registrarHistorico({ transacao, familiaId, uid, entidade: "compra", entidadeId: compraId, acao: "excluida", antes: null, depois: null });
     },
   });
@@ -471,6 +490,7 @@ export async function pagarFatura({
   data,
   contaId,
   modo,
+  excedenteLiberaLimite,
   chaveDeIdempotencia,
 }: {
   familiaId: string;
@@ -481,6 +501,7 @@ export async function pagarFatura({
   data: string;
   contaId: string | null | undefined;
   modo: ModoDePagamentoDaFatura;
+  excedenteLiberaLimite: boolean;
   chaveDeIdempotencia: string | undefined;
 }): Promise<ResultadoDoPagamentoDaFaturaDto> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
@@ -515,7 +536,9 @@ export async function pagarFatura({
       await exigirContaAtiva({ transacao, familiaId, contaId: contaDoPagamento });
 
       const diferencaCentavos = modo === MODOS_DE_PAGAMENTO_DA_FATURA.total ? valorCentavos - abertoCentavos : 0;
-      const jurosCentavos = Math.max(0, diferencaCentavos);
+      const liberadoCentavos = excedenteLiberaLimite ? Math.min(Math.max(0, diferencaCentavos), cartao.limiteJaUsadoCentavos) : 0;
+      const valorNaFaturaCentavos = valorCentavos - liberadoCentavos;
+      const jurosCentavos = Math.max(0, diferencaCentavos - liberadoCentavos);
       const creditoCentavos = Math.max(0, -diferencaCentavos);
       const roladoCentavos = modo === MODOS_DE_PAGAMENTO_DA_FATURA.parcial ? abertoCentavos - valorCentavos : 0;
       const cicloDaFatura: CicloDaFatura = { mes, fechamento: dadosDaFatura.fechamento, vencimento: dadosDaFatura.vencimento };
@@ -524,10 +547,15 @@ export async function pagarFatura({
         diaDeFechamento: cartao.diaDeFechamento,
         diaDeVencimento: cartao.diaDeVencimento,
       });
+      const contaDoPagamentoRef = banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`);
+      const cartaoRef = banco.doc(`familias/${familiaId}/cartoes/${cartaoId}`);
+      const faturaSeguinteRef = referenciaDaFatura({ familiaId, cartaoId, mes: cicloSeguinte.mes });
+      const somas = await lerParaSomar({ transacao, referencias: [contaDoPagamentoRef, cartaoRef, faturaRef, faturaSeguinteRef] });
 
       if (jurosCentavos > 0 || creditoCentavos > 0) {
         gravarItemNaFatura({
           transacao,
+          somas,
           familiaId,
           uid,
           referencia: ajusteRef.id,
@@ -549,6 +577,7 @@ export async function pagarFatura({
       if (roladoCentavos > 0) {
         gravarItemNaFatura({
           transacao,
+          somas,
           familiaId,
           uid,
           referencia: ajusteRef.id,
@@ -580,22 +609,21 @@ export async function pagarFatura({
         jurosCentavos,
         creditoCentavos,
         roladoCentavos,
+        liberadoCentavos,
         ajusteId: jurosCentavos > 0 || creditoCentavos > 0 || roladoCentavos > 0 ? ajusteRef.id : null,
         faturaSeguinteId: roladoCentavos > 0 ? montarIdDaFatura({ cartaoId, mes: cicloSeguinte.mes }) : null,
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      transacao.set(
-        banco.doc(`familias/${familiaId}/contas/${contaDoPagamento}`),
-        { ...(contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : {}), efeitosAcumuladosCentavos: FieldValue.increment(-valorCentavos) },
-        { merge: true },
-      );
-      transacao.update(faturaRef, {
-        pagoCentavos: FieldValue.increment(valorCentavos),
-        roladoCentavos: FieldValue.increment(roladoCentavos),
-        atualizadoPor: uid,
-        atualizadoEm: FieldValue.serverTimestamp(),
+      somas.somar({
+        referencia: contaDoPagamentoRef,
+        deltas: { efeitosAcumuladosCentavos: -valorCentavos },
+        dadosSeNaoExistir: contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined,
       });
+      if (liberadoCentavos > 0) somas.somar({ referencia: cartaoRef, deltas: { limiteJaUsadoCentavos: -liberadoCentavos } });
+      somas.somar({ referencia: faturaRef, deltas: { pagoCentavos: valorNaFaturaCentavos, roladoCentavos } });
+      somas.gravar();
+      transacao.update(faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -604,12 +632,12 @@ export async function pagarFatura({
         entidadeId: faturaId,
         acao: "paga",
         antes: { ...valores },
-        depois: { valorCentavos, modo, jurosCentavos, creditoCentavos, roladoCentavos },
+        depois: { valorCentavos, modo, jurosCentavos, creditoCentavos, roladoCentavos, liberadoCentavos },
       });
 
       const valoresDepois = {
         totalCentavos: valores.totalCentavos + jurosCentavos - creditoCentavos,
-        pagoCentavos: valores.pagoCentavos + valorCentavos,
+        pagoCentavos: valores.pagoCentavos + valorNaFaturaCentavos,
         roladoCentavos: valores.roladoCentavos + roladoCentavos,
       };
       return {
@@ -617,6 +645,7 @@ export async function pagarFatura({
         jurosCentavos,
         creditoCentavos,
         roladoCentavos,
+        liberadoCentavos,
       };
     },
   });
@@ -676,8 +705,14 @@ export async function estornarPagamentoDaFatura({
       const jurosCentavos = (dadosDoPagamento.jurosCentavos as number | undefined) ?? 0;
       const creditoCentavos = (dadosDoPagamento.creditoCentavos as number | undefined) ?? 0;
       const roladoCentavos = (dadosDoPagamento.roladoCentavos as number | undefined) ?? 0;
+      const liberadoCentavos = (dadosDoPagamento.liberadoCentavos as number | undefined) ?? 0;
+      const valorNaFaturaCentavos = valorCentavos - liberadoCentavos;
 
+      const contaRef = dadosDoPagamento.contaId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`) : null;
+      const cartaoRef = banco.doc(`familias/${familiaId}/cartoes/${cartaoId}`);
+      const somas = await lerParaSomar({ transacao, referencias: [cartaoRef, faturaRef, ...(contaRef ? [contaRef] : []), ...(faturaSeguinteRef ? [faturaSeguinteRef] : [])] });
       transacao.update(pagamentoRef, { estornado: true });
+      if (liberadoCentavos > 0) somas.somar({ referencia: cartaoRef, deltas: { limiteJaUsadoCentavos: liberadoCentavos } });
       transacao.set(estornoRef, {
         lancamentoId: null,
         faturaId,
@@ -691,23 +726,13 @@ export async function estornarPagamentoDaFatura({
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      if (dadosDoPagamento.contaId) {
-        transacao.update(banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`), {
-          efeitosAcumuladosCentavos: FieldValue.increment(valorCentavos),
-        });
-      }
+      if (contaRef) somas.somar({ referencia: contaRef, deltas: { efeitosAcumuladosCentavos: valorCentavos } });
       if (ajusteRef) transacao.update(ajusteRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
-      if (faturaSeguinteRef && roladoCentavos > 0) {
-        transacao.update(faturaSeguinteRef, { totalCentavos: FieldValue.increment(-roladoCentavos) });
-      }
+      if (faturaSeguinteRef && roladoCentavos > 0) somas.somar({ referencia: faturaSeguinteRef, deltas: { totalCentavos: -roladoCentavos } });
       const ajusteNoTotalCentavos = jurosCentavos - creditoCentavos;
-      transacao.update(faturaRef, {
-        pagoCentavos: FieldValue.increment(-valorCentavos),
-        roladoCentavos: FieldValue.increment(-roladoCentavos),
-        totalCentavos: FieldValue.increment(-ajusteNoTotalCentavos),
-        atualizadoPor: uid,
-        atualizadoEm: FieldValue.serverTimestamp(),
-      });
+      somas.somar({ referencia: faturaRef, deltas: { pagoCentavos: -valorNaFaturaCentavos, roladoCentavos: -roladoCentavos, totalCentavos: -ajusteNoTotalCentavos } });
+      somas.gravar();
+      transacao.update(faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -725,7 +750,7 @@ export async function estornarPagamentoDaFatura({
         dados: {
           ...fatura.data(),
           totalCentavos: valores.totalCentavos - ajusteNoTotalCentavos,
-          pagoCentavos: valores.pagoCentavos - valorCentavos,
+          pagoCentavos: valores.pagoCentavos - valorNaFaturaCentavos,
           roladoCentavos: valores.roladoCentavos - roladoCentavos,
         },
         cartao,
@@ -737,6 +762,7 @@ export async function estornarPagamentoDaFatura({
 
 function gravarItemNaFatura({
   transacao,
+  somas,
   familiaId,
   uid,
   referencia,
@@ -745,6 +771,7 @@ function gravarItemNaFatura({
   item,
 }: {
   transacao: Transaction;
+  somas: SomasNaTransacao;
   familiaId: string;
   uid: string;
   referencia: string;
@@ -755,11 +782,11 @@ function gravarItemNaFatura({
   const banco = obterBanco();
   const faturaId = montarIdDaFatura({ cartaoId, mes: ciclo.mes });
   const efeitoNoTotal = item.tipo === "despesa" ? item.valorCentavos : -item.valorCentavos;
-  transacao.set(
-    banco.doc(`familias/${familiaId}/faturas/${faturaId}`),
-    { cartaoId, mes: ciclo.mes, fechamento: ciclo.fechamento, vencimento: ciclo.vencimento, totalCentavos: FieldValue.increment(efeitoNoTotal) },
-    { merge: true },
-  );
+  somas.somar({
+    referencia: referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes }),
+    deltas: { totalCentavos: efeitoNoTotal },
+    dadosSeNaoExistir: { cartaoId, mes: ciclo.mes, fechamento: ciclo.fechamento, vencimento: ciclo.vencimento, pagoCentavos: 0, roladoCentavos: 0 },
+  });
   transacao.set(banco.doc(`familias/${familiaId}/lancamentos/${referencia}`), {
     ...item,
     vencimento: ciclo.vencimento,
@@ -776,6 +803,10 @@ function gravarItemNaFatura({
     criadoEm: FieldValue.serverTimestamp(),
   });
   return { id: referencia, ...item };
+}
+
+function referenciaDaFatura({ familiaId, cartaoId, mes }: { familiaId: string; cartaoId: string; mes: string }): DocumentReference {
+  return obterBanco().doc(`familias/${familiaId}/faturas/${montarIdDaFatura({ cartaoId, mes })}`);
 }
 
 async function lerCartao({
@@ -797,6 +828,7 @@ async function lerCartao({
     emissor: dados.emissor ?? EMISSOR_NAO_INFORMADO,
     bandeira: dados.bandeira ?? BANDEIRA_NAO_INFORMADA,
     limiteCentavos: dados.limiteCentavos,
+    limiteJaUsadoCentavos: (dados.limiteJaUsadoCentavos as number | undefined) ?? 0,
     diaDeFechamento: dados.diaDeFechamento,
     diaDeVencimento: dados.diaDeVencimento,
     contaId: dados.contaId ?? null,
@@ -902,6 +934,7 @@ function paraPagamentoDaFaturaDto({ id, dados }: { id: string; dados: DocumentDa
     jurosCentavos: dados.jurosCentavos ?? 0,
     creditoCentavos: dados.creditoCentavos ?? 0,
     roladoCentavos: dados.roladoCentavos ?? 0,
+    liberadoCentavos: dados.liberadoCentavos ?? 0,
     criadoEm: (dados.criadoEm?.toDate?.() as Date | undefined)?.toISOString() ?? "",
   };
 }

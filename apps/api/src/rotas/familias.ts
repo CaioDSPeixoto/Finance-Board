@@ -4,6 +4,8 @@ import {
   esquemaConta,
   esquemaConvite,
   esquemaDadosDaExclusaoDaFamilia,
+  esquemaDadosDasNotificacoesDoMembro,
+  esquemaDadosDoConviteDaFamilia,
   esquemaDadosDoPapel,
   esquemaListaDeConvites,
   esquemaListaDeMembros,
@@ -11,6 +13,9 @@ import {
   esquemaParametrosDoConviteDaFamilia,
   esquemaParametrosDoMembro,
   esquemaDadosDaConta,
+  esquemaDadosDaExclusaoDaConta,
+  esquemaDadosDoNomeDaConta,
+  esquemaParametrosDaConta,
   esquemaDadosDaFamilia,
   esquemaDadosDoNomeDaFamilia,
   esquemaFamilia,
@@ -25,13 +30,14 @@ import {
 } from "../esquemas-financeiro.ts";
 import type { AmbienteDaRequisicao } from "../middlewares.ts";
 import { listarCategorias, listarSugestoesDeDescricao } from "../servicos/categorias.ts";
-import { criarConta, listarContas } from "../servicos/contas.ts";
+import { criarConta, excluirConta, listarContas, renomearConta } from "../servicos/contas.ts";
 import { cancelarConvite, gerarConvite, listarConvitesAtivos } from "../servicos/convites.ts";
 import {
   criarFamilia,
   excluirFamilia,
   listarFamilias,
   listarMembros,
+  mudarNotificacoesDoMembro,
   mudarPapelDoMembro,
   obterVersaoDaFamilia,
   removerMembro,
@@ -90,6 +96,32 @@ const rotaListarContas = createRoute({
   security: seguranca,
   request: { params: esquemaParametrosDaFamilia },
   responses: { 200: { description: "Contas", content: { "application/json": { schema: esquemaListaDeContas } } }, ...respostasPadrao },
+});
+
+const rotaRenomearConta = createRoute({
+  method: "patch",
+  path: "/api/familias/{familiaId}/contas/{contaId}",
+  tags: ["Contas"],
+  summary: "Muda o nome da conta",
+  security: seguranca,
+  request: {
+    params: esquemaParametrosDaConta,
+    body: { required: true, content: { "application/json": { schema: esquemaDadosDoNomeDaConta } } },
+  },
+  responses: { 200: { description: "Conta renomeada", content: { "application/json": { schema: esquemaConta } } }, ...respostasPadrao },
+});
+
+const rotaExcluirConta = createRoute({
+  method: "post",
+  path: "/api/familias/{familiaId}/contas/{contaId}/exclusao",
+  tags: ["Contas"],
+  summary: "Exclui a conta (só o dono), levando lançamentos, fixos, cartões e o saldo para outra conta",
+  security: seguranca,
+  request: {
+    params: esquemaParametrosDaConta,
+    body: { required: true, content: { "application/json": { schema: esquemaDadosDaExclusaoDaConta } } },
+  },
+  responses: { 204: { description: "Conta excluída" }, 409: respostaDeErro, ...respostasPadrao },
 });
 
 const rotaCriarConta = createRoute({
@@ -188,6 +220,19 @@ const rotaMudarPapel = createRoute({
   responses: { 200: { description: "Membro", content: { "application/json": { schema: esquemaMembro } } }, 409: respostaDeErro, ...respostasPadrao },
 });
 
+const rotaMudarNotificacoesDoMembro = createRoute({
+  method: "patch",
+  path: "/api/familias/{familiaId}/membros/{membroUid}/notificacoes",
+  tags: ["Famílias"],
+  summary: "Liga ou desliga as notificações de um membro (quem gerencia a família, ou o próprio membro)",
+  security: seguranca,
+  request: {
+    params: esquemaParametrosDoMembro,
+    body: { required: true, content: { "application/json": { schema: esquemaDadosDasNotificacoesDoMembro } } },
+  },
+  responses: { 200: { description: "Membro", content: { "application/json": { schema: esquemaMembro } } }, ...respostasPadrao },
+});
+
 const rotaRemoverMembro = createRoute({
   method: "delete",
   path: "/api/familias/{familiaId}/membros/{membroUid}",
@@ -206,7 +251,7 @@ const rotaGerarConvite = createRoute({
   security: seguranca,
   request: {
     params: esquemaParametrosDaFamilia,
-    body: { required: true, content: { "application/json": { schema: esquemaDadosDoPapel } } },
+    body: { required: true, content: { "application/json": { schema: esquemaDadosDoConviteDaFamilia } } },
   },
   responses: { 201: { description: "Convite", content: { "application/json": { schema: esquemaConvite } } }, ...respostasPadrao },
 });
@@ -237,9 +282,8 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     return contexto.json({ familias }, 200);
   })
   .openapi(rotaCriarFamilia, async (contexto) => {
-    const { uid, email } = contexto.get("usuario");
     const { nome, fuso } = contexto.req.valid("json");
-    return contexto.json(await criarFamilia({ uid, email, nome, fuso }), 201);
+    return contexto.json(await criarFamilia({ uid: contexto.get("usuario").uid, nome, fuso }), 201);
   })
   .openapi(rotaObterVersao, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
@@ -265,6 +309,17 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
       chaveDeIdempotencia: contexto.req.valid("header")["idempotency-key"],
     });
     return contexto.json(conta, 201);
+  })
+  .openapi(rotaRenomearConta, async (contexto) => {
+    const { familiaId, contaId } = contexto.req.valid("param");
+    const { nome } = contexto.req.valid("json");
+    return contexto.json(await renomearConta({ familiaId, uid: contexto.get("usuario").uid, contaId, nome }), 200);
+  })
+  .openapi(rotaExcluirConta, async (contexto) => {
+    const { familiaId, contaId } = contexto.req.valid("param");
+    const { contaDestinoId } = contexto.req.valid("json");
+    await excluirConta({ familiaId, uid: contexto.get("usuario").uid, contaId, contaDestinoId });
+    return contexto.body(null, 204);
   })
   .openapi(rotaListarCategorias, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
@@ -299,6 +354,11 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     const { papel } = contexto.req.valid("json");
     return contexto.json(await mudarPapelDoMembro({ familiaId, uid: contexto.get("usuario").uid, membroUid, papel }), 200);
   })
+  .openapi(rotaMudarNotificacoesDoMembro, async (contexto) => {
+    const { familiaId, membroUid } = contexto.req.valid("param");
+    const { recebeNotificacoes } = contexto.req.valid("json");
+    return contexto.json(await mudarNotificacoesDoMembro({ familiaId, uid: contexto.get("usuario").uid, membroUid, recebeNotificacoes }), 200);
+  })
   .openapi(rotaRemoverMembro, async (contexto) => {
     const { familiaId, membroUid } = contexto.req.valid("param");
     await removerMembro({ familiaId, uid: contexto.get("usuario").uid, membroUid });
@@ -306,8 +366,8 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaGerarConvite, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
-    const { papel } = contexto.req.valid("json");
-    return contexto.json(await gerarConvite({ familiaId, uid: contexto.get("usuario").uid, papel }), 201);
+    const { papel, recebeNotificacoes } = contexto.req.valid("json");
+    return contexto.json(await gerarConvite({ familiaId, uid: contexto.get("usuario").uid, papel, recebeNotificacoes }), 201);
   })
   .openapi(rotaListarConvites, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");

@@ -35,12 +35,32 @@
           },
           "emailVerificado": {
             "type": "boolean"
+          },
+          "ehAdministrador": {
+            "type": "boolean"
+          },
+          "podeConvidar": {
+            "type": "boolean",
+            "description": "Pode convidar pessoas novas para o sistema"
+          },
+          "responsavelDaRecuperacao": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "mae",
+              "pai",
+              null
+            ],
+            "description": "De quem é o nome usado para recuperar a conta; nulo quando ainda não foi configurado"
           }
         },
         "required": [
           "uid",
           "email",
-          "emailVerificado"
+          "emailVerificado",
+          "ehAdministrador",
+          "podeConvidar",
+          "responsavelDaRecuperacao"
         ]
       },
       "Erro": {
@@ -97,8 +117,7 @@
           }
         },
         "required": [
-          "usuario",
-          "familia"
+          "usuario"
         ]
       },
       "Familia": {
@@ -120,14 +139,20 @@
           },
           "fuso": {
             "type": "string"
+          },
+          "acessoPendente": {
+            "type": "boolean",
+            "description": "A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados"
           }
         },
         "required": [
           "id",
           "nome",
           "papel",
-          "fuso"
-        ]
+          "fuso",
+          "acessoPendente"
+        ],
+        "description": "Ausente quando o convite era para o sistema, sem família"
       },
       "DadosDoCadastro": {
         "type": "object",
@@ -145,12 +170,62 @@
           "codigo": {
             "type": "string",
             "example": "K7Q2-M9XA-P3RT"
+          },
+          "recuperacao": {
+            "$ref": "#/components/schemas/Recuperacao"
           }
         },
         "required": [
           "email",
           "senha",
-          "codigo"
+          "codigo",
+          "recuperacao"
+        ]
+      },
+      "Recuperacao": {
+        "type": "object",
+        "properties": {
+          "responsavel": {
+            "type": "string",
+            "enum": [
+              "mae",
+              "pai"
+            ]
+          },
+          "nome": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "responsavel",
+          "nome"
+        ]
+      },
+      "DadosDaRecuperacaoDaConta": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
+          "nomeDoResponsavel": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 120
+          },
+          "novaSenha": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "email",
+          "nomeDoResponsavel",
+          "novaSenha"
         ]
       },
       "ListaDeFamilias": {
@@ -540,6 +615,32 @@
           "saldoInicialCentavos"
         ]
       },
+      "DadosDoNomeDaConta": {
+        "type": "object",
+        "properties": {
+          "nome": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "nome"
+        ]
+      },
+      "DadosDaExclusaoDaConta": {
+        "type": "object",
+        "properties": {
+          "contaDestinoId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$",
+            "description": "Conta que recebe os lançamentos, fixos, cartões e o saldo"
+          }
+        },
+        "required": [
+          "contaDestinoId"
+        ]
+      },
       "ListaDeCategorias": {
         "type": "object",
         "properties": {
@@ -659,7 +760,9 @@
               "contaAtrasada",
               "faturaVencendo",
               "faturaAtrasada",
-              "limiteAlto"
+              "limiteAlto",
+              "lancamentoAdiado",
+              "lancamentoExcluido"
             ]
           },
           "titulo": {
@@ -758,6 +861,9 @@
               "leitor"
             ]
           },
+          "recebeNotificacoes": {
+            "type": "boolean"
+          },
           "ehVoce": {
             "type": "boolean"
           }
@@ -766,6 +872,7 @@
           "uid",
           "email",
           "papel",
+          "recebeNotificacoes",
           "ehVoce"
         ]
       },
@@ -784,6 +891,17 @@
           "papel"
         ]
       },
+      "DadosDasNotificacoesDoMembro": {
+        "type": "object",
+        "properties": {
+          "recebeNotificacoes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recebeNotificacoes"
+        ]
+      },
       "Convite": {
         "type": "object",
         "properties": {
@@ -797,6 +915,9 @@
               "leitor"
             ]
           },
+          "recebeNotificacoes": {
+            "type": "boolean"
+          },
           "expiraEm": {
             "type": "string"
           }
@@ -804,7 +925,27 @@
         "required": [
           "codigo",
           "papel",
+          "recebeNotificacoes",
           "expiraEm"
+        ]
+      },
+      "DadosDoConviteDaFamilia": {
+        "type": "object",
+        "properties": {
+          "papel": {
+            "type": "string",
+            "enum": [
+              "editor",
+              "leitor"
+            ]
+          },
+          "recebeNotificacoes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "papel",
+          "recebeNotificacoes"
         ]
       },
       "ListaDeConvites": {
@@ -1278,6 +1419,10 @@
             "type": "string",
             "nullable": true
           },
+          "limiteJaUsadoCentavos": {
+            "type": "integer",
+            "description": "Parte do limite que já estava usada antes do app e ainda não foi liberada"
+          },
           "usadoCentavos": {
             "type": "integer"
           },
@@ -1308,6 +1453,7 @@
           "diaDeFechamento",
           "diaDeVencimento",
           "contaId",
+          "limiteJaUsadoCentavos",
           "usadoCentavos",
           "disponivelCentavos",
           "faturaAtual",
@@ -1359,6 +1505,12 @@
             "maximum": 10000000000,
             "description": "Valor em centavos"
           },
+          "limiteJaUsadoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000,
+            "description": "Parte do limite já usada antes do app"
+          },
           "diaDeFechamento": {
             "type": "integer",
             "minimum": 1,
@@ -1383,6 +1535,7 @@
           "emissor",
           "bandeira",
           "limiteCentavos",
+          "limiteJaUsadoCentavos",
           "diaDeFechamento",
           "diaDeVencimento"
         ]
@@ -1431,6 +1584,11 @@
             "exclusiveMinimum": true,
             "maximum": 10000000000,
             "description": "Valor em centavos"
+          },
+          "limiteJaUsadoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000
           },
           "contaId": {
             "type": "string",
@@ -1607,6 +1765,9 @@
           "roladoCentavos": {
             "type": "integer"
           },
+          "liberadoCentavos": {
+            "type": "integer"
+          },
           "criadoEm": {
             "type": "string"
           }
@@ -1620,6 +1781,7 @@
           "jurosCentavos",
           "creditoCentavos",
           "roladoCentavos",
+          "liberadoCentavos",
           "criadoEm"
         ]
       },
@@ -1637,13 +1799,17 @@
           },
           "roladoCentavos": {
             "type": "integer"
+          },
+          "liberadoCentavos": {
+            "type": "integer"
           }
         },
         "required": [
           "fatura",
           "jurosCentavos",
           "creditoCentavos",
-          "roladoCentavos"
+          "roladoCentavos",
+          "liberadoCentavos"
         ]
       },
       "DadosDoPagamentoDaFatura": {
@@ -1672,6 +1838,10 @@
               "parcial"
             ],
             "description": "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte"
+          },
+          "excedenteLiberaLimite": {
+            "type": "boolean",
+            "description": "No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros"
           }
         },
         "required": [
@@ -1886,28 +2056,282 @@
           }
         }
       },
-      "ConsultaDeConvite": {
+      "DadosDaConfiguracaoDaRecuperacao": {
         "type": "object",
         "properties": {
-          "familiaNome": {
-            "type": "string"
+          "senhaAtual": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
-          "papel": {
+          "responsavel": {
             "type": "string",
             "enum": [
-              "editor",
-              "leitor"
+              "mae",
+              "pai"
             ]
+          },
+          "nome": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "senhaAtual",
+          "responsavel",
+          "nome"
+        ]
+      },
+      "Preferencias": {
+        "type": "object",
+        "properties": {
+          "tema": {
+            "type": "string",
+            "enum": [
+              "escuro",
+              "escuroAzulado",
+              "claro",
+              "altoContraste"
+            ]
+          },
+          "corDeDestaque": {
+            "type": "string",
+            "enum": [
+              "azul",
+              "verde",
+              "roxo",
+              "laranja",
+              "rosa"
+            ]
+          },
+          "tamanhoDaFonte": {
+            "type": "string",
+            "enum": [
+              "pequena",
+              "normal",
+              "grande",
+              "muitoGrande"
+            ]
+          },
+          "ocultarValores": {
+            "type": "boolean"
+          },
+          "reduzirAnimacoes": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "tema",
+          "corDeDestaque",
+          "tamanhoDaFonte",
+          "ocultarValores",
+          "reduzirAnimacoes"
+        ]
+      },
+      "AlteracoesDasPreferencias": {
+        "type": "object",
+        "properties": {
+          "tema": {
+            "type": "string",
+            "enum": [
+              "escuro",
+              "escuroAzulado",
+              "claro",
+              "altoContraste"
+            ]
+          },
+          "corDeDestaque": {
+            "type": "string",
+            "enum": [
+              "azul",
+              "verde",
+              "roxo",
+              "laranja",
+              "rosa"
+            ]
+          },
+          "tamanhoDaFonte": {
+            "type": "string",
+            "enum": [
+              "pequena",
+              "normal",
+              "grande",
+              "muitoGrande"
+            ]
+          },
+          "ocultarValores": {
+            "type": "boolean"
+          },
+          "reduzirAnimacoes": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DadosDaTrocaDeSenha": {
+        "type": "object",
+        "properties": {
+          "senhaAtual": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "novaSenha": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "senhaAtual",
+          "novaSenha"
+        ]
+      },
+      "ConviteDoSistema": {
+        "type": "object",
+        "properties": {
+          "codigo": {
+            "type": "string"
+          },
+          "podeConvidar": {
+            "type": "boolean"
           },
           "expiraEm": {
             "type": "string"
           }
         },
         "required": [
-          "familiaNome",
-          "papel",
+          "codigo",
+          "podeConvidar",
           "expiraEm"
         ]
+      },
+      "DadosDoConviteDoSistema": {
+        "type": "object",
+        "properties": {
+          "podeConvidar": {
+            "type": "boolean",
+            "description": "A pessoa poderá convidar outras; só vale quando quem convida é administrador"
+          }
+        },
+        "required": [
+          "podeConvidar"
+        ]
+      },
+      "ListaDeConvitesDoSistema": {
+        "type": "object",
+        "properties": {
+          "convites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConviteDoSistema"
+            }
+          }
+        },
+        "required": [
+          "convites"
+        ]
+      },
+      "ConsultaDeConvite": {
+        "type": "object",
+        "properties": {
+          "tipo": {
+            "type": "string",
+            "enum": [
+              "familia",
+              "sistema"
+            ]
+          },
+          "familiaNome": {
+            "type": "string",
+            "nullable": true
+          },
+          "papel": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "editor",
+              "leitor",
+              null
+            ]
+          },
+          "permiteContaNova": {
+            "type": "boolean",
+            "description": "Quem não tem conta pode criar uma com este convite"
+          },
+          "expiraEm": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "familiaNome",
+          "papel",
+          "permiteContaNova",
+          "expiraEm"
+        ]
+      },
+      "ListaDeUsuariosDoSistema": {
+        "type": "object",
+        "properties": {
+          "usuarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsuarioDoSistema"
+            }
+          }
+        },
+        "required": [
+          "usuarios"
+        ]
+      },
+      "UsuarioDoSistema": {
+        "type": "object",
+        "properties": {
+          "uid": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "ehAdministrador": {
+            "type": "boolean"
+          },
+          "podeConvidar": {
+            "type": "boolean"
+          },
+          "bloqueado": {
+            "type": "boolean"
+          },
+          "criadoEm": {
+            "type": "string"
+          },
+          "ultimoAcessoEm": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "uid",
+          "email",
+          "ehAdministrador",
+          "podeConvidar",
+          "bloqueado",
+          "criadoEm",
+          "ultimoAcessoEm"
+        ]
+      },
+      "AlteracoesDoUsuarioDoSistema": {
+        "type": "object",
+        "properties": {
+          "podeConvidar": {
+            "type": "boolean"
+          },
+          "bloqueado": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
       }
     },
     "parameters": {}
@@ -2082,6 +2506,76 @@
             }
           },
           "409": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/recuperar": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Troca a senha esquecida usando o nome do responsável escolhido no cadastro e já abre a sessão",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaRecuperacaoDaConta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Senha trocada e sessão criada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespostaDeUsuario"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
             "description": "Erro",
             "content": {
               "application/json": {
@@ -2637,6 +3131,219 @@
             }
           },
           "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/contas/{contaId}": {
+      "patch": {
+        "tags": [
+          "Contas"
+        ],
+        "summary": "Muda o nome da conta",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "contaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoNomeDaConta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Conta renomeada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conta"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/contas/{contaId}/exclusao": {
+      "post": {
+        "tags": [
+          "Contas"
+        ],
+        "summary": "Exclui a conta (só o dono), levando lançamentos, fixos, cartões e o saldo para outra conta",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "contaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaExclusaoDaConta"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Conta excluída"
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Erro",
             "content": {
               "application/json": {
@@ -3399,6 +4106,111 @@
         }
       }
     },
+    "/api/familias/{familiaId}/membros/{membroUid}/notificacoes": {
+      "patch": {
+        "tags": [
+          "Famílias"
+        ],
+        "summary": "Liga ou desliga as notificações de um membro (quem gerencia a família, ou o próprio membro)",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "membroUid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDasNotificacoesDoMembro"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Membro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Membro"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/familias/{familiaId}/convites": {
       "post": {
         "tags": [
@@ -3426,7 +4238,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/DadosDoPapel"
+                "$ref": "#/components/schemas/DadosDoConviteDaFamilia"
               }
             }
           }
@@ -6671,7 +7483,486 @@
         }
       }
     },
+    "/api/eu/recuperacao": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Define o nome do responsável (mãe ou pai) que permite recuperar a conta e os dados se a senha for esquecida",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaConfiguracaoDaRecuperacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Recuperação configurada"
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/eu/preferencias": {
+      "get": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Aparência e privacidade escolhidas pelo usuário; valem em todos os aparelhos",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Preferências",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferencias"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Altera as preferências informadas",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlteracoesDasPreferencias"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preferências alteradas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferencias"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/eu/senha": {
+      "post": {
+        "tags": [
+          "Autenticação"
+        ],
+        "summary": "Troca a senha conferindo a atual; os outros aparelhos precisam entrar de novo",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDaTrocaDeSenha"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Senha trocada"
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/convites": {
+      "post": {
+        "tags": [
+          "Convites"
+        ],
+        "summary": "Convida uma pessoa para usar o sistema, sem família; exige a permissão de convidar",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DadosDoConviteDoSistema"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Convite",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConviteDoSistema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Convites"
+        ],
+        "summary": "Convites para o sistema que você gerou e ainda valem",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Convites",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeConvitesDoSistema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/convites/{codigo}": {
+      "delete": {
+        "tags": [
+          "Convites"
+        ],
+        "summary": "Cancela um convite para o sistema que você gerou",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "K7Q2-M9XA-P3RT"
+            },
+            "required": true,
+            "name": "codigo",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Convite cancelado"
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "Convites"
@@ -6761,6 +8052,189 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Familia"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios": {
+      "get": {
+        "tags": [
+          "Usuários do sistema"
+        ],
+        "summary": "Todas as contas do sistema (só administradores)",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usuários",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListaDeUsuariosDoSistema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/usuarios/{uid}": {
+      "patch": {
+        "tags": [
+          "Usuários do sistema"
+        ],
+        "summary": "Muda a permissão de convidar ou bloqueia a conta (só administradores)",
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9]+$"
+            },
+            "required": true,
+            "name": "uid",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlteracoesDoUsuarioDoSistema"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Usuário",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsuarioDoSistema"
                 }
               }
             }

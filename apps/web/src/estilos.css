@@ -25,6 +25,7 @@
   --color-perigo-forte: var(--cor-perigo-forte);
   --color-perigo-fundo: var(--cor-perigo-fundo);
   --color-texto-sobre-perigo: var(--cor-texto-sobre-perigo);
+  --color-texto-do-alerta: var(--cor-texto-do-alerta);
   --color-sobreposicao: var(--cor-sobreposicao);
 }
 
@@ -45,31 +46,74 @@ body {
 
 @keyframes transicao-de-familia {
   0% {
-    opacity: 0;
-  }
-  18% {
+    clip-path: circle(0% at 50% 50%);
     opacity: 1;
   }
-  72% {
+  28% {
+    clip-path: circle(75% at 50% 50%);
+  }
+  80% {
+    clip-path: circle(75% at 50% 50%);
     opacity: 1;
+    transform: scale(1);
   }
   100% {
+    clip-path: circle(75% at 50% 50%);
     opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes brilho-da-familia {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes icone-da-familia {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-18deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes onda-da-familia {
+  from {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
   }
 }
 
 @keyframes nome-da-familia {
-  0% {
+  from {
     opacity: 0;
-    transform: translateY(12px) scale(0.96);
+    transform: translateY(14px);
   }
-  30% {
+  to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+}
+
+@keyframes barra-da-familia {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
   }
 }
 
@@ -84,17 +128,65 @@ body {
   }
 }
 
+@keyframes borda-da-meta {
+  to {
+    background-position:
+      0 0,
+      300% 0;
+  }
+}
+
+@keyframes reflexo-da-meta {
+  0%,
+  55% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(320%) skewX(-20deg);
+  }
+}
+
+.lancamento-de-meta {
+  position: relative;
+  overflow: hidden;
+  border-width: 2px;
+  border-color: transparent;
+  background:
+    linear-gradient(var(--cor-superficie), var(--cor-superficie)) padding-box,
+    linear-gradient(110deg, var(--cor-destaque), var(--cor-sucesso), var(--cor-destaque-claro), var(--cor-destaque)) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+  box-shadow:
+    0 0 22px color-mix(in srgb, var(--cor-destaque) 35%, transparent),
+    inset 0 0 24px color-mix(in srgb, var(--cor-destaque) 12%, transparent);
+}
+
+.lancamento-de-meta-em-aberto {
+  animation: borda-da-meta 6s linear infinite;
+}
+
+.lancamento-de-meta-em-aberto::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--cor-texto) 18%, transparent), transparent);
+  animation: reflexo-da-meta 4.5s ease-in-out infinite;
+}
+
 @layer base {
   /* Abaixo de 16 px o Safari do iPhone amplia a página ao focar o campo. */
   input,
   select,
   textarea {
-    font-size: 16px;
+    font-size: max(16px, 1rem);
   }
 
   button,
   select {
-    min-height: 44px;
+    min-height: max(44px, 2.75rem);
   }
 
   button,
@@ -127,6 +219,35 @@ body {
 
   label:has(> input[type="checkbox"]) {
     min-height: 44px;
+  }
+
+  .valor-protegido {
+    filter: blur(7px);
+    cursor: pointer;
+    user-select: none;
+    transition: filter 150ms;
+  }
+
+  .valor-revelado {
+    filter: none;
+  }
+
+  .campo-protegido:not(:focus) {
+    filter: blur(7px);
+  }
+
+  @media (hover: hover) {
+    .valor-protegido:hover,
+    .campo-protegido:hover {
+      filter: none;
+    }
+  }
+
+  .reduzir-animacoes *,
+  .reduzir-animacoes *::before,
+  .reduzir-animacoes *::after {
+    transition: none !important;
+    animation: none !important;
   }
 
   @media (prefers-reduced-motion: reduce) {

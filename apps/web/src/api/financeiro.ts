@@ -127,6 +127,22 @@ export function useCriarConta({ familiaId }: { familiaId: string }) {
   });
 }
 
+export function useRenomearConta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ contaId, nome }: { contaId: string; nome: string }) =>
+      chamarApi<Conta>({ caminho: `/api/familias/${familiaId}/contas/${encodeURIComponent(contaId)}`, metodo: "PATCH", corpo: { nome } }),
+    onSuccess: invalidar,
+  });
+}
+export function useExcluirConta({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ contaId, contaDestinoId }: { contaId: string; contaDestinoId: string }) =>
+      chamarApi<void>({ caminho: `/api/familias/${familiaId}/contas/${encodeURIComponent(contaId)}/exclusao`, metodo: "POST", corpo: { contaDestinoId } }),
+    onSuccess: invalidar,
+  });
+}
 export function useCriarLancamento({ familiaId }: { familiaId: string }) {
   const invalidar = useInvalidarFamilia({ familiaId });
   return useMutation({
@@ -391,7 +407,8 @@ export function useConvites({ familiaId, ativo }: { familiaId: string; ativo: bo
 export function useGerarConvite({ familiaId }: { familiaId: string }) {
   const invalidar = useInvalidarFamilia({ familiaId });
   return useMutation({
-    mutationFn: ({ papel }: { papel: PapelConvidavel }) => chamarApi<Convite>({ caminho: `/api/familias/${familiaId}/convites`, metodo: "POST", corpo: { papel } }),
+    mutationFn: ({ papel, recebeNotificacoes }: { papel: PapelConvidavel; recebeNotificacoes: boolean }) =>
+      chamarApi<Convite>({ caminho: `/api/familias/${familiaId}/convites`, metodo: "POST", corpo: { papel, recebeNotificacoes } }),
     onSuccess: invalidar,
   });
 }
@@ -407,6 +424,14 @@ export function useMudarPapel({ familiaId }: { familiaId: string }) {
   return useMutation({
     mutationFn: ({ membroUid, papel }: { membroUid: string; papel: PapelConvidavel }) =>
       chamarApi<Membro>({ caminho: `/api/familias/${familiaId}/membros/${membroUid}`, metodo: "PATCH", corpo: { papel } }),
+    onSuccess: invalidar,
+  });
+}
+export function useMudarNotificacoesDoMembro({ familiaId }: { familiaId: string }) {
+  const invalidar = useInvalidarFamilia({ familiaId });
+  return useMutation({
+    mutationFn: ({ membroUid, recebeNotificacoes }: { membroUid: string; recebeNotificacoes: boolean }) =>
+      chamarApi<Membro>({ caminho: `/api/familias/${familiaId}/membros/${membroUid}/notificacoes`, metodo: "PATCH", corpo: { recebeNotificacoes } }),
     onSuccess: invalidar,
   });
 }

@@ -24,12 +24,45 @@ export async function exigirDentroDoLimite({
     console.warn(JSON.stringify({ nivel: "aviso", tipo: "limite_sem_origem", acao }));
     return;
   }
+  const origemProtegida = protegerIdentificador({ identificador: origem.endereco });
+  console.info(JSON.stringify({ nivel: "info", tipo: "origem_do_limite", acao, fonte: origem.fonte, marca: origemProtegida.slice(0, 6) }));
+  await contarTentativa({ acao, identificadorProtegido: origemProtegida, maximo, janelaEmMinutos });
+}
+
+/** Limita por conta (por exemplo, o e-mail), para quem troca de endereço a cada tentativa. */
+export async function exigirDentroDoLimitePorConta({
+  acao,
+  conta,
+  maximo,
+  janelaEmMinutos,
+}: {
+  acao: string;
+  conta: string;
+  maximo: number;
+  janelaEmMinutos: number;
+}): Promise<void> {
+  await contarTentativa({ acao, identificadorProtegido: protegerIdentificador({ identificador: conta }), maximo, janelaEmMinutos });
+}
+
+function protegerIdentificador({ identificador }: { identificador: string }): string {
+  return createHmac("sha256", obterConfiguracao().segredoDoLimiteDeTentativas).update(identificador).digest("hex").slice(0, 32);
+}
+
+async function contarTentativa({
+  acao,
+  identificadorProtegido,
+  maximo,
+  janelaEmMinutos,
+}: {
+  acao: string;
+  identificadorProtegido: string;
+  maximo: number;
+  janelaEmMinutos: number;
+}): Promise<void> {
   const duracaoDaJanela = janelaEmMinutos * MILISSEGUNDOS_POR_MINUTO;
   const janela = Math.floor(Date.now() / duracaoDaJanela);
-  const origemProtegida = createHmac("sha256", obterConfiguracao().segredoDoLimiteDeTentativas).update(origem.endereco).digest("hex").slice(0, 32);
-  console.info(JSON.stringify({ nivel: "info", tipo: "origem_do_limite", acao, fonte: origem.fonte, marca: origemProtegida.slice(0, 6) }));
   const banco = obterBanco();
-  const contadorRef = banco.doc(`limitesDeTentativas/${acao}_${origemProtegida}_${janela}`);
+  const contadorRef = banco.doc(`limitesDeTentativas/${acao}_${identificadorProtegido}_${janela}`);
   const expiraEm = Timestamp.fromMillis((janela + 1) * duracaoDaJanela + MINUTOS_DE_FOLGA_ANTES_DE_APAGAR * MILISSEGUNDOS_POR_MINUTO);
   let excedeu: boolean;
   try {

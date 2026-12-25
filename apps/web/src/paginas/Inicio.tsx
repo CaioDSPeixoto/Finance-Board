@@ -1,8 +1,10 @@
 import { Link } from "react-router";
 import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
+import { usePreferencias, useSalvarPreferencias } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
+import { ValorProtegido } from "../componentes/ValorProtegido";
 import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao, type TomVisual } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -18,7 +20,10 @@ export function Inicio() {
 
   return (
     <main className={classes.pagina}>
-      <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
+        <BotaoDeOcultarValores />
+      </header>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
       {resumo.data && (
@@ -36,12 +41,12 @@ export function Inicio() {
                 </span>
               </span>
               <span className={`block ${classes.valorGrande} ${resumo.data.saldoTotalCentavos < 0 ? classes.valorDeFalta : ""}`}>
-                {formatarCentavos(resumo.data.saldoTotalCentavos)}
+                <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido>
               </span>
               <span className={`mt-auto flex items-center justify-between gap-3 border-t border-borda pt-3 ${classes.textoSuave}`}>
                 <span>{textos.inicio.saldoPrevisto}</span>
                 <span className={`font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
-                  {formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}
+                  <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
                 </span>
               </span>
             </Link>
@@ -85,6 +90,25 @@ export function Inicio() {
   );
 }
 
+function BotaoDeOcultarValores() {
+  const textos = useTextos();
+  const preferencias = usePreferencias({ ativo: true });
+  const salvar = useSalvarPreferencias();
+  const ocultos = preferencias.data?.ocultarValores ?? false;
+  return (
+    <button
+      type="button"
+      aria-pressed={ocultos}
+      aria-label={ocultos ? textos.configuracoes.mostrarValores : textos.configuracoes.ocultarValores}
+      disabled={!preferencias.data}
+      onClick={() => salvar.mutate({ ocultarValores: !ocultos })}
+      className={classes.botaoDeIcone}
+    >
+      <Icone nome={ocultos ? "olhoFechado" : "olho"} />
+    </button>
+  );
+}
+
 function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
   const textos = useTextos();
   const sobra = mes.resultadoCentavos >= 0;
@@ -125,7 +149,7 @@ function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
       )}
       <span className="flex items-center justify-between gap-3 border-t border-borda pt-3">
         <span className={classes.textoSuave}>{sobra ? textos.inicio.sobraDoMes : textos.inicio.faltaNoMes}</span>
-        <span className={`font-bold tabular-nums ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</span>
+        <span className={`font-bold tabular-nums ${sobra ? classes.valorDeSobra : classes.valorDeFalta}`}><ValorProtegido>{formatarCentavos(Math.abs(mes.resultadoCentavos))}</ValorProtegido></span>
       </span>
     </Link>
   );
@@ -152,10 +176,10 @@ function LinhaDoResumo({
       <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="flex items-baseline justify-between gap-2">
           <span className="text-sm font-medium">{rotulo}</span>
-          <span className="font-semibold tabular-nums">{formatarCentavos(valor)}</span>
+          <span className="font-semibold tabular-nums"><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></span>
         </span>
         <BarraDeProgresso parte={parte} total={valor} tom={tom} rotulo={detalhe} />
-        <span className={classes.textoPequenoSuave}>{detalhe}</span>
+        <span className={classes.textoPequenoSuave}><ValorProtegido>{detalhe}</ValorProtegido></span>
       </span>
     </span>
   );
@@ -167,7 +191,7 @@ function Indicador({ icone, rotulo, valor, detalhe, tom }: { icone: NomeDoIcone;
       <IconeEmCirculo icone={icone} tom={tom} tamanho="pequeno" />
       <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
         <p className="text-sm leading-tight text-texto-suave sm:text-xs">{rotulo}</p>
-        <p className="min-w-0 break-words text-right font-bold tabular-nums sm:text-left">{valor}</p>
+        <p className="min-w-0 break-words text-right font-bold tabular-nums sm:text-left"><ValorProtegido>{valor}</ValorProtegido></p>
         {detalhe && <p className={`${classes.textoPequenoSuave} hidden sm:block`}>{detalhe}</p>}
       </div>
     </div>

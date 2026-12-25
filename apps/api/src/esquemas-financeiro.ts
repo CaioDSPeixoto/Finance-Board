@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { ehDataValida, ehFusoValido, ehMesValido } from "./dominio/datas.ts";
-import { esquemaUsuario } from "./esquemas.ts";
+import { esquemaRecuperacao, esquemaUsuario } from "./esquemas.ts";
 import {
   MODOS_DE_PAGAMENTO_DA_FATURA,
   ORIGENS_DE_LANCAMENTO,
@@ -17,10 +17,12 @@ import {
   TAMANHO_DO_CODIGO_DE_CONVITE,
   TAMANHO_MINIMO_DA_SENHA,
   TIPOS_DE_CONTA,
+  TIPOS_DE_CONVITE,
   TIPOS_DE_LANCAMENTO,
   TIPOS_DE_PAGAMENTO,
   VALOR_MAXIMO_EM_CENTAVOS,
   type ModoDePagamentoDaFatura,
+  type TipoDeConvite,
 } from "./dominio/tipos.ts";
 
 const esquemaIdentificador = z
@@ -40,6 +42,11 @@ export const esquemaParametrosDoPagamento = z.object({
   pagamentoId: esquemaIdentificador,
 });
 export const esquemaParametrosDoMembro = z.object({ familiaId: esquemaIdentificador, membroUid: esquemaIdentificador });
+export const esquemaParametrosDaConta = z.object({ familiaId: esquemaIdentificador, contaId: esquemaIdentificador });
+export const esquemaDadosDoNomeDaConta = z.object({ nome: esquemaTextoCurto.max(60) }).openapi("DadosDoNomeDaConta");
+export const esquemaDadosDaExclusaoDaConta = z
+  .object({ contaDestinoId: esquemaIdentificador.openapi({ description: "Conta que recebe os lançamentos, fixos, cartões e o saldo" }) })
+  .openapi("DadosDaExclusaoDaConta");
 const esquemaCodigoDoConvite = z
   .string()
   .max(20)
@@ -59,7 +66,13 @@ export const esquemaConsultaDoMes = z.object({
 });
 
 export const esquemaFamilia = z
-  .object({ id: z.string(), nome: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), fuso: z.string() })
+  .object({
+    id: z.string(),
+    nome: z.string(),
+    papel: z.enum(PAPEIS_NA_FAMILIA),
+    fuso: z.string(),
+    acessoPendente: z.boolean().openapi({ description: "A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados" }),
+  })
   .openapi("Familia");
 export const esquemaListaDeFamilias = z.object({ familias: z.array(esquemaFamilia) }).openapi("ListaDeFamilias");
 export const esquemaDadosDaFamilia = z
@@ -73,25 +86,43 @@ export const esquemaDadosDaExclusaoDaFamilia = z
   .object({ nome: z.string().trim().min(1).max(60).openapi({ description: "Nome da família, para confirmar" }) })
   .openapi("DadosDaExclusaoDaFamilia");
 export const esquemaMembro = z
-  .object({ uid: z.string(), email: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), ehVoce: z.boolean() })
+  .object({ uid: z.string(), email: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), recebeNotificacoes: z.boolean(), ehVoce: z.boolean() })
   .openapi("Membro");
+export const esquemaDadosDasNotificacoesDoMembro = z.object({ recebeNotificacoes: z.boolean() }).openapi("DadosDasNotificacoesDoMembro");
 export const esquemaListaDeMembros = z.object({ membros: z.array(esquemaMembro) }).openapi("ListaDeMembros");
 export const esquemaDadosDoPapel = z.object({ papel: z.enum(PAPEIS_CONVIDAVEIS) }).openapi("DadosDoPapel");
 export const esquemaConvite = z
-  .object({ codigo: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), expiraEm: z.string() })
+  .object({ codigo: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), recebeNotificacoes: z.boolean(), expiraEm: z.string() })
   .openapi("Convite");
+export const esquemaDadosDoConviteDaFamilia = z
+  .object({ papel: z.enum(PAPEIS_CONVIDAVEIS), recebeNotificacoes: z.boolean() })
+  .openapi("DadosDoConviteDaFamilia");
+export const esquemaConviteDoSistema = z
+  .object({ codigo: z.string(), podeConvidar: z.boolean(), expiraEm: z.string() })
+  .openapi("ConviteDoSistema");
+export const esquemaListaDeConvitesDoSistema = z.object({ convites: z.array(esquemaConviteDoSistema) }).openapi("ListaDeConvitesDoSistema");
+export const esquemaDadosDoConviteDoSistema = z
+  .object({ podeConvidar: z.boolean().openapi({ description: "A pessoa poderá convidar outras; só vale quando quem convida é administrador" }) })
+  .openapi("DadosDoConviteDoSistema");
 export const esquemaListaDeConvites = z.object({ convites: z.array(esquemaConvite) }).openapi("ListaDeConvites");
 export const esquemaConsultaDeConvite = z
-  .object({ familiaNome: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), expiraEm: z.string() })
+  .object({
+    tipo: z.enum(Object.values(TIPOS_DE_CONVITE) as [TipoDeConvite, ...TipoDeConvite[]]),
+    familiaNome: z.string().nullable(),
+    papel: z.enum(PAPEIS_CONVIDAVEIS).nullable(),
+    permiteContaNova: z.boolean().openapi({ description: "Quem não tem conta pode criar uma com este convite" }),
+    expiraEm: z.string(),
+  })
   .openapi("ConsultaDeConvite");
 export const esquemaDadosDoCadastro = z
   .object({
     email: z.email().max(254),
     senha: z.string().min(TAMANHO_MINIMO_DA_SENHA).max(128),
     codigo: esquemaCodigoDoConvite,
+    recuperacao: esquemaRecuperacao,
   })
   .openapi("DadosDoCadastro");
-export const esquemaRespostaDoCadastro = z.object({ usuario: esquemaUsuario, familia: esquemaFamilia }).openapi("RespostaDoCadastro");
+export const esquemaRespostaDoCadastro = z.object({ usuario: esquemaUsuario, familia: esquemaFamilia.optional().openapi({ description: "Ausente quando o convite era para o sistema, sem família" }) }).openapi("RespostaDoCadastro");
 export const esquemaVersaoDaFamilia = z.object({ versao: z.number().int() }).openapi("VersaoDaFamilia");
 
 export const esquemaConta = z
@@ -276,6 +307,7 @@ export const esquemaCartao = z
     diaDeFechamento: z.number().int(),
     diaDeVencimento: z.number().int(),
     contaId: z.string().nullable(),
+    limiteJaUsadoCentavos: z.number().int().openapi({ description: "Parte do limite que já estava usada antes do app e ainda não foi liberada" }),
     usadoCentavos: z.number().int(),
     disponivelCentavos: z.number().int(),
     faturaAtual: esquemaFatura,
@@ -290,10 +322,12 @@ export const esquemaDadosDoCartao = z
     emissor: z.enum(EMISSORES_DE_CARTAO),
     bandeira: z.enum(BANDEIRAS_DE_CARTAO),
     limiteCentavos: esquemaCentavos,
+    limiteJaUsadoCentavos: z.number().int().min(0).max(VALOR_MAXIMO_EM_CENTAVOS).openapi({ description: "Parte do limite já usada antes do app" }),
     diaDeFechamento: esquemaDiaDoCartao,
     diaDeVencimento: esquemaDiaDoCartao,
     contaId: esquemaIdentificador.nullish(),
   })
+  .refine((cartao) => cartao.limiteJaUsadoCentavos <= cartao.limiteCentavos, { message: "O limite já usado não pode passar do limite", path: ["limiteJaUsadoCentavos"] })
   .openapi("DadosDoCartao");
 export const esquemaAlteracoesDoCartao = z
   .object({
@@ -302,6 +336,7 @@ export const esquemaAlteracoesDoCartao = z
     emissor: z.enum(EMISSORES_DE_CARTAO).optional(),
     bandeira: z.enum(BANDEIRAS_DE_CARTAO).optional(),
     limiteCentavos: esquemaCentavos.optional(),
+    limiteJaUsadoCentavos: z.number().int().min(0).max(VALOR_MAXIMO_EM_CENTAVOS).optional(),
     contaId: esquemaIdentificador.nullable().optional(),
   })
   .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos um campo para alterar")
@@ -341,6 +376,7 @@ export const esquemaPagamentoDaFatura = z
     jurosCentavos: z.number().int(),
     creditoCentavos: z.number().int(),
     roladoCentavos: z.number().int(),
+    liberadoCentavos: z.number().int(),
     criadoEm: z.string(),
   })
   .openapi("PagamentoDaFatura");
@@ -355,6 +391,9 @@ export const esquemaDadosDoPagamentoDaFatura = z
     modo: z.enum(Object.values(MODOS_DE_PAGAMENTO_DA_FATURA) as [ModoDePagamentoDaFatura, ...ModoDePagamentoDaFatura[]]).openapi({
       description: "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte",
     }),
+    excedenteLiberaLimite: z.boolean().optional().openapi({
+      description: "No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros",
+    }),
   })
   .openapi("DadosDoPagamentoDaFatura");
 export const esquemaResultadoDoPagamentoDaFatura = z
@@ -363,6 +402,7 @@ export const esquemaResultadoDoPagamentoDaFatura = z
     jurosCentavos: z.number().int(),
     creditoCentavos: z.number().int(),
     roladoCentavos: z.number().int(),
+    liberadoCentavos: z.number().int(),
   })
   .openapi("ResultadoDoPagamentoDaFatura");
 export const esquemaNotificacao = z

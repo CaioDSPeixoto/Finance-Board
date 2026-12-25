@@ -6,35 +6,82 @@ import {
   LETRAS_DO_CODIGO_DE_CONVITE,
   PAPEIS_QUE_GERENCIAM,
   TAMANHO_DO_CODIGO_DE_CONVITE,
+  TIPOS_DE_CONVITE,
   type PapelConvidavel,
+  type TipoDeConvite,
 } from "../dominio/tipos.ts";
 import { ErroDeNegocio } from "../erros.ts";
 import { obterAutenticacao, obterBanco } from "../firebase.ts";
+import type { KeyObject } from "node:crypto";
+import { lerCamposAbertos } from "../cifra/cifraNoFirestore.ts";
+import { exigirNomeDoResponsavelValido, montarChavesNovas, type ChavesGravadas, type Recuperacao } from "./chavesDoUsuario.ts";
 import type { FamiliaDto } from "./familias.ts";
 import { registrarHistorico } from "./historico.ts";
 import { exigirPapel } from "./permissoes.ts";
-
-export type ConviteDto = { codigo: string; papel: PapelConvidavel; expiraEm: string };
-export type ConsultaDeConviteDto = { familiaNome: string; papel: PapelConvidavel; expiraEm: string };
+import { ehAdministrador, podeConvidarPessoas, registrarUsuarioConvidado } from "./usuarios.ts";
+export type ConviteDto = { codigo: string; papel: PapelConvidavel; recebeNotificacoes: boolean; expiraEm: string };
+export type ConviteDoSistemaDto = { codigo: string; podeConvidar: boolean; expiraEm: string };
+export type ConsultaDeConviteDto = {
+  tipo: TipoDeConvite;
+  familiaNome: string | null;
+  papel: PapelConvidavel | null;
+  permiteContaNova: boolean;
+  expiraEm: string;
+};
 
 const TENTATIVAS_DE_GERAR_CODIGO = 3;
 const MILISSEGUNDOS_POR_HORA = 60 * 60 * 1000;
+const CODIGO_DE_DOCUMENTO_JA_EXISTENTE = 6;
 
-export async function gerarConvite({ familiaId, uid, papel }: { familiaId: string; uid: string; papel: PapelConvidavel }): Promise<ConviteDto> {
+export async function gerarConvite({
+  familiaId,
+  uid,
+  papel,
+  recebeNotificacoes,
+}: {
+  familiaId: string;
+  uid: string;
+  papel: PapelConvidavel;
+  recebeNotificacoes: boolean;
+}): Promise<ConviteDto> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_GERENCIAM });
-  const expiraEm = Timestamp.fromMillis(Date.now() + HORAS_DE_VALIDADE_DO_CONVITE * MILISSEGUNDOS_POR_HORA);
-  for (let tentativa = 1; tentativa <= TENTATIVAS_DE_GERAR_CODIGO; tentativa++) {
-    const codigo = sortearCodigo();
-    try {
-      await obterBanco()
-        .doc(`convites/${codigo}`)
-        .create({ familiaId, papel, criadoPor: uid, criadoEm: FieldValue.serverTimestamp(), expiraEm, usadoEm: null, usadoPor: null, canceladoEm: null });
-      return { codigo: formatarCodigo({ codigo }), papel, expiraEm: expiraEm.toDate().toISOString() };
-    } catch (erro) {
-      if ((erro as { code?: number }).code !== 6 || tentativa === TENTATIVAS_DE_GERAR_CODIGO) throw erro;
-    }
+  const { codigo, expiraEm } = await gravarConvite({ dados: { tipo: TIPOS_DE_CONVITE.familia, familiaId, papel, recebeNotificacoes, criadoPor: uid } });
+  return { codigo, papel, recebeNotificacoes, expiraEm };
+}
+
+export async function gerarConviteDoSistema({ uid, email, podeConvidar }: { uid: string; email: string; podeConvidar: boolean }): Promise<ConviteDoSistemaDto> {
+  if (!(await podeConvidarPessoas({ uid, email }))) {
+    throw new ErroDeNegocio({ codigo: "sem_permissao", mensagem: "Você não tem permissão para esta ação.", status: 403 });
   }
-  throw new ErroDeNegocio({ codigo: "convite_indisponivel", mensagem: "Não foi possível gerar o convite. Tente de novo.", status: 503 });
+  if (podeConvidar && !ehAdministrador({ email })) {
+    throw new ErroDeNegocio({ codigo: "sem_permissao", mensagem: "Só um administrador pode dar a permissão de convidar.", status: 403 });
+  }
+  const concedePodeConvidar = podeConvidar;
+  const { codigo, expiraEm } = await gravarConvite({
+    dados: { tipo: TIPOS_DE_CONVITE.sistema, familiaId: null, papel: null, podeConvidar: concedePodeConvidar, criadoPor: uid },
+  });
+  return { codigo, podeConvidar: concedePodeConvidar, expiraEm };
+}
+
+export async function listarConvitesDoSistema({ uid }: { uid: string }): Promise<ConviteDoSistemaDto[]> {
+  const snapshot = await obterBanco().collection("convites").where("criadoPor", "==", uid).where("tipo", "==", TIPOS_DE_CONVITE.sistema).get();
+  return snapshot.docs
+    .filter((documento) => ehConviteValido({ dados: documento.data() }))
+    .map((documento) => ({
+      codigo: formatarCodigo({ codigo: documento.id }),
+      podeConvidar: documento.data().podeConvidar === true,
+      expiraEm: (documento.data().expiraEm as Timestamp).toDate().toISOString(),
+    }))
+    .sort((a, b) => a.expiraEm.localeCompare(b.expiraEm));
+}
+
+export async function cancelarConviteDoSistema({ uid, codigo }: { uid: string; codigo: string }): Promise<void> {
+  const conviteRef = obterBanco().doc(`convites/${codigo}`);
+  const convite = await conviteRef.get();
+  if (!convite.exists || convite.data()?.tipo !== TIPOS_DE_CONVITE.sistema || convite.data()?.criadoPor !== uid) {
+    throw new ErroDeNegocio({ codigo: "convite_nao_encontrado", mensagem: "Convite não encontrado.", status: 404 });
+  }
+  if (!convite.data()?.usadoEm) await conviteRef.update({ canceladoEm: FieldValue.serverTimestamp() });
 }
 
 export async function listarConvitesAtivos({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ConviteDto[]> {
@@ -61,27 +108,64 @@ export async function consultarConvite({ codigo }: { codigo: string }): Promise<
   const convite = await banco.doc(`convites/${codigo}`).get();
   const dados = convite.data();
   if (!dados || !ehConviteValido({ dados })) throw erroDeConviteInvalido();
-  const familia = await banco.doc(`familias/${dados.familiaId}`).get();
-  if (!familia.exists || familia.data()?.excluidoEm) throw erroDeConviteInvalido();
-  return { familiaNome: familia.data()?.nome ?? "", papel: dados.papel, expiraEm: (dados.expiraEm as Timestamp).toDate().toISOString() };
+  const expiraEm = (dados.expiraEm as Timestamp).toDate().toISOString();
+  if (dados.tipo === TIPOS_DE_CONVITE.sistema) {
+    return {
+      tipo: TIPOS_DE_CONVITE.sistema,
+      familiaNome: null,
+      papel: null,
+      permiteContaNova: (await lerQuemConvidou({ criadoPor: dados.criadoPor })).podeTrazerPessoasNovas,
+      expiraEm,
+    };
+  }
+  const familia = lerCamposAbertos({ documento: await banco.doc(`familias/${dados.familiaId}`).get() });
+  if (!familia || familia.excluidoEm) throw erroDeConviteInvalido();
+  return {
+    tipo: TIPOS_DE_CONVITE.familia,
+    familiaNome: null,
+    papel: dados.papel,
+    permiteContaNova: (await lerQuemConvidou({ criadoPor: dados.criadoPor })).contaAtiva,
+    expiraEm,
+  };
 }
 
-export async function aceitarConvite({ codigo, uid, email }: { codigo: string; uid: string; email: string }): Promise<FamiliaDto> {
+export async function aceitarConvite({
+  codigo,
+  uid,
+  email,
+  chavesDaContaNova,
+}: {
+  codigo: string;
+  uid: string;
+  email: string;
+  chavesDaContaNova: ChavesGravadas | null;
+}): Promise<FamiliaDto> {
   const banco = obterBanco();
   const conviteRef = banco.doc(`convites/${codigo}`);
   return banco.runTransaction(async (transacao) => {
     const convite = await transacao.get(conviteRef);
     const dados = convite.data();
     if (!dados || !ehConviteValido({ dados })) throw erroDeConviteInvalido();
+    if (dados.tipo === TIPOS_DE_CONVITE.sistema) {
+      throw new ErroDeNegocio({ codigo: "convite_para_conta_nova", mensagem: "Este convite é para criar uma conta nova. Você já tem uma.", status: 409 });
+    }
     const familiaRef = banco.doc(`familias/${dados.familiaId}`);
     const membroRef = familiaRef.collection("membros").doc(uid);
-    const [familia, membro] = await Promise.all([transacao.get(familiaRef), transacao.get(membroRef)]);
-    if (!familia.exists || familia.data()?.excluidoEm) throw erroDeConviteInvalido();
+    const [documentoDaFamilia, membro] = await Promise.all([transacao.get(familiaRef), transacao.get(membroRef)]);
+    const familia = lerCamposAbertos({ documento: documentoDaFamilia });
+    if (!familia || familia.excluidoEm) throw erroDeConviteInvalido();
     if (membro.exists) {
       throw new ErroDeNegocio({ codigo: "ja_e_membro", mensagem: "Você já faz parte desta família.", status: 409 });
     }
-    transacao.set(membroRef, { papel: dados.papel, nomeExibicao: email.split("@")[0], entrouEm: FieldValue.serverTimestamp(), conviteUsado: convite.id });
+    transacao.set(membroRef, {
+      papel: dados.papel,
+      recebeNotificacoes: dados.recebeNotificacoes !== false,
+      chaveDaFamilia: null,
+      entrouEm: FieldValue.serverTimestamp(),
+      conviteUsado: convite.id,
+    });
     transacao.set(banco.doc(`usuarios/${uid}`), { familiaIds: FieldValue.arrayUnion(dados.familiaId) }, { merge: true });
+    if (chavesDaContaNova) registrarUsuarioConvidado({ transacao, uid, email, podeConvidar: false, convidadoPor: dados.criadoPor, chaves: chavesDaContaNova });
     transacao.update(conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
     transacao.update(familiaRef, { versao: FieldValue.increment(1) });
     registrarHistorico({
@@ -92,14 +176,36 @@ export async function aceitarConvite({ codigo, uid, email }: { codigo: string; u
       entidadeId: uid,
       acao: "entrou_por_convite",
       antes: null,
-      depois: { papel: dados.papel, convite: convite.id },
+      depois: null,
     });
-    return { id: dados.familiaId, nome: familia.data()?.nome, papel: dados.papel, fuso: familia.data()?.fuso };
+    return { id: dados.familiaId, nome: "", papel: dados.papel, fuso: familia.fuso, acessoPendente: true };
   });
 }
 
-export async function cadastrarComConvite({ email, senha, codigo }: { email: string; senha: string; codigo: string }): Promise<FamiliaDto> {
-  await consultarConvite({ codigo });
+export async function cadastrarComConvite({
+  email,
+  senha,
+  codigo,
+  recuperacao,
+}: {
+  email: string;
+  senha: string;
+  codigo: string;
+  recuperacao: Recuperacao;
+}): Promise<{ familia: FamiliaDto | null; chavePrivada: KeyObject }> {
+  if (ehAdministrador({ email })) {
+    throw new ErroDeNegocio({ codigo: "cadastro_invalido", mensagem: "Este e-mail não pode ser cadastrado por convite.", status: 400 });
+  }
+  const consulta = await consultarConvite({ codigo });
+  if (!consulta.permiteContaNova) {
+    throw new ErroDeNegocio({
+      codigo: "convite_sem_conta_nova",
+      mensagem: "Este convite é só para quem já tem conta. Entre com a sua conta para usar o convite.",
+      status: 403,
+    });
+  }
+  exigirNomeDoResponsavelValido({ nome: recuperacao.nome });
+  const { chaves, chavePrivada } = await montarChavesNovas({ senha, recuperacao });
   const autenticacao = obterAutenticacao();
   let uid: string;
   try {
@@ -116,13 +222,62 @@ export async function cadastrarComConvite({ email, senha, codigo }: { email: str
     throw new ErroDeNegocio({ codigo: "cadastro_indisponivel", mensagem: "Não foi possível criar a conta agora.", status: 502 });
   }
   try {
-    return await aceitarConvite({ codigo, uid, email });
+    const familia =
+      consulta.tipo === TIPOS_DE_CONVITE.sistema
+        ? await usarConviteDoSistema({ codigo, uid, email, chaves })
+        : await aceitarConvite({ codigo, uid, email, chavesDaContaNova: chaves });
+    return { familia, chavePrivada };
   } catch (erro) {
     await autenticacao.deleteUser(uid).catch(() => {
       console.error(JSON.stringify({ nivel: "erro", tipo: "cadastro_sem_convite", motivo: "usuario_orfao_nao_apagado", uid }));
     });
     throw erro;
   }
+}
+
+async function usarConviteDoSistema({ codigo, uid, email, chaves }: { codigo: string; uid: string; email: string; chaves: ChavesGravadas }): Promise<null> {
+  const banco = obterBanco();
+  const conviteRef = banco.doc(`convites/${codigo}`);
+  const criadoPor = (await conviteRef.get()).data()?.criadoPor as string;
+  const quemConvidou = await lerQuemConvidou({ criadoPor });
+  if (!quemConvidou.podeTrazerPessoasNovas) throw erroDeConviteInvalido();
+  await banco.runTransaction(async (transacao) => {
+    const dados = (await transacao.get(conviteRef)).data();
+    if (!dados || !ehConviteValido({ dados })) throw erroDeConviteInvalido();
+    const concedePodeConvidar = dados.podeConvidar === true && quemConvidou.ehAdministrador;
+    registrarUsuarioConvidado({ transacao, uid, email, podeConvidar: concedePodeConvidar, convidadoPor: dados.criadoPor, chaves });
+    transacao.update(conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
+  });
+  return null;
+}
+
+async function lerQuemConvidou({
+  criadoPor,
+}: {
+  criadoPor: string;
+}): Promise<{ contaAtiva: boolean; podeTrazerPessoasNovas: boolean; ehAdministrador: boolean }> {
+  const quemConvidou = await obterAutenticacao()
+    .getUser(criadoPor)
+    .catch(() => null);
+  if (!quemConvidou || quemConvidou.disabled) return { contaAtiva: false, podeTrazerPessoasNovas: false, ehAdministrador: false };
+  const email = quemConvidou.email ?? "";
+  return { contaAtiva: true, podeTrazerPessoasNovas: await podeConvidarPessoas({ uid: criadoPor, email }), ehAdministrador: ehAdministrador({ email }) };
+}
+
+async function gravarConvite({ dados }: { dados: Record<string, unknown> }): Promise<{ codigo: string; expiraEm: string }> {
+  const expiraEm = Timestamp.fromMillis(Date.now() + HORAS_DE_VALIDADE_DO_CONVITE * MILISSEGUNDOS_POR_HORA);
+  for (let tentativa = 1; tentativa <= TENTATIVAS_DE_GERAR_CODIGO; tentativa++) {
+    const codigo = sortearCodigo();
+    try {
+      await obterBanco()
+        .doc(`convites/${codigo}`)
+        .create({ ...dados, criadoEm: FieldValue.serverTimestamp(), expiraEm, usadoEm: null, usadoPor: null, canceladoEm: null });
+      return { codigo: formatarCodigo({ codigo }), expiraEm: expiraEm.toDate().toISOString() };
+    } catch (erro) {
+      if ((erro as { code?: number }).code !== CODIGO_DE_DOCUMENTO_JA_EXISTENTE || tentativa === TENTATIVAS_DE_GERAR_CODIGO) throw erro;
+    }
+  }
+  throw new ErroDeNegocio({ codigo: "convite_indisponivel", mensagem: "Não foi possível gerar o convite. Tente de novo.", status: 503 });
 }
 
 function ehConviteValido({ dados }: { dados: DocumentData }): boolean {
@@ -138,7 +293,7 @@ function formatarCodigo({ codigo }: { codigo: string }): string {
 }
 
 function paraConviteDto({ codigo, dados }: { codigo: string; dados: DocumentData }): ConviteDto {
-  return { codigo: formatarCodigo({ codigo }), papel: dados.papel, expiraEm: (dados.expiraEm as Timestamp).toDate().toISOString() };
+  return { codigo: formatarCodigo({ codigo }), papel: dados.papel, recebeNotificacoes: dados.recebeNotificacoes !== false, expiraEm: (dados.expiraEm as Timestamp).toDate().toISOString() };
 }
 
 function erroDeConviteInvalido(): ErroDeNegocio {

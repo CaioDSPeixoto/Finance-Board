@@ -6,14 +6,39 @@ export const PAPEIS_QUE_LEEM: readonly PapelNaFamilia[] = PAPEIS_NA_FAMILIA;
 export const PAPEIS_QUE_EXCLUEM: readonly PapelNaFamilia[] = ["dono"];
 export const PAPEIS_QUE_GERENCIAM: readonly PapelNaFamilia[] = ["dono"];
 export const PAPEIS_CONVIDAVEIS = ["editor", "leitor"] as const;
+export const TIPOS_DE_CONVITE = { familia: "familia", sistema: "sistema" } as const;
+export const RESPONSAVEIS_DA_RECUPERACAO = ["mae", "pai"] as const;
+export type ResponsavelDaRecuperacao = (typeof RESPONSAVEIS_DA_RECUPERACAO)[number];
+export type TipoDeConvite = (typeof TIPOS_DE_CONVITE)[keyof typeof TIPOS_DE_CONVITE];
 export type PapelConvidavel = (typeof PAPEIS_CONVIDAVEIS)[number];
 export const HORAS_DE_VALIDADE_DO_CONVITE = 24;
 export const TAMANHO_DO_CODIGO_DE_CONVITE = 12;
 export const LIMITE_DE_TENTATIVAS_PUBLICAS_POR_HORA = 20;
 export const JANELA_DO_LIMITE_PUBLICO_EM_MINUTOS = 60;
 export const LETRAS_DO_CODIGO_DE_CONVITE = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-export const ENTIDADES_DO_HISTORICO = { familia: "familia", fixo: "fixo", membro: "membro" } as const;
+export const ENTIDADES_DO_HISTORICO = { familia: "familia", fixo: "fixo", membro: "membro", meta: "meta", lancamento: "lancamento", conta: "conta" } as const;
+export const ACOES_DO_HISTORICO_DO_LANCAMENTO = { adiado: "adiado", excluido: "excluido" } as const;
+export const ACOES_DO_HISTORICO_DA_CONTA = { criada: "criada", renomeada: "renomeada", excluida: "excluida" } as const;
+export const ACOES_DO_HISTORICO_DA_META = {
+  reabertaPeloSaldo: "reaberta_pelo_saldo",
+  ajustadoPelaMeta: "ajustado_pela_meta",
+  criadoPelaMeta: "criado_pela_meta",
+  fechadoPelaMeta: "fechado_pela_meta",
+} as const;
 export const TAMANHO_MINIMO_DA_SENHA = 8;
+export const TEMAS_DO_APP = ["escuro", "escuroAzulado", "claro", "altoContraste"] as const;
+export type TemaDoApp = (typeof TEMAS_DO_APP)[number];
+export const CORES_DE_DESTAQUE = ["azul", "verde", "roxo", "laranja", "rosa"] as const;
+export type CorDeDestaque = (typeof CORES_DE_DESTAQUE)[number];
+export const TAMANHOS_DA_FONTE = ["pequena", "normal", "grande", "muitoGrande"] as const;
+export type TamanhoDaFonte = (typeof TAMANHOS_DA_FONTE)[number];
+export const PREFERENCIAS_PADRAO = {
+  tema: "escuro",
+  corDeDestaque: "azul",
+  tamanhoDaFonte: "normal",
+  ocultarValores: false,
+  reduzirAnimacoes: false,
+} as const satisfies { tema: TemaDoApp; corDeDestaque: CorDeDestaque; tamanhoDaFonte: TamanhoDaFonte; ocultarValores: boolean; reduzirAnimacoes: boolean };
 
 export const TIPOS_DE_LANCAMENTO = ["despesa", "entrada"] as const;
 export type TipoDeLancamento = (typeof TIPOS_DE_LANCAMENTO)[number];
@@ -65,6 +90,8 @@ export const TIPOS_DE_NOTIFICACAO = {
   faturaVencendo: "faturaVencendo",
   faturaAtrasada: "faturaAtrasada",
   limiteAlto: "limiteAlto",
+  lancamentoAdiado: "lancamentoAdiado",
+  lancamentoExcluido: "lancamentoExcluido",
 } as const;
 export type TipoDeNotificacao = (typeof TIPOS_DE_NOTIFICACAO)[keyof typeof TIPOS_DE_NOTIFICACAO];
 export const EMISSORES_DE_CARTAO = ["nubank", "inter", "santander", "itau", "caixa", "mercadoPago", "nomad", "havan", "outro"] as const;

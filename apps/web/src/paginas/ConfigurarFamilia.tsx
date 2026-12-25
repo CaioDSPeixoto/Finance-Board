@@ -7,6 +7,7 @@ import {
   useFamilias,
   useGerarConvite,
   useMembros,
+  useMudarNotificacoesDoMembro,
   useMudarPapel,
   useRemoverMembro,
   useRenomearFamilia,
@@ -90,7 +91,7 @@ function Membros() {
       {membros.isError && <EstadoDeErro mensagem={membros.error.message} aoTentarDeNovo={() => void membros.refetch()} />}
       <ul className={classes.listaAgrupada}>
         {membros.data?.map((membro) => {
-          const podeMexer = ehDono && membro.papel !== "dono";
+          const podeMexer = (ehDono && membro.papel !== "dono") || membro.ehVoce;
           const conteudo = (
             <>
               <IconeEmCirculo icone="familia" tom={membro.papel === "dono" ? "destaque" : "neutro"} tamanho="pequeno" />
@@ -98,7 +99,10 @@ function Membros() {
                 {membro.email || textos.geral.semEmail}
                 {membro.ehVoce && <span className="text-texto-suave"> {textos.geral.voce}</span>}
               </span>
-              <span className={`shrink-0 ${classes.textoPequenoSuave}`}>{textos.papeis[membro.papel]}</span>
+              <span className={`shrink-0 text-right ${classes.textoPequenoSuave}`}>
+                {textos.papeis[membro.papel]}
+                {!membro.recebeNotificacoes && <span className="block">{textos.familia.semNotificacoes}</span>}
+              </span>
             </>
           );
           return (
@@ -127,7 +131,10 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const mudarPapel = useMudarPapel({ familiaId: familia.id });
+  const mudarNotificacoes = useMudarNotificacoesDoMembro({ familiaId: familia.id });
   const remover = useRemoverMembro({ familiaId: familia.id });
+  const [recebeNotificacoes, setRecebeNotificacoes] = useState(membro.recebeNotificacoes);
+  const podeMudarPapel = familia.papel === "dono" && membro.papel !== "dono";
   const [papel, setPapel] = useState<PapelConvidavel>(membro.papel === "leitor" ? "leitor" : "editor");
   const [removendo, setRemovendo] = useState(false);
 
@@ -160,20 +167,35 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   return (
     <JanelaDeConfirmacao
       titulo={membro.email || textos.geral.semEmail}
-      texto={textos.familia.explicacaoDoPapel}
-      rotuloDeConfirmar={textos.familia.salvarPapel}
-      aoConfirmar={() => mudarPapel.mutate({ membroUid: membro.uid, papel }, { onSuccess: aoFechar })}
+      texto={podeMudarPapel ? textos.familia.explicacaoDoPapel : textos.familia.explicacaoDasNotificacoes}
+      rotuloDeConfirmar={podeMudarPapel ? textos.familia.salvarPapel : textos.geral.fechar}
+      aoConfirmar={() => (podeMudarPapel ? mudarPapel.mutate({ membroUid: membro.uid, papel }, { onSuccess: aoFechar }) : aoFechar())}
       aoCancelar={aoFechar}
       ocupado={mudarPapel.isPending}
-      podeConfirmar={papel !== membro.papel}
+      podeConfirmar={!podeMudarPapel || papel !== membro.papel}
       perigosa={false}
-      erro={mudarPapel.error?.message ?? null}
+      erro={mudarPapel.error?.message ?? mudarNotificacoes.error?.message ?? null}
     >
-      <EscolhaDePapel papel={papel} aoMudar={setPapel} />
-      <button type="button" onClick={() => setRemovendo(true)} className={classes.botaoPerigoSuave}>
-        <Icone nome="lixeira" tamanho={18} />
-        {textos.familia.removerDaFamilia}
-      </button>
+      {podeMudarPapel && <EscolhaDePapel papel={papel} aoMudar={setPapel} />}
+      <label className="flex items-center justify-between gap-3">
+        <span>{textos.familia.recebeNotificacoes}</span>
+        <input
+          type="checkbox"
+          checked={recebeNotificacoes}
+          disabled={mudarNotificacoes.isPending}
+          onChange={(evento) => {
+            const novoValor = evento.target.checked;
+            setRecebeNotificacoes(novoValor);
+            mudarNotificacoes.mutate({ membroUid: membro.uid, recebeNotificacoes: novoValor }, { onError: () => setRecebeNotificacoes(!novoValor) });
+          }}
+        />
+      </label>
+      {podeMudarPapel && (
+        <button type="button" onClick={() => setRemovendo(true)} className={classes.botaoPerigoSuave}>
+          <Icone nome="lixeira" tamanho={18} />
+          {textos.familia.removerDaFamilia}
+        </button>
+      )}
     </JanelaDeConfirmacao>
   );
 }
@@ -204,6 +226,7 @@ function Convites() {
   const convites = useConvites({ familiaId: familia.id, ativo: true });
   const gerar = useGerarConvite({ familiaId: familia.id });
   const [papel, setPapel] = useState<PapelConvidavel>("editor");
+  const [recebeNotificacoes, setRecebeNotificacoes] = useState(true);
   const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
   const lista = [...(convites.data ?? [])].sort((a, b) => Number(b.codigo === codigoNovo) - Number(a.codigo === codigoNovo));
 
@@ -212,11 +235,15 @@ function Convites() {
       <h2 className={classes.tituloDaSecaoSemMargem}>{textos.familia.convidarAlguem}</h2>
       <p className={classes.textoSuave}>{textos.familia.explicacaoDoConvite}</p>
       <EscolhaDePapel papel={papel} aoMudar={setPapel} />
+      <label className="flex items-center justify-between gap-3">
+        <span>{textos.familia.recebeNotificacoes}</span>
+        <input type="checkbox" checked={recebeNotificacoes} onChange={(evento) => setRecebeNotificacoes(evento.target.checked)} />
+      </label>
       <button
         type="button"
         disabled={gerar.isPending}
         onClick={() =>
-          gerar.mutate({ papel }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
+          gerar.mutate({ papel, recebeNotificacoes }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
         }
         className={`${classes.botaoPrimario} h-12`}
       >
@@ -270,7 +297,10 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
       {novo && <p className="text-sm font-semibold text-destaque-claro">{textos.familia.conviteGerado}</p>}
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-lg tracking-widest">{convite.codigo}</span>
-        <span className={classes.textoPequenoSuave}>{textos.papeis[convite.papel]}</span>
+        <span className={`text-right ${classes.textoPequenoSuave}`}>
+          {textos.papeis[convite.papel]}
+          {!convite.recebeNotificacoes && <span className="block">{textos.familia.semNotificacoes}</span>}
+        </span>
       </div>
       <p className={`break-all ${classes.textoPequenoSuave}`}>{link}</p>
       <p className={classes.textoPequenoSuave}>{textos.familia.valeAte(formatarDataEHora({ instante: convite.expiraEm }))}</p>

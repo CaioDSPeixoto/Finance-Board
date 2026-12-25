@@ -5,6 +5,7 @@ import { useTextos } from "../textos";
 import { formatarDataCurta } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { SeloDoEmissor } from "./MarcasDeCartao";
+import { ValorProtegido } from "./ValorProtegido";
 
 export const ETIQUETA_DA_SITUACAO_DA_FATURA: Record<Fatura["situacao"], string> = {
   aberta: classes.etiquetaNeutra,
@@ -26,7 +27,7 @@ export function LinhaDeFatura({ fatura }: { fatura: Fatura }) {
           <span className={`block ${classes.textoPequenoSuave}`}>{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
         </span>
         <span className="shrink-0 text-right">
-          <span className={`block font-semibold ${classes.numero}`}>{formatarCentavos(valor)}</span>
+          <span className={`block font-semibold ${classes.numero}`}><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></span>
           <span className={`mt-1 ${ETIQUETA_DA_SITUACAO_DA_FATURA[fatura.situacao]}`}>{textos.cartoes.situacao[fatura.situacao]}</span>
         </span>
       </Link>

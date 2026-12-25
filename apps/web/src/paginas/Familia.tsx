@@ -61,13 +61,13 @@ export function Familia() {
                   type="button"
                   onClick={() => {
                     escolherFamilia(item.id);
-                    mostrarAviso({ texto: textos.familia.trocouPara(item.nome) });
+                    if (!item.acessoPendente) mostrarAviso({ texto: textos.familia.trocouPara(item.nome) });
                   }}
                   className={classes.linhaClicavel}
                 >
                   <IconeEmCirculo icone="familia" tom="neutro" tamanho="pequeno" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.nome}</span>
+                    <span className="block truncate font-medium">{item.acessoPendente ? textos.familia.aguardandoAcesso : item.nome}</span>
                     <span className={`block ${classes.textoPequenoSuave}`}>{textos.papeis[item.papel]}</span>
                   </span>
                   <span className="shrink-0 text-sm text-destaque-claro">{textos.familia.usar}</span>
