@@ -1,4 +1,11 @@
-import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
+import { planejar } from "../servicos/plano.ts";
+import { operar, extrato, lixeira } from "../servicos/operacoes.ts";
+import { esquemaOperacao, esquemaExtrato, esquemaLixeira, esquemaConsultaDoMes, esquemaPlano } from "../esquemas-financeiro.ts";
+import { esquemaHistorico, esquemaTransferencia } from "../esquemas-financeiro.ts";
+import { transferir } from "../servicos/contas.ts";
+import { historicoRecente } from "../servicos/historico.ts";
+import { exportar } from "../servicos/exportacao.ts";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   esquemaCabecalhoDeIdempotencia,
   esquemaConta,
@@ -277,6 +284,43 @@ const rotaCancelarConvite = createRoute({
 });
 
 export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
+  .openapi(createRoute({
+    method: "post", path: "/api/familias/{familiaId}/operacoes", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, headers: esquemaCabecalhoDeIdempotencia.required(),
+      body: { required: true, content: { "application/json": { schema: esquemaOperacao } } } },
+    responses: { 200: { description: "Operação registrada", content: { "application/json": { schema: z.object({ id: z.string() }) } } }, ...respostasPadrao },
+  }), async c => c.json(await operar(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("header")["idempotency-key"], c.req.valid("json")), 200))
+  .openapi(createRoute({
+    method: "get", path: "/api/familias/{familiaId}/contas/{contaId}/extrato", security: seguranca,
+    request: { params: esquemaParametrosDaConta, query: esquemaConsultaDoMes },
+    responses: { 200: { description: "Movimentos por conta", content: { "application/json": { schema: esquemaExtrato } } }, ...respostasPadrao },
+  }), async c => c.json(await extrato(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("param").contaId, c.req.valid("query").mes), 200))
+  .openapi(createRoute({
+    method: "get", path: "/api/familias/{familiaId}/lixeira", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia },
+    responses: { 200: { description: "Lançamentos restauráveis", content: { "application/json": { schema: esquemaLixeira } } }, ...respostasPadrao },
+  }), async c => c.json(await lixeira(c.req.valid("param").familiaId, c.get("usuario").uid), 200))
+  .openapi(createRoute({
+    method: "get", path: "/api/familias/{familiaId}/plano", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia },
+    responses: { 200: { description: "Projeção de doze meses", content: { "application/json": { schema: esquemaPlano } } }, ...respostasPadrao },
+  }), async c => c.json(await planejar(c.req.valid("param").familiaId, c.get("usuario").uid), 200))
+  .openapi(createRoute({
+    method: "post", path: "/api/familias/{familiaId}/transferencias", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, headers: esquemaCabecalhoDeIdempotencia.required(),
+      body: { required: true, content: { "application/json": { schema: esquemaTransferencia } } } },
+    responses: { 201: { description: "Transferência registrada", content: { "application/json": { schema: z.object({ id: z.string() }) } } }, ...respostasPadrao },
+  }), async c => c.json(await transferir(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("header")["idempotency-key"], c.req.valid("json")), 201))
+  .openapi(createRoute({
+    method: "get", path: "/api/familias/{familiaId}/historico", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, query: z.object({ cursor: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional() }) },
+    responses: { 200: { description: "25 alterações por página", content: { "application/json": { schema: esquemaHistorico } } }, ...respostasPadrao },
+  }), async c => c.json(await historicoRecente(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("query").cursor), 200))
+  .openapi(createRoute({
+    method: "post", path: "/api/familias/{familiaId}/exportacao", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, body: { required: true, content: { "application/json": { schema: z.object({ senha: z.string().min(1).max(4096) }) } } } },
+    responses: { 200: { description: "Dados financeiros da família", content: { "application/json": { schema: z.object({}).catchall(z.unknown()) } } }, ...respostasPadrao },
+  }), async c => c.json(await exportar(c.req.valid("param").familiaId, c.get("usuario"), c.req.valid("json").senha), 200))
   .openapi(rotaListarFamilias, async (contexto) => {
     const familias = await listarFamilias({ uid: contexto.get("usuario").uid });
     return contexto.json({ familias }, 200);
@@ -351,8 +395,8 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaMudarPapel, async (contexto) => {
     const { familiaId, membroUid } = contexto.req.valid("param");
-    const { papel } = contexto.req.valid("json");
-    return contexto.json(await mudarPapelDoMembro({ familiaId, uid: contexto.get("usuario").uid, membroUid, papel }), 200);
+    const { papel, permissoes } = contexto.req.valid("json");
+    return contexto.json(await mudarPapelDoMembro({ familiaId, uid: contexto.get("usuario").uid, membroUid, papel, permissoes }), 200);
   })
   .openapi(rotaMudarNotificacoesDoMembro, async (contexto) => {
     const { familiaId, membroUid } = contexto.req.valid("param");
@@ -366,8 +410,8 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaGerarConvite, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
-    const { papel, recebeNotificacoes } = contexto.req.valid("json");
-    return contexto.json(await gerarConvite({ familiaId, uid: contexto.get("usuario").uid, papel, recebeNotificacoes }), 201);
+    const { papel, permissoes, recebeNotificacoes } = contexto.req.valid("json");
+    return contexto.json(await gerarConvite({ familiaId, uid: contexto.get("usuario").uid, papel, permissoes, recebeNotificacoes }), 201);
   })
   .openapi(rotaListarConvites, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");

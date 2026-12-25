@@ -1,3 +1,6 @@
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { permissoesDe } from "./permissoes.ts";
+import type { Permissao } from "../dominio/tipos.ts";
 import { randomInt } from "node:crypto";
 import { FieldValue, Timestamp, type DocumentData } from "firebase-admin/firestore";
 import {
@@ -36,16 +39,16 @@ const CODIGO_DE_DOCUMENTO_JA_EXISTENTE = 6;
 export async function gerarConvite({
   familiaId,
   uid,
-  papel,
+  papel, permissoes,
   recebeNotificacoes,
 }: {
   familiaId: string;
   uid: string;
-  papel: PapelConvidavel;
+  papel: PapelConvidavel; permissoes?: Permissao[];
   recebeNotificacoes: boolean;
 }): Promise<ConviteDto> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_GERENCIAM });
-  const { codigo, expiraEm } = await gravarConvite({ dados: { tipo: TIPOS_DE_CONVITE.familia, familiaId, papel, recebeNotificacoes, criadoPor: uid } });
+  const { codigo, expiraEm } = await gravarConvite({ dados: { tipo: TIPOS_DE_CONVITE.familia, familiaId, papel, permissoes: permissoesDe({ papel, permissoes }), recebeNotificacoes, criadoPor: uid } });
   return { codigo, papel, recebeNotificacoes, expiraEm };
 }
 
@@ -157,17 +160,17 @@ export async function aceitarConvite({
     if (membro.exists) {
       throw new ErroDeNegocio({ codigo: "ja_e_membro", mensagem: "Você já faz parte desta família.", status: 409 });
     }
-    transacao.set(membroRef, {
-      papel: dados.papel,
+    gravarDocumento(transacao, membroRef, {
+      papel: dados.papel, permissoes: permissoesDe(dados),
       recebeNotificacoes: dados.recebeNotificacoes !== false,
       chaveDaFamilia: null,
       entrouEm: FieldValue.serverTimestamp(),
       conviteUsado: convite.id,
     });
-    transacao.set(banco.doc(`usuarios/${uid}`), { familiaIds: FieldValue.arrayUnion(dados.familiaId) }, { merge: true });
+    gravarDocumento(transacao, banco.doc(`usuarios/${uid}`), { familiaIds: FieldValue.arrayUnion(dados.familiaId) }, { merge: true });
     if (chavesDaContaNova) registrarUsuarioConvidado({ transacao, uid, email, podeConvidar: false, convidadoPor: dados.criadoPor, chaves: chavesDaContaNova });
-    transacao.update(conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
-    transacao.update(familiaRef, { versao: FieldValue.increment(1) });
+    atualizarDocumento(transacao, conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
+    atualizarDocumento(transacao, familiaRef, { versao: FieldValue.increment(1) });
     registrarHistorico({
       transacao,
       familiaId: dados.familiaId,
@@ -246,7 +249,7 @@ async function usarConviteDoSistema({ codigo, uid, email, chaves }: { codigo: st
     if (!dados || !ehConviteValido({ dados })) throw erroDeConviteInvalido();
     const concedePodeConvidar = dados.podeConvidar === true && quemConvidou.ehAdministrador;
     registrarUsuarioConvidado({ transacao, uid, email, podeConvidar: concedePodeConvidar, convidadoPor: dados.criadoPor, chaves });
-    transacao.update(conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
+    atualizarDocumento(transacao, conviteRef, { usadoEm: FieldValue.serverTimestamp(), usadoPor: uid });
   });
   return null;
 }

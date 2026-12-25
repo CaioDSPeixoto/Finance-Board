@@ -22,7 +22,6 @@ import { rotasDeUsuarios } from "./rotas/usuarios.ts";
 
 const TAMANHO_MAXIMO_DO_CORPO_EM_BYTES = 64 * 1024;
 const STATUS_QUE_GERAM_AVISO = new Set([403, 429]);
-const TAMANHO_MAXIMO_DA_MENSAGEM_NO_LOG = 300;
 
 z.config(z.locales.ptBR());
 
@@ -90,7 +89,6 @@ app.onError((erro, contexto) => {
       nivel: "erro",
       tipo: erro.name,
       codigo: (erro as { code?: string | number }).code ?? null,
-      mensagem: erro.message.slice(0, TAMANHO_MAXIMO_DA_MENSAGEM_NO_LOG),
     }),
   );
   return contexto.json({ codigo: "erro_interno", mensagem: "Erro inesperado." }, 500);

@@ -16,7 +16,7 @@ Regra que vale acima de qualquer tela: **nenhum componente escreve texto visíve
 | Outros componentes de tela | `apps/web/src/componentes/` | `CabecalhoDeSubpagina`, `JanelaDeConfirmacao`, `MarcaDoApp`, `LinhaDeLancamento`, `LinhaDeFatura`, `BarraDeLimite`, `CartaoDePlastico`, `MarcasDeCartao` (selos de emissor e bandeira), `Notificacoes` (sino e lista) |
 | Cores das marcas de cartão | `apps/web/src/tema/marcasDeCartao.ts` | Degradê e cor do texto de cada emissor. É a única exceção à regra das cores do tema: a cor do banco identifica o cartão e não muda com a personalização |
 
-O nome do app, a cor da barra do navegador e o manifesto da PWA também saem desses módulos (`vite.config.ts`, `main.tsx`). Exceções conhecidas: o ícone `public/icone.svg` tem as cores escritas no arquivo, e as cores do manifesto são gravadas no build, então a cor escolhida pelo cliente não muda o ícone nem a tela de abertura do app instalado.
+O nome do app, a cor da barra do navegador e o manifesto da PWA também saem desses módulos (`vite.config.ts`, `main.tsx`). Os [ícones da Caju](caju/README.md) têm paleta fixa e as cores do manifesto são gravadas no build, então a cor escolhida pelo cliente não muda o ícone nem a tela de abertura do app instalado.
 
 ## 2. Textos
 

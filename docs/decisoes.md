@@ -1,5 +1,7 @@
 # Registro de decisões
 
+> As decisões sobre papéis fixos, aparência e funcionalidades planejadas que divergem do [histórico de entregas](historico-de-entregas.md) foram substituídas pelas regras ali registradas. As entradas anteriores preservam o contexto.
+
 Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, registre a nova aqui e marque a antiga como substituída, em vez de apagar.
 
 ## Produto
@@ -90,3 +92,9 @@ Cada decisão tem o motivo e o que foi rejeitado. Quando uma decisão mudar, reg
 | Onde guardar as cores escolhidas pelo cliente (por usuário ou por família) | |
 | Chat com IA: qual provedor, custo por mês e aceite de enviar dados financeiros a um serviço externo | Decidir antes de implementar |
 | Canais de notificação além do app | |
+
+## Atualização de permissões, valores e exportação
+
+- O dono configura as ações de cada membro e convite. Editor e leitor permanecem para compatibilidade. Editores antigos mantêm as ações anteriores. A exportação exige concessão explícita, exceto para o dono. Exclusões e gestão de membros continuam com o dono. A opção de notificações é administrada pelo dono.
+- Digitar 20 significa R$ 20,00. A vírgula separa os centavos. A compra no cartão compromete o limite pelo valor integral. Pagar fatura usa a conta escolhida e libera o limite correspondente.
+- Menu > Exportar dados da família gera JSON sem criptografia após validar a senha. A API registra a geração em usuarios/{uid}/exportacoes. Inclui registros financeiros, mesmo os excluídos logicamente, com índice mensal dos ativos e meses futuros já cadastrados. Não inclui credenciais, chaves, convites ou histórico administrativo. A exportação lê as coleções financeiras e consome a cota do Firestore proporcionalmente ao volume.

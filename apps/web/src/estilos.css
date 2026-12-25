@@ -259,3 +259,30 @@ body {
     }
   }
 }
+
+.caju-dica {
+  background-image: linear-gradient(112deg, var(--cor-destaque-fundo), transparent 70%);
+}
+.caju-dica:hover { border-color: var(--cor-destaque-claro); }
+.caju-boas-vindas { animation: saudar 550ms ease-out; transform-origin: 50% 90%; }
+@keyframes saudar {
+  0% { transform: rotate(-8deg); }
+  60% { transform: rotate(4deg); }
+  100% { transform: rotate(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caju-boas-vindas { animation: none; }
+}
+
+.caju-expressao {
+  background-image: url("/caju-expressoes.png");
+  background-size: 200% 200%;
+  background-repeat: no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduzir-animacoes) .caju-festa { animation: celebrar-caju 600ms ease-out; }
+}
+@keyframes celebrar-caju {
+  30% { transform: translateY(-7px) rotate(-5deg); }
+  65% { transform: translateY(-2px) rotate(4deg); }
+}

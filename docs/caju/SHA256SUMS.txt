@@ -1,0 +1,3 @@
+4798dc03b18d356efd1cfba60b76436f4411e97c61756e137286a55f2f393b0e  originais/caju-v1.png
+931cb1b1f57ae367f8a8a85717c937be88b96db9b6ac8ff4ea28f95a7a8c9585  originais/expressoes-v1.png
+e0f248a5582d17bca4648061a3d80c55b767414fb655104beb230798cfebe0b8  originais/reacoes-v1.png

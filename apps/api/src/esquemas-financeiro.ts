@@ -1,3 +1,4 @@
+import { PERMISSOES } from "./dominio/tipos.ts";
 import { z } from "@hono/zod-openapi";
 import { ehDataValida, ehFusoValido, ehMesValido } from "./dominio/datas.ts";
 import { esquemaRecuperacao, esquemaUsuario } from "./esquemas.ts";
@@ -69,7 +70,7 @@ export const esquemaFamilia = z
   .object({
     id: z.string(),
     nome: z.string(),
-    papel: z.enum(PAPEIS_NA_FAMILIA),
+    papel: z.enum(PAPEIS_NA_FAMILIA), permissoes: z.array(z.enum(PERMISSOES)).optional(),
     fuso: z.string(),
     acessoPendente: z.boolean().openapi({ description: "A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados" }),
   })
@@ -86,16 +87,16 @@ export const esquemaDadosDaExclusaoDaFamilia = z
   .object({ nome: z.string().trim().min(1).max(60).openapi({ description: "Nome da família, para confirmar" }) })
   .openapi("DadosDaExclusaoDaFamilia");
 export const esquemaMembro = z
-  .object({ uid: z.string(), email: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), recebeNotificacoes: z.boolean(), ehVoce: z.boolean() })
+  .object({ uid: z.string(), email: z.string(), papel: z.enum(PAPEIS_NA_FAMILIA), permissoes: z.array(z.enum(PERMISSOES)).optional(), recebeNotificacoes: z.boolean(), ehVoce: z.boolean() })
   .openapi("Membro");
 export const esquemaDadosDasNotificacoesDoMembro = z.object({ recebeNotificacoes: z.boolean() }).openapi("DadosDasNotificacoesDoMembro");
 export const esquemaListaDeMembros = z.object({ membros: z.array(esquemaMembro) }).openapi("ListaDeMembros");
-export const esquemaDadosDoPapel = z.object({ papel: z.enum(PAPEIS_CONVIDAVEIS) }).openapi("DadosDoPapel");
+export const esquemaDadosDoPapel = z.object({ papel: z.enum(PAPEIS_CONVIDAVEIS), permissoes: z.array(z.enum(PERMISSOES)).optional() }).openapi("DadosDoPapel");
 export const esquemaConvite = z
-  .object({ codigo: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), recebeNotificacoes: z.boolean(), expiraEm: z.string() })
+  .object({ codigo: z.string(), papel: z.enum(PAPEIS_CONVIDAVEIS), permissoes: z.array(z.enum(PERMISSOES)).optional(), recebeNotificacoes: z.boolean(), expiraEm: z.string() })
   .openapi("Convite");
 export const esquemaDadosDoConviteDaFamilia = z
-  .object({ papel: z.enum(PAPEIS_CONVIDAVEIS), recebeNotificacoes: z.boolean() })
+  .object({ papel: z.enum(PAPEIS_CONVIDAVEIS), permissoes: z.array(z.enum(PERMISSOES)).optional(), recebeNotificacoes: z.boolean() })
   .openapi("DadosDoConviteDaFamilia");
 export const esquemaConviteDoSistema = z
   .object({ codigo: z.string(), podeConvidar: z.boolean(), expiraEm: z.string() })
@@ -162,6 +163,8 @@ export const esquemaListaDeSugestoesDeDescricao = z.object({ sugestoes: z.array(
 
 export const esquemaLancamento = z
   .object({
+    revisao: z.string().optional(),
+    noCreditoCentavos: z.number().int(),
     id: z.string(),
     tipo: z.enum(TIPOS_DE_LANCAMENTO),
     titulo: z.string().nullable(),
@@ -182,6 +185,7 @@ export const esquemaLancamento = z
 export const esquemaListaDeLancamentos = z.object({ lancamentos: z.array(esquemaLancamento) }).openapi("ListaDeLancamentos");
 export const esquemaDadosDoLancamento = z
   .object({
+    pagamentoEm: esquemaData.optional(),
     tipo: z.enum(TIPOS_DE_LANCAMENTO),
     titulo: esquemaTextoCurto.nullish(),
     valorCentavos: esquemaCentavos,
@@ -193,13 +197,14 @@ export const esquemaDadosDoLancamento = z
   .openapi("DadosDoLancamento");
 export const esquemaAlteracoesDoLancamento = z
   .object({
+    revisao: z.string().min(1).max(80),
     titulo: esquemaTextoCurto.nullable().optional(),
     valorCentavos: esquemaCentavos.optional(),
     categoriaId: esquemaIdentificador.optional(),
     contaId: esquemaIdentificador.nullable().optional(),
     observacao: esquemaObservacao.nullable().optional(),
   })
-  .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos um campo para alterar")
+  .refine((alteracoes) => Object.keys(alteracoes).length > 1, "Informe ao menos um campo para alterar")
   .openapi("AlteracoesDoLancamento");
 export const esquemaDadosDoPagamento = z
   .object({
@@ -358,12 +363,17 @@ export const esquemaItemDaFatura = z
 export const esquemaListaDeItensDaFatura = z.object({ itens: z.array(esquemaItemDaFatura) }).openapi("ListaDeItensDaFatura");
 export const esquemaDadosDaCompra = z
   .object({
+    lancamentoId: esquemaIdentificador.optional(),
+    saldoAnteriorMes: esquemaMes.optional(),
+    abertoEsperadoCentavos: esquemaCentavos.optional(),
     titulo: esquemaTextoCurto.nullish(),
     valorCentavos: esquemaCentavos.openapi({ description: "Valor total da compra" }),
     data: esquemaData.openapi({ description: "Data da compra" }),
     parcelas: z.number().int().min(1).max(PARCELAS_MAXIMAS_NO_CARTAO),
     categoriaId: esquemaIdentificador.optional(),
   })
+  .refine(compra => !(compra.lancamentoId && compra.saldoAnteriorMes))
+  .refine(compra => Boolean(compra.lancamentoId) === Boolean(compra.abertoEsperadoCentavos))
   .refine((compra) => compra.valorCentavos >= compra.parcelas, { message: "Cada parcela precisa de ao menos 1 centavo", path: ["parcelas"] })
   .openapi("DadosDaCompra");
 export const esquemaPagamentoDaFatura = z
@@ -385,6 +395,7 @@ export const esquemaDetalheDaFatura = z
   .openapi("DetalheDaFatura");
 export const esquemaDadosDoPagamentoDaFatura = z
   .object({
+    abertoEsperadoCentavos: esquemaCentavos,
     valorCentavos: esquemaCentavos.openapi({ description: "Valor que saiu da conta" }),
     data: esquemaData,
     contaId: esquemaIdentificador.nullable().optional(),
@@ -445,6 +456,8 @@ export const esquemaMeta = z
     contaId: z.string(),
     contaOrigemId: z.string().nullable(),
     prazoVencido: z.boolean(),
+    aportesPorVencimento: z.array(z.object({ mes: esquemaMes, pagoCentavos: z.number().int() }))
+      .describe("Pagamentos de metas pelo mês de vencimento, do mais antigo ao atual"),
     plano: esquemaPlanoDoMes.nullable(),
   })
   .openapi("Meta");
@@ -485,6 +498,8 @@ export const esquemaResumoDoMes = z
 export const esquemaResumo = z
   .object({
     hoje: z.string(),
+    saldoDisponivelCentavos: z.number().int(),
+    saldoReservadoCentavos: z.number().int(),
     saldoTotalCentavos: z.number().int(),
     contas: z.array(esquemaConta),
     vencidos: z.object({ quantidade: z.number().int(), totalCentavos: z.number().int() }),
@@ -495,3 +510,29 @@ export const esquemaResumo = z
     mes: esquemaResumoDoMes,
   })
   .openapi("Resumo");
+
+export const esquemaTransferencia = z.object({
+  origemId: esquemaIdentificador, destinoId: esquemaIdentificador, valorCentavos: esquemaCentavos,
+}).refine(d => d.origemId !== d.destinoId).openapi("Transferencia");
+export const esquemaHistorico = z.array(z.object({
+  id: z.string(), entidade: z.string(), acao: z.string(), em: z.string(), porMim: z.boolean(), autor: z.string(), entidadeId: z.string(), contas: z.array(z.string()), antes: z.string().nullable(), depois: z.string().nullable(),
+  descricao: z.string().nullable(), valorCentavos: z.number().int().nullable(),
+})).openapi("Historico");
+
+export const esquemaOperacao = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("resgatar"), origemId: esquemaIdentificador, destinoId: esquemaIdentificador, valorCentavos: esquemaCentavos }),
+  z.object({ acao: z.literal("estornarTransferencia"), id: esquemaIdentificador }),
+  z.object({ acao: z.literal("ajustar"), contaId: esquemaIdentificador, saldoCentavos: z.number().int().min(-VALOR_MAXIMO_EM_CENTAVOS).max(VALOR_MAXIMO_EM_CENTAVOS), esperado: z.number().int(), motivo: z.string().trim().min(4).max(200) }),
+  z.object({ acao: z.literal("restaurar"), id: esquemaIdentificador }),
+  z.object({ acao: z.literal("conferir"), cartaoId: esquemaIdentificador, mes: esquemaMes, esperado: z.number().int(), valorCentavos: esquemaCentavos.or(z.literal(0)) }),
+  z.object({ acao: z.literal("tetos"), cartaoId: esquemaIdentificador.nullable(), valorCentavos: esquemaCentavos.or(z.literal(0)), alerta: z.number().int().min(1).max(100) }),
+]).openapi("Operacao");
+export const esquemaExtrato = z.array(z.object({ id: z.string(), data: z.string(), tipo: z.string(), valorCentavos: z.number().int(), descricao: z.string(), reversivel: z.boolean() })).openapi("Extrato");
+export const esquemaLixeira = z.array(z.object({ id: z.string(), titulo: z.string(), vencimento: esquemaData, valorCentavos: z.number().int() })).openapi("Lixeira");
+
+export const esquemaPlano = z.object({
+  livreCentavos: z.number().int(), parcelasFuturasCentavos: z.number().int(),
+  meses: z.array(z.object({ mes: esquemaMes, entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
+  aumentos: z.array(z.object({ nome: z.string(), aumento: z.number().int() })),
+  tetos: z.array(z.object({ nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
+}).openapi("Plano");

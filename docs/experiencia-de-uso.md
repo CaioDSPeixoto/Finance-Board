@@ -160,11 +160,34 @@ Quem pula tudo e vai direto lançar também consegue usar. O app só avisa que a
 
 - Valores em fonte grande, textos curtos, uma cor de destaque.
 - Todo texto e toda cor das telas vêm de um lugar só, para permitir outros idiomas e cores escolhidas pelo cliente (ver `padronizacao-de-textos-e-cores.md`).
-- **Estado atual:** tema escuro com uma cor de destaque azul, cartões com borda fina, ícones em todas as linhas e ações, etiquetas coloridas para a situação (pago, vence hoje, vencido, em aberto) e barras de progresso feitas só com valores reais (recebido sobre entradas, pago sobre saídas, limite usado). Celular primeiro, com menu lateral a partir de tablet. O padrão completo está em `padronizacao-de-textos-e-cores.md`, seção 4.
+- **Estado atual:** tema escuro com destaque menta por padrão e [identidade da Caju](caju/README.md), cartões com borda fina, ícones em todas as linhas e ações, etiquetas coloridas para a situação (pago, vence hoje, vencido, em aberto) e barras de progresso feitas só com valores reais (recebido sobre entradas, pago sobre saídas, limite usado). Celular primeiro, com menu lateral a partir de tablet. O padrão completo está em `padronizacao-de-textos-e-cores.md`, seção 4.
 - Semáforo sempre com ícone e texto, para não depender só de cor.
 - Modo claro e escuro, como hoje.
 - Estados de carregamento rápidos (esqueletos), sem telas bloqueantes.
 - Acessibilidade básica: alvos de toque grandes, contraste, navegação por teclado.
+
+### Mascote e identidade visual
+
+A Caju é a capivara que representa o Finance Board. Veja a [identidade visual](caju/README.md) e o [levantamento da fase 3](fase-3.md#levantamento-consolidado).
+
+O mascote acompanha a navegação com uma presença discreta e consistente. O usuário pode tocar nele para pedir uma explicação sobre a tela atual. Quando houver algo útil a sugerir, ele oferece uma mensagem curta e uma ação opcional.
+
+| Momento | Exemplo de fala | Ação |
+|---|---|---|
+| Primeiro acesso | “Vamos começar pelo saldo que você tem hoje?” | Cadastrar conta |
+| Início com vencimento próximo | “Uma conta vence amanhã. Quer conferir?” | Ver conta |
+| Compra parcelada | “O valor total ocupa o limite agora. Veja como as parcelas ficam nas faturas.” | Ver parcelas |
+| Meta atingida | “Você chegou à sua meta!” | Ver progresso |
+| Mês com saldo previsto negativo | “As saídas previstas superam o saldo e as entradas. Vamos conferir os próximos vencimentos?” | Ver previsão |
+
+**Critérios de aceite propostos**
+
+- Usar um tom acolhedor e direto, sem culpa, pressão ou comemorações diante de dificuldades financeiras.
+- Basear as sugestões nos dados calculados pela API. Respeitar a família ativa, as permissões e a ocultação de valores. Nunca efetuar uma operação financeira por iniciativa própria.
+- Permitir dispensar dicas e reduzir a frequência das intervenções. Evitar repetir a mesma dica a cada troca de tela.
+- Manter campos, teclado, navegação e ações principais livres. Preservar o fluxo rápido de lançamento e oferecer as informações essenciais mesmo com as dicas desligadas.
+- Validar contraste, redução de movimento, leitura por tecnologias assistivas e reconhecimento do personagem em tamanho de ícone.
+- Comparar protótipos do Início, Lançar e Cartões antes de decidir a extensão da reformulação visual. Manter textos e temas centralizados.
 
 ## 10. Como medir se ficou simples
 

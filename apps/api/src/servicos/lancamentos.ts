@@ -1,3 +1,6 @@
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import type { QuerySnapshot } from "firebase-admin/firestore";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { obterIntervaloDoMes } from "../dominio/datas.ts";
 import {
@@ -21,6 +24,8 @@ import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
 export type LancamentoDto = {
+  revisao?: string;
+  noCreditoCentavos: number;
   id: string;
   tipo: TipoDeLancamento;
   titulo: string | null;
@@ -50,6 +55,7 @@ export type PagamentoDto = {
 };
 
 export type DadosParaCriarLancamento = {
+  pagamentoEm?: string;
   tipo: TipoDeLancamento;
   titulo: string | null;
   valorCentavos: number;
@@ -60,6 +66,7 @@ export type DadosParaCriarLancamento = {
 };
 
 export type AlteracoesDoLancamento = {
+  revisao: string;
   titulo?: string | null;
   valorCentavos?: number;
   categoriaId?: string;
@@ -81,24 +88,41 @@ export async function listarLancamentosDoMes({
   return listarLancamentosPorVencimento({ familiaId, inicio, fim });
 }
 
+// Compartilha apenas snapshots durante a consulta. A decifragem continua por requisição.
+const pendencias = new Map<string, Promise<QuerySnapshot>>();
+
 export async function listarLancamentosPorVencimento({
+  incluirAtrasados = false, somenteAbertos = false,
   familiaId,
   inicio,
   fim,
 }: {
   familiaId: string;
   inicio: string;
+  incluirAtrasados?: boolean; somenteAbertos?: boolean;
   fim: string;
 }): Promise<LancamentoDto[]> {
-  const snapshot = await obterBanco()
-    .collection(`familias/${familiaId}/lancamentos`)
-    .where("vencimento", ">=", inicio)
-    .where("vencimento", "<=", fim)
-    .get();
-
-  return snapshot.docs
-    .filter((documento) => documento.data().excluidoEm === null && !documento.data().cartaoId)
-    .map((documento) => paraLancamentoDto({ id: documento.id, dados: documento.data() }))
+  const colecao = obterBanco().collection(`familias/${familiaId}/lancamentos`);
+  const origens = [ORIGENS_DE_LANCAMENTO.normal, ORIGENS_DE_LANCAMENTO.fixo, ORIGENS_DE_LANCAMENTO.meta];
+  const intervalo = colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim);
+  let documentos;
+  if (incluirAtrasados) {
+    let abertas = pendencias.get(familiaId);
+    if (!abertas) {
+      abertas = colecao.where("origem", "in", origens).where("quitado", "==", false).where("excluidoEm", "==", null)
+        .get().finally(() => pendencias.delete(familiaId));
+      pendencias.set(familiaId, abertas);
+    }
+    const [pendentes, pagas] = await Promise.all([abertas, somenteAbertos ? null :
+      intervalo.where("quitado", "==", true).get()]);
+    documentos = [...new Map([...pendentes.docs, ...(pagas?.docs ?? [])].map(doc => [doc.id,doc])).values()];
+  } else documentos = (await intervalo.get()).docs;
+  return documentos
+    .flatMap(documento => {
+      const dados = lerDocumento(documento);
+      if (dados.excluidoEm !== null || dados.cartaoId || dados.vencimento > fim) return [];
+      return [{ ...paraLancamentoDto({ id: documento.id, dados }), revisao: documento.updateTime.valueOf() }];
+    })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || (a.titulo ?? "").localeCompare(b.titulo ?? "", "pt-BR"));
 }
 
@@ -113,8 +137,9 @@ export async function criarLancamento({
   dados: DadosParaCriarLancamento;
   chaveDeIdempotencia: string | undefined;
 }): Promise<LancamentoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "lancar" });
 
+  if (dados.pagamentoEm) await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "pagar" });
   const categoriaId = dados.categoriaId ?? ID_DA_CATEGORIA_SEM_CATEGORIA;
   const contaId = dados.contaId ?? null;
   await validarReferencias({ familiaId, tipo: dados.tipo, categoriaId, contaId });
@@ -142,10 +167,33 @@ export async function criarLancamento({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "lancamento", dados },
     acao: async (transacao) => {
-      transacao.set(lancamentoRef, { ...documento, criadoEm: FieldValue.serverTimestamp() });
+      if (contaId && !dados.pagamentoEm) await exigirContaAtiva({ familiaId, contaId, transacao });
+      if (dados.pagamentoEm) {
+        const banco = obterBanco();
+        const origem = contaId ?? ID_DA_CONTA_PADRAO;
+        const referencia = banco.doc("familias/" + familiaId + "/contas/" + origem);
+        await exigirContaAtiva({ familiaId, contaId: origem, transacao });
+        const somas = await lerParaSomar({ transacao, referencias: [referencia] });
+        const efeitoNoSaldoCentavos = dados.tipo === "entrada" ? dados.valorCentavos : -dados.valorCentavos;
+        somas.somar({ referencia, deltas: { efeitosAcumuladosCentavos: efeitoNoSaldoCentavos },
+          dadosSeNaoExistir: origem === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined });
+        somas.gravar();
+        gravarDocumento(transacao, banco.collection("familias/" + familiaId + "/pagamentos").doc(), {
+          lancamentoId: lancamentoRef.id, tipo: "pagamento", data: dados.pagamentoEm,
+          valorCentavos: dados.valorCentavos, contaId: origem, contaDestinoId: null, efeitoNoSaldoCentavos,
+          estornado: false, criadoPor: uid, criadoEm: FieldValue.serverTimestamp(),
+        });
+
+      }
+      const criado = dados.pagamentoEm ? { ...documento, pagoCentavos: dados.valorCentavos, quitado: true } : documento;
+      gravarDocumento(transacao, lancamentoRef, { ...criado, criadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: "lancamento", entidadeId: lancamentoRef.id, acao: "criado", antes: null, depois: documento });
-      return paraLancamentoDto({ id: lancamentoRef.id, dados: documento });
+      if (dados.pagamentoEm) registrarHistorico({ transacao, familiaId, uid, entidade: "lancamento",
+        entidadeId: lancamentoRef.id, acao: "pago", antes: { pagoCentavos: 0 },
+        depois: { contaId: contaId ?? ID_DA_CONTA_PADRAO, pagoCentavos: dados.valorCentavos, data: dados.pagamentoEm } });
+      return paraLancamentoDto({ id: lancamentoRef.id, dados: criado });
     },
   });
 }
@@ -161,11 +209,12 @@ export async function editarLancamento({
   lancamentoId: string;
   alteracoes: AlteracoesDoLancamento;
 }): Promise<LancamentoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editar" });
 
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
   const atual = await lerLancamento({ referencia: lancamentoRef });
   recusarItemDeCartao({ dados: atual });
+  if (atual.noCreditoCentavos) throw new ErroDeNegocio({ codigo: "vinculado_ao_cartao", mensagem: "Desfaça a compra vinculada na fatura antes de editar.", status: 409 });
   if (atual.metaId && (alteracoes.valorCentavos !== undefined || alteracoes.categoriaId !== undefined)) recusarItemDeMeta();
   await validarReferencias({
     familiaId,
@@ -180,6 +229,9 @@ export async function editarLancamento({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
+      if (alteracoes.contaId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaId, transacao });
+      if (dados.revisao !== alteracoes.revisao) throw new ErroDeNegocio({ codigo: "alterado", status: 409, mensagem: "O lançamento mudou. Atualize antes de editar." });
+      if (dados.noCreditoCentavos) throw new ErroDeNegocio({ codigo: "vinculado_ao_cartao", mensagem: "Desfaça a compra vinculada na fatura antes de editar.", status: 409 });
       if (alteracoes.valorCentavos !== undefined && alteracoes.valorCentavos < dados.pagoCentavos) {
         throw new ErroDeNegocio({
           codigo: "valor_abaixo_do_pago",
@@ -197,7 +249,7 @@ export async function editarLancamento({
 
       const depois = { ...dados, ...mudancas };
       mudancas.quitado = depois.pagoCentavos >= depois.valorCentavos;
-      transacao.update(lancamentoRef, { ...mudancas, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, lancamentoRef, { ...mudancas, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -232,7 +284,7 @@ export async function pagarLancamento({
   contaId: string | null | undefined;
   chaveDeIdempotencia: string | undefined;
 }): Promise<LancamentoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "pagar" });
 
   const banco = obterBanco();
   const lancamentoRef = banco.doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
@@ -242,6 +294,7 @@ export async function pagarLancamento({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "pagamento", lancamentoId, valorCentavos, valorReal, data, contaId },
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       recusarItemDeCartao({ dados });
@@ -262,7 +315,7 @@ export async function pagarLancamento({
       const restante = valorDoLancamento - dados.pagoCentavos;
       if (valorReal !== undefined && restante === 0 && valorCentavos === undefined) {
         const confirmado = { valorCentavos: valorReal, valorEstimado: false, quitado: true };
-        transacao.update(lancamentoRef, { ...confirmado, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+        atualizarDocumento(transacao, lancamentoRef, { ...confirmado, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
         registrarHistorico({
           transacao,
           familiaId,
@@ -298,7 +351,7 @@ export async function pagarLancamento({
       somas.somar({ referencia: contaDoPagamentoRef, deltas: { efeitosAcumuladosCentavos: sentido * valorDoPagamento }, dadosSeNaoExistir: contaDoPagamento === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined });
       if (contaDestinoRef) somas.somar({ referencia: contaDestinoRef, deltas: { efeitosAcumuladosCentavos: valorDoPagamento } });
       somas.gravar();
-      transacao.set(pagamentoRef, {
+      gravarDocumento(transacao, pagamentoRef, {
         lancamentoId,
         tipo: "pagamento",
         valorCentavos: valorDoPagamento,
@@ -314,7 +367,7 @@ export async function pagarLancamento({
         ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
         ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
       };
-      transacao.update(lancamentoRef, {
+      atualizarDocumento(transacao, lancamentoRef, {
         ...valorConfirmado,
         pagoCentavos: novoPago,
         quitado,
@@ -329,7 +382,7 @@ export async function pagarLancamento({
         entidadeId: lancamentoId,
         acao: "pago",
         antes: { pagoCentavos: dados.pagoCentavos, valorCentavos: dados.valorCentavos },
-        depois: { pagoCentavos: novoPago, valorDoPagamento, valorCentavos: valorDoLancamento },
+        depois: { contaId: contaDoPagamento, contaDestinoId, pagoCentavos: novoPago, valorDoPagamento, valorCentavos: valorDoLancamento },
       });
       return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, ...valorConfirmado, pagoCentavos: novoPago, quitado } });
     },
@@ -349,7 +402,7 @@ export async function estornarPagamento({
   pagamentoId: string;
   data: string;
 }): Promise<LancamentoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "estornar" });
 
   const banco = obterBanco();
   const lancamentoRef = banco.doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
@@ -363,10 +416,11 @@ export async function estornarPagamento({
     acao: async (transacao) => {
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       const pagamento = await transacao.get(pagamentoRef);
-      const dadosDoPagamento = pagamento.data();
+      const dadosDoPagamento = lerDocumento(pagamento);
       if (!pagamento.exists || dadosDoPagamento?.lancamentoId !== lancamentoId || dadosDoPagamento?.tipo !== "pagamento") {
         throw new ErroDeNegocio({ codigo: "pagamento_nao_encontrado", mensagem: "Pagamento não encontrado.", status: 404 });
       }
+      if (dados.noCreditoCentavos || dadosDoPagamento.compraId) throw new ErroDeNegocio({ status: 409, codigo: "estorno_no_cartao", mensagem: "Para desfazer, peça ao dono que exclua a compra na fatura." });
       if (dadosDoPagamento.estornado === true) {
         throw new ErroDeNegocio({ codigo: "pagamento_ja_estornado", mensagem: "Este pagamento já foi estornado.", status: 409 });
       }
@@ -375,13 +429,18 @@ export async function estornarPagamento({
       const novoPago = dados.pagoCentavos - valorEstornado;
       const contaRef = dadosDoPagamento.contaId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`) : null;
       const contaDestinoRef = dadosDoPagamento.contaDestinoId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaDestinoId}`) : null;
+      if (contaDestinoRef) {
+        const reserva = lerDocumento(await transacao.get(contaDestinoRef));
+        if (!reserva || reserva.saldoInicialCentavos + (reserva.efeitosAcumuladosCentavos ?? 0) < valorEstornado)
+          throw new ErroDeNegocio({ codigo: "reserva_insuficiente", status: 409, mensagem: "O valor já foi resgatado da reserva." });
+      }
       const somas = await lerParaSomar({ transacao, referencias: [contaRef, contaDestinoRef].filter((referencia) => referencia !== null) });
       if (contaRef) somas.somar({ referencia: contaRef, deltas: { efeitosAcumuladosCentavos: -(dadosDoPagamento.efeitoNoSaldoCentavos as number) } });
       if (contaDestinoRef) somas.somar({ referencia: contaDestinoRef, deltas: { efeitosAcumuladosCentavos: -valorEstornado } });
       somas.gravar();
 
-      transacao.update(pagamentoRef, { estornado: true });
-      transacao.set(estornoRef, {
+      atualizarDocumento(transacao, pagamentoRef, { estornado: true });
+      gravarDocumento(transacao, estornoRef, {
         lancamentoId,
         tipo: "estorno",
         referenciaId: pagamentoId,
@@ -394,7 +453,7 @@ export async function estornarPagamento({
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      transacao.update(lancamentoRef, { pagoCentavos: novoPago, quitado: false, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, lancamentoRef, { pagoCentavos: novoPago, quitado: false, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -403,7 +462,7 @@ export async function estornarPagamento({
         entidadeId: lancamentoId,
         acao: "pagamento_estornado",
         antes: { pagoCentavos: dados.pagoCentavos },
-        depois: { pagoCentavos: novoPago, pagamentoId },
+        depois: { contaId: dadosDoPagamento.contaId, pagoCentavos: novoPago, pagamentoId },
       });
       return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, pagoCentavos: novoPago, quitado: false } });
     },
@@ -421,7 +480,7 @@ export async function adiarLancamento({
   lancamentoId: string;
   vencimento: string;
 }): Promise<LancamentoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editar" });
 
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
 
@@ -437,7 +496,7 @@ export async function adiarLancamento({
         throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Um lançamento quitado não pode ser adiado.", status: 409 });
       }
 
-      transacao.update(lancamentoRef, { vencimento, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, lancamentoRef, { vencimento, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -462,7 +521,7 @@ export async function excluirLancamento({
   uid: string;
   lancamentoId: string;
 }): Promise<void> {
-  const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarMetas" });
 
   const lancamentoRef = obterBanco().doc(`familias/${familiaId}/lancamentos/${lancamentoId}`);
 
@@ -485,8 +544,8 @@ export async function excluirLancamento({
         });
       }
 
-      transacao.update(lancamentoRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
-      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.lancamento, entidadeId: lancamentoId, acao: ACOES_DO_HISTORICO_DO_LANCAMENTO.excluido, antes: null, depois: null });
+      atualizarDocumento(transacao, lancamentoRef, { excluidoEm: FieldValue.serverTimestamp(), restauravel: !dados.metaId && !dados.fixoId, atualizadoPor: uid });
+      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.lancamento, entidadeId: lancamentoId, acao: ACOES_DO_HISTORICO_DO_LANCAMENTO.excluido, antes: { titulo: dados.titulo ?? null, contaId: dados.contaId ?? null, valorCentavos: dados.valorCentavos }, depois: null });
     },
   });
 }
@@ -509,7 +568,7 @@ export async function listarPagamentosDoLancamento({
 
   return snapshot.docs
     .map((documento): PagamentoDto => {
-      const dados = documento.data();
+      const dados = lerDocumento(documento);
       return {
         id: documento.id,
         lancamentoId: dados.lancamentoId,
@@ -537,7 +596,7 @@ export async function validarReferencias({
 }): Promise<void> {
   const banco = obterBanco();
   const categoria = await banco.doc(`familias/${familiaId}/categorias/${categoriaId}`).get();
-  const dadosDaCategoria = categoria.data();
+  const dadosDaCategoria = lerDocumento(categoria);
   if (!categoria.exists || dadosDaCategoria?.ativa !== true) {
     throw new ErroDeNegocio({ codigo: "categoria_invalida", mensagem: "Categoria inválida.", status: 400 });
   }
@@ -559,8 +618,8 @@ export async function exigirContaAtiva({
   const referencia = obterBanco().doc(`familias/${familiaId}/contas/${contaId}`);
   const conta = transacao ? await transacao.get(referencia) : await referencia.get();
   if (contaId === ID_DA_CONTA_PADRAO && !conta.exists) return;
-  if (!conta.exists || conta.data()?.ativa !== true) {
-    throw new ErroDeNegocio({ codigo: "conta_invalida", mensagem: "Conta inválida.", status: 400 });
+  if (!conta.exists || lerDocumento(conta)?.ativa !== true || lerDocumento(conta)?.tipo === "reserva") {
+    throw new ErroDeNegocio({ codigo: "conta_invalida", mensagem: "Escolha uma conta ativa fora das reservas.", status: 400 });
   }
 }
 
@@ -575,6 +634,7 @@ function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): 
     categoriaId: dados.categoriaId,
     contaId: dados.contaId ?? null,
     pagoCentavos: dados.pagoCentavos,
+    noCreditoCentavos: dados.noCreditoCentavos ?? 0,
     abertoCentavos: dados.valorCentavos - dados.pagoCentavos,
     quitado: dados.quitado,
     observacao: dados.observacao ?? null,
@@ -592,11 +652,11 @@ async function lerLancamento({
   transacao?: Transaction;
 }): Promise<DocumentData> {
   const documento = transacao ? await transacao.get(referencia) : await referencia.get();
-  const dados = documento.data();
+  const dados = lerDocumento(documento);
   if (!documento.exists || !dados || dados.excluidoEm !== null) {
     throw new ErroDeNegocio({ codigo: "lancamento_nao_encontrado", mensagem: "Lançamento não encontrado.", status: 404 });
   }
-  return dados;
+  return { ...dados, revisao: documento.updateTime!.valueOf() };
 }
 
 function recusarItemDeCartao({ dados }: { dados: DocumentData }): void {

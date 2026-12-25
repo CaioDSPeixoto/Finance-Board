@@ -1,3 +1,5 @@
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type QueryDocumentSnapshot, type Transaction } from "firebase-admin/firestore";
 import { listarMesesEntre, montarDataNoMes, obterHojeNoFuso, obterMesDaData, somarMeses } from "../dominio/datas.ts";
 import {
@@ -14,7 +16,7 @@ import {
 import { ErroDeNegocio } from "../erros.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
-import { validarReferencias } from "./lancamentos.ts";
+import { exigirContaAtiva, validarReferencias } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
@@ -60,7 +62,7 @@ export async function listarFixos({ familiaId, uid }: { familiaId: string; uid: 
   const mesAtual = await obterMesAtualDaFamilia({ familiaId });
   const snapshot = await obterBanco().collection(`familias/${familiaId}/fixos`).where("excluidoEm", "==", null).get();
   return snapshot.docs
-    .map((documento) => paraFixoDto({ id: documento.id, dados: documento.data(), mesAtual }))
+    .map((documento) => paraFixoDto({ id: documento.id, dados: lerDocumento(documento), mesAtual }))
     .sort((a, b) => a.diaDoVencimento - b.diaDoVencimento || a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
 
@@ -75,7 +77,7 @@ export async function criarFixo({
   dados: DadosParaCriarFixo;
   chaveDeIdempotencia: string | undefined;
 }): Promise<FixoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "fixos" });
   const categoriaId = dados.categoriaId ?? ID_DA_CATEGORIA_SEM_CATEGORIA;
   const contaId = dados.contaId ?? null;
   const ultimoMes = dados.ultimoMes ?? null;
@@ -101,10 +103,12 @@ export async function criarFixo({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "fixo", dados },
     acao: async (transacao) => {
+      if (contaId) await exigirContaAtiva({ familiaId, contaId: contaId, transacao });
       const meses = calcularMesesDaJanela({ fixo, mesAtual, aPartirDe: fixo.primeiroMes });
       const gravarLancamentos = await prepararLancamentosDoFixo({ transacao, familiaId, fixoId: fixoRef.id, fixo, meses, uid });
-      transacao.set(fixoRef, { ...fixo, geradoAte: meses.at(-1) ?? null, criadoEm: FieldValue.serverTimestamp() });
+      gravarDocumento(transacao, fixoRef, { ...fixo, geradoAte: meses.at(-1) ?? null, criadoEm: FieldValue.serverTimestamp() });
       gravarLancamentos();
       registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.fixo, entidadeId: fixoRef.id, acao: "criado", antes: null, depois: fixo });
       return paraFixoDto({ id: fixoRef.id, dados: fixo, mesAtual });
@@ -123,7 +127,7 @@ export async function editarFixo({
   fixoId: string;
   alteracoes: AlteracoesDoFixo;
 }): Promise<FixoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarFixos" });
   const fixoRef = obterBanco().doc(`familias/${familiaId}/fixos/${fixoId}`);
   const atual = await lerFixo({ referencia: fixoRef });
   const mesAtual = await obterMesAtualDaFamilia({ familiaId });
@@ -141,26 +145,27 @@ export async function editarFixo({
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
+      if (alteracoes.contaId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaId, transacao });
       const dados = await lerFixo({ referencia: fixoRef, transacao });
       const emAberto = await lerLancamentosEmAbertoDoFixo({ transacao, familiaId, fixoId, aPartirDe: mesAtual });
       const mudancas = separarMudancas({ dados, alteracoes });
       const depois = { ...dados, ...mudancas };
-      transacao.update(fixoRef, { ...mudancas, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, fixoRef, { ...mudancas, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       for (const lancamento of emAberto) {
         const mudancasDoLancamento: DocumentData = {};
         for (const campo of CAMPOS_COPIADOS_PARA_O_LANCAMENTO) {
           if (campo in mudancas) mudancasDoLancamento[campo] = mudancas[campo];
         }
-        const mesDoFixo = lancamento.data().mesDoFixo as string;
+        const mesDoFixo = lerDocumento(lancamento).mesDoFixo as string;
         const vencimentoOriginal = montarDataNoMes({ mes: mesDoFixo, dia: dados.diaDoVencimento });
-        const foiAdiado = lancamento.data().vencimento !== vencimentoOriginal;
+        const foiAdiado = lerDocumento(lancamento).vencimento !== vencimentoOriginal;
         if (mudancas.diaDoVencimento !== undefined && !foiAdiado) {
           const vencimento = montarDataNoMes({ mes: mesDoFixo, dia: mudancas.diaDoVencimento });
           mudancasDoLancamento.vencimento = vencimento;
           mudancasDoLancamento.competencia = vencimento;
         }
         if (Object.keys(mudancasDoLancamento).length === 0) continue;
-        transacao.update(lancamento.ref, { ...mudancasDoLancamento, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+        atualizarDocumento(transacao, lancamento.ref, { ...mudancasDoLancamento, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       }
       registrarHistorico({
         transacao,
@@ -178,7 +183,7 @@ export async function editarFixo({
 }
 
 export async function pausarFixo({ familiaId, uid, fixoId }: { familiaId: string; uid: string; fixoId: string }): Promise<FixoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarFixos" });
   const fixoRef = obterBanco().doc(`familias/${familiaId}/fixos/${fixoId}`);
   const mesAtual = await obterMesAtualDaFamilia({ familiaId });
   return executarEmTransacao({
@@ -188,7 +193,7 @@ export async function pausarFixo({ familiaId, uid, fixoId }: { familiaId: string
     acao: async (transacao) => {
       const dados = await lerFixo({ referencia: fixoRef, transacao });
       const emAberto = await lerLancamentosEmAbertoDoFixo({ transacao, familiaId, fixoId, aPartirDe: mesAtual });
-      transacao.update(fixoRef, { pausado: true, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, fixoRef, { pausado: true, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       retirarLancamentosDoFixo({ transacao, lancamentos: emAberto, uid });
       registrarHistorico({
         transacao,
@@ -216,7 +221,7 @@ export async function retomarFixo({
   fixoId: string;
   reabrir: boolean;
 }): Promise<FixoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarFixos" });
   const fixoRef = obterBanco().doc(`familias/${familiaId}/fixos/${fixoId}`);
   const mesAtual = await obterMesAtualDaFamilia({ familiaId });
   const atual = await lerFixo({ referencia: fixoRef });
@@ -233,7 +238,7 @@ export async function retomarFixo({
       const fixo: DocumentData = { ...dados, pausado, ultimoMes };
       const meses = calcularMesesDaJanela({ fixo, mesAtual, aPartirDe: fixo.primeiroMes });
       const gravarLancamentos = await prepararLancamentosDoFixo({ transacao, familiaId, fixoId, fixo, meses, uid });
-      transacao.update(fixoRef, {
+      atualizarDocumento(transacao, fixoRef, {
         pausado,
         ultimoMes,
         geradoAte: meses.at(-1) ?? dados.geradoAte ?? null,
@@ -267,7 +272,7 @@ export async function encerrarFixo({
   fixoId: string;
   ultimoMes: string;
 }): Promise<FixoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarFixos" });
   const fixoRef = obterBanco().doc(`familias/${familiaId}/fixos/${fixoId}`);
   const mesAtual = await obterMesAtualDaFamilia({ familiaId });
   return executarEmTransacao({
@@ -284,7 +289,7 @@ export async function encerrarFixo({
         aPartirDe: somarMeses({ mes: ultimoMes, meses: 1 }),
       });
       const geradoAte = dados.geradoAte && dados.geradoAte > ultimoMes ? ultimoMes : (dados.geradoAte ?? null);
-      transacao.update(fixoRef, { ultimoMes, geradoAte, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, fixoRef, { ultimoMes, geradoAte, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       retirarLancamentosDoFixo({ transacao, lancamentos: posteriores, uid });
       registrarHistorico({
         transacao,
@@ -311,7 +316,7 @@ export async function excluirFixo({ familiaId, uid, fixoId }: { familiaId: strin
     acao: async (transacao) => {
       await lerFixo({ referencia: fixoRef, transacao });
       const emAberto = await lerLancamentosEmAbertoDoFixo({ transacao, familiaId, fixoId, aPartirDe: "" });
-      transacao.update(fixoRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
+      atualizarDocumento(transacao, fixoRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
       retirarLancamentosDoFixo({ transacao, lancamentos: emAberto, uid });
       registrarHistorico({
         transacao,
@@ -333,7 +338,7 @@ export async function completarMesesDosFixos({ familiaId, uid, hoje }: { familia
   let houveGeracao = false;
   try {
     const snapshot = await banco.collection(`familias/${familiaId}/fixos`).where("excluidoEm", "==", null).get();
-    const pendentes = snapshot.docs.filter((documento) => calcularMesesQueFaltam({ fixo: documento.data(), mesAtual }).length > 0);
+    const pendentes = snapshot.docs.filter((documento) => calcularMesesQueFaltam({ fixo: lerDocumento(documento), mesAtual }).length > 0);
     for (const documento of pendentes) {
       try {
         const gerou = await banco.runTransaction(async (transacao) => {
@@ -341,18 +346,19 @@ export async function completarMesesDosFixos({ familiaId, uid, hoje }: { familia
           const meses = calcularMesesQueFaltam({ fixo: dados, mesAtual });
           if (meses.length === 0) return false;
           const gravarLancamentos = await prepararLancamentosDoFixo({ transacao, familiaId, fixoId: documento.id, fixo: dados, meses, uid });
-          transacao.update(documento.ref, { geradoAte: meses.at(-1) });
+          atualizarDocumento(transacao, documento.ref, { geradoAte: meses.at(-1) });
           gravarLancamentos();
           return true;
         });
         houveGeracao ||= gerou;
       } catch (erro) {
-        console.error(JSON.stringify({ nivel: "erro", tipo: "completar_meses_do_fixo", fixoId: documento.id, mensagem: (erro as Error).message }));
+        if (houveGeracao) await banco.doc(`familias/${familiaId}`).update({ versao: FieldValue.increment(1) });
+        throw erro;
       }
     }
     if (houveGeracao) await banco.doc(`familias/${familiaId}`).update({ versao: FieldValue.increment(1) });
-  } catch (erro) {
-    console.error(JSON.stringify({ nivel: "erro", tipo: "completar_meses_dos_fixos", mensagem: (erro as Error).message }));
+  } catch {
+    throw new ErroDeNegocio({ codigo: "fixos_incompletos", mensagem: "Não foi possível atualizar as contas fixas. Tente novamente.", status: 503 });
   }
 }
 
@@ -407,9 +413,9 @@ async function prepararLancamentosDoFixo({
         vencimento,
         competencia: vencimento,
       };
-      const dadosExistentes = existente.data();
+      const dadosExistentes = lerDocumento(existente);
       if (!existente.exists) {
-        transacao.set(existente.ref, {
+        gravarDocumento(transacao, existente.ref, {
           ...camposDoFixo,
           origem: ORIGENS_DE_LANCAMENTO.fixo,
           fixoId,
@@ -423,7 +429,7 @@ async function prepararLancamentosDoFixo({
           criadoEm: FieldValue.serverTimestamp(),
         });
       } else if (dadosExistentes?.retiradoPeloFixo === true && dadosExistentes.pagoCentavos === 0) {
-        transacao.update(existente.ref, {
+        atualizarDocumento(transacao, existente.ref, {
           ...camposDoFixo,
           excluidoEm: null,
           retiradoPeloFixo: false,
@@ -449,14 +455,14 @@ async function lerLancamentosEmAbertoDoFixo({
   const consulta = obterBanco().collection(`familias/${familiaId}/lancamentos`).where("fixoId", "==", fixoId);
   const snapshot = await transacao.get(consulta);
   return snapshot.docs.filter((documento) => {
-    const dados = documento.data();
+    const dados = lerDocumento(documento);
     return dados.excluidoEm === null && dados.pagoCentavos === 0 && dados.mesDoFixo >= aPartirDe;
   });
 }
 
 function retirarLancamentosDoFixo({ transacao, lancamentos, uid }: { transacao: Transaction; lancamentos: { ref: DocumentReference }[]; uid: string }): void {
   for (const lancamento of lancamentos) {
-    transacao.update(lancamento.ref, { excluidoEm: FieldValue.serverTimestamp(), retiradoPeloFixo: true, atualizadoPor: uid });
+    atualizarDocumento(transacao, lancamento.ref, { excluidoEm: FieldValue.serverTimestamp(), retiradoPeloFixo: true, atualizadoPor: uid });
   }
 }
 
@@ -468,12 +474,12 @@ function exigirPeriodoValido({ primeiroMes, ultimoMes }: { primeiroMes: string; 
 
 async function obterMesAtualDaFamilia({ familiaId }: { familiaId: string }): Promise<string> {
   const familia = await obterBanco().doc(`familias/${familiaId}`).get();
-  return obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.data()?.fuso }) });
+  return obterMesDaData({ data: obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso }) });
 }
 
 async function lerFixo({ referencia, transacao }: { referencia: DocumentReference; transacao?: Transaction }): Promise<DocumentData> {
   const documento = transacao ? await transacao.get(referencia) : await referencia.get();
-  const dados = documento.data();
+  const dados = lerDocumento(documento);
   if (!documento.exists || !dados || dados.excluidoEm !== null) {
     throw new ErroDeNegocio({ codigo: "fixo_nao_encontrado", mensagem: "Conta fixa não encontrada.", status: 404 });
   }

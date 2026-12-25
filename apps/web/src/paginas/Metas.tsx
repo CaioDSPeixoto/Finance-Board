@@ -1,3 +1,6 @@
+import { Conquistas } from "../componentes/Conquistas";
+import { DicaDaCaju } from "../componentes/Caju";
+import { pode } from "../api/financeiro";
 import { useRef, useState, type FormEvent } from "react";
 import { useContas, useCriarMeta, useEditarMeta, useEncerrarMeta, useMetas, usePagarLancamento, type Meta } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
@@ -20,7 +23,7 @@ export function Metas() {
   const { familia } = useFamiliaAtual();
   const metas = useMetas({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "metas");
   const botaoDeAdicionar = podeEscrever && (
     <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
       <Icone nome="mais" tamanho={18} />
@@ -30,6 +33,8 @@ export function Metas() {
   return (
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.metas.titulo} acao={!formularioAberto && botaoDeAdicionar} />
+      {!formularioAberto && <DicaDaCaju metas={metas.data} />}
+      {metas.data && !formularioAberto && <Conquistas key={familia.id} metas={metas.data} />}
       {formularioAberto && <FormularioDeMeta aoTerminar={() => setFormularioAberto(false)} />}
       {metas.isPending && <EsqueletoDeLista linhas={2} />}
       {metas.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(metas.error.message)} aoTentarDeNovo={() => void metas.refetch()} />}
@@ -51,7 +56,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
   const [editando, setEditando] = useState(false);
   const [encerrando, setEncerrando] = useState(false);
   const encerrar = useEncerrarMeta({ familiaId: familia.id });
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "editarMetas");
   const etiqueta = meta.situacao === "concluida" ? classes.etiquetaSucesso : classes.etiquetaNeutra;
   const rotuloDaGuardado = textos.metas.guardadoDe({ guardado: formatarCentavos(meta.guardadoCentavos), alvo: formatarCentavos(meta.valorAlvoCentavos) });
 
@@ -73,7 +78,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
         </div>
       </div>
       {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}><ValorProtegido>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></p>}
-      {meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={podeEscrever} />}
+      {meta.situacao === "ativa" && meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
       {podeEscrever && meta.situacao !== "encerrada" && !editando && (
         <div className="flex gap-2 border-t border-borda pt-3">
           <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} flex-1 text-sm`}>
@@ -125,7 +130,7 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
       {
         onSuccess: () => {
           chaveDoPagamento.current = crypto.randomUUID();
-          mostrarAviso({ texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)), comValor: true });
+          mostrarAviso({ reacao: "muda", texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)), comValor: true });
           setGuardando(false);
         },
       },

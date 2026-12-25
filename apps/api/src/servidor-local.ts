@@ -9,6 +9,6 @@ if (!Number.isInteger(porta) || porta <= 0) {
 
 validarAmbienteNaPartida();
 
-serve({ fetch: app.fetch, port: porta }, () => {
+serve({ hostname: "127.0.0.1", fetch: app.fetch, port: porta }, () => {
   console.log(`API local em http://localhost:${porta}`);
 });

@@ -26,3 +26,6 @@ docs/perfil-pessoal*
 .DS_Store
 Thumbs.db
 *.log
+
+.firebase/
+finance-board-*.json

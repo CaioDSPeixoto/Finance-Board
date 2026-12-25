@@ -26,9 +26,9 @@ export default defineConfig(({ command, mode }) => {
           display: "standalone",
           background_color: CORES_PADRAO.fundo,
           theme_color: CORES_PADRAO.fundo,
-          icons: [{ src: "icone.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }],
+          icons: [192, 512].map(n => ({ src: "caju-" + n + ".png", sizes: n + "x" + n, type: "image/png", purpose: "any" })),
         },
-        workbox: { navigateFallbackDenylist: [/^\/api\//] },
+        workbox: { globPatterns: ["**/*.{js,css,html,png,svg}"], navigateFallbackDenylist: [/^\/api\//] },
       }),
     ],
     server: {

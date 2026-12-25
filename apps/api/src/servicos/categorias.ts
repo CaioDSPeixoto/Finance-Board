@@ -1,3 +1,4 @@
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { obterHojeNoFuso, somarDias } from "../dominio/datas.ts";
 import { ORIGENS_DE_LANCAMENTO, PAPEIS_QUE_LEEM, type TipoDeLancamento } from "../dominio/tipos.ts";
 import { obterBanco } from "../firebase.ts";
@@ -34,9 +35,9 @@ export async function listarCategorias({ familiaId, uid }: { familiaId: string; 
     usosPorCategoria.set(lancamento.categoriaId, (usosPorCategoria.get(lancamento.categoriaId) ?? 0) + 1);
   }
   return snapshot.docs
-    .filter((documento) => documento.data().ativa === true)
+    .filter((documento) => lerDocumento(documento).ativa === true)
     .map((documento) => {
-      const dados = documento.data();
+      const dados = lerDocumento(documento);
       return {
         id: documento.id,
         nome: dados.nome as string,
@@ -77,10 +78,10 @@ async function listarLancamentosRecentesLancadosAMao({
 }): Promise<{ titulo: string | null; tipo: TipoDeLancamento; categoriaId: string }[]> {
   const banco = obterBanco();
   const familia = await banco.doc(`familias/${familiaId}`).get();
-  const desde = somarDias({ data: obterHojeNoFuso({ fuso: familia.data()?.fuso }), dias: -DIAS_DO_HISTORICO_DE_USO });
+  const desde = somarDias({ data: obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso }), dias: -DIAS_DO_HISTORICO_DE_USO });
   const snapshot = await banco.collection(`familias/${familiaId}/lancamentos`).where("competencia", ">=", desde).get();
   return snapshot.docs
-    .map((documento) => documento.data())
+    .map((documento) => lerDocumento(documento))
     .filter((dados) => dados.excluidoEm === null && ORIGENS_LANCADAS_A_MAO.includes(dados.origem) && (dados.parcelaNumero ?? 1) === 1)
     .map((dados) => ({ titulo: (dados.titulo as string | null) ?? null, tipo: dados.tipo as TipoDeLancamento, categoriaId: dados.categoriaId as string }));
 }

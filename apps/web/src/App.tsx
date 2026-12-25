@@ -1,14 +1,13 @@
+import { lazy, Suspense } from "react";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useFamilias } from "./api/financeiro";
 import { usePreferencias, useUsuarioAtual } from "./api/usuario";
 import { AguardandoAcesso } from "./componentes/AguardandoAcesso";
 import { Layout } from "./componentes/Layout";
-import { Cartao } from "./paginas/Cartao";
 import { Cartoes } from "./paginas/Cartoes";
 import { ConfigurarFamilia } from "./paginas/ConfigurarFamilia";
 import { Configuracoes } from "./paginas/Configuracoes";
-import { Contas } from "./paginas/Contas";
 import { ConvidarPessoas } from "./paginas/ConvidarPessoas";
 import { Convite } from "./paginas/Convite";
 import { CriarFamilia } from "./paginas/CriarFamilia";
@@ -16,7 +15,6 @@ import { Entrar } from "./paginas/Entrar";
 import { Familia } from "./paginas/Familia";
 import { Fixos } from "./paginas/Fixos";
 import { Inicio } from "./paginas/Inicio";
-import { Lancamentos } from "./paginas/Lancamentos";
 import { Menu } from "./paginas/Menu";
 import { Metas } from "./paginas/Metas";
 import { RecuperarConta } from "./paginas/RecuperarConta";
@@ -41,7 +39,7 @@ export function App() {
   if (isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.servidorIndisponivel}</p>;
 
   return (
-    <Routes>
+    <Suspense fallback={<progress />}><Routes>
       <Route path="/convite/:codigo" element={<Convite usuario={usuario ?? null} />} />
       <Route path="/entrar" element={usuario ? <Navigate to="/" replace /> : <Entrar />} />
       <Route path="/recuperar" element={usuario ? <Navigate to="/" replace /> : <RecuperarConta />} />
@@ -62,7 +60,7 @@ export function App() {
         <Route path="/mais" element={<Navigate to="/menu" replace />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    </Routes></Suspense>
   );
 }
 
@@ -96,3 +94,7 @@ function PortaDaFamilia() {
   }
   return <Layout familia={familia} escolherFamilia={escolherFamilia} />;
 }
+
+const Cartao = lazy(() => import("./paginas/Cartao").then(m => ({ default: m.Cartao })));
+const Lancamentos = lazy(() => import("./paginas/Lancamentos").then(m => ({ default: m.Lancamentos })));
+const Contas = lazy(() => import("./paginas/Contas").then(m => ({ default: m.Contas })));

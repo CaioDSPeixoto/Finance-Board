@@ -148,6 +148,7 @@ export const rotasDeLancamentos = new OpenAPIHono<AmbienteDaRequisicao>()
       uid: contexto.get("usuario").uid,
       dados: {
         tipo: dados.tipo,
+        pagamentoEm: dados.pagamentoEm,
         titulo: dados.titulo ?? null,
         valorCentavos: dados.valorCentavos,
         vencimento: dados.vencimento,

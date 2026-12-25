@@ -3,6 +3,7 @@ const LIMITE_DE_DIGITOS = 11;
 const VALOR_MAXIMO_EM_CENTAVOS = 10_000_000_000;
 
 export function formatarCentavos(centavos: number): string {
+  if (!Number.isSafeInteger(centavos)) return "—";
   const { localidade, moeda } = obterTextos().formato;
   return (centavos / 100).toLocaleString(localidade, { style: "currency", currency: moeda });
 }

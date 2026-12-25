@@ -137,6 +137,37 @@
               "leitor"
             ]
           },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resgatar",
+                "ajustar",
+                "estornarTransferencia",
+                "restaurar",
+                "conferir",
+                "tetos",
+                "transferir",
+                "lancar",
+                "editar",
+                "pagar",
+                "estornar",
+                "contas",
+                "renomear",
+                "fixos",
+                "editarFixos",
+                "cartoes",
+                "editarCartoes",
+                "comprar",
+                "faturas",
+                "estornarFatura",
+                "metas",
+                "editarMetas",
+                "exportar"
+              ]
+            }
+          },
           "fuso": {
             "type": "string"
           },
@@ -211,6 +242,11 @@
             "maxLength": 254,
             "format": "email"
           },
+          "codigoDoEmail": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          },
           "nomeDoResponsavel": {
             "type": "string",
             "minLength": 3,
@@ -224,9 +260,471 @@
         },
         "required": [
           "email",
+          "codigoDoEmail",
           "nomeDoResponsavel",
           "novaSenha"
         ]
+      },
+      "Operacao": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "resgatar"
+                ]
+              },
+              "origemId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "destinoId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "valorCentavos": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000000000,
+                "description": "Valor em centavos"
+              }
+            },
+            "required": [
+              "acao",
+              "origemId",
+              "destinoId",
+              "valorCentavos"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "estornarTransferencia"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "required": [
+              "acao",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "ajustar"
+                ]
+              },
+              "contaId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "saldoCentavos": {
+                "type": "integer",
+                "minimum": -10000000000,
+                "maximum": 10000000000
+              },
+              "esperado": {
+                "type": "integer"
+              },
+              "motivo": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "acao",
+              "contaId",
+              "saldoCentavos",
+              "esperado",
+              "motivo"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "restaurar"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "required": [
+              "acao",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "conferir"
+                ]
+              },
+              "cartaoId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "mes": {
+                "type": "string",
+                "example": "2026-12"
+              },
+              "esperado": {
+                "type": "integer"
+              },
+              "valorCentavos": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000000000,
+                    "description": "Valor em centavos"
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      0
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "acao",
+              "cartaoId",
+              "mes",
+              "esperado",
+              "valorCentavos"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "tetos"
+                ]
+              },
+              "cartaoId": {
+                "type": "string",
+                "nullable": true,
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "valorCentavos": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000000000,
+                    "description": "Valor em centavos"
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "alerta": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "acao",
+              "cartaoId",
+              "valorCentavos",
+              "alerta"
+            ]
+          }
+        ]
+      },
+      "Extrato": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "data": {
+              "type": "string"
+            },
+            "tipo": {
+              "type": "string"
+            },
+            "valorCentavos": {
+              "type": "integer"
+            },
+            "descricao": {
+              "type": "string"
+            },
+            "reversivel": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "data",
+            "tipo",
+            "valorCentavos",
+            "descricao",
+            "reversivel"
+          ]
+        }
+      },
+      "Lixeira": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "titulo": {
+              "type": "string"
+            },
+            "vencimento": {
+              "type": "string",
+              "example": "2026-12-31"
+            },
+            "valorCentavos": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "titulo",
+            "vencimento",
+            "valorCentavos"
+          ]
+        }
+      },
+      "Plano": {
+        "type": "object",
+        "properties": {
+          "livreCentavos": {
+            "type": "integer"
+          },
+          "parcelasFuturasCentavos": {
+            "type": "integer"
+          },
+          "meses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mes": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
+                "entradas": {
+                  "type": "integer"
+                },
+                "despesas": {
+                  "type": "integer"
+                },
+                "faturas": {
+                  "type": "integer"
+                },
+                "metas": {
+                  "type": "integer"
+                },
+                "saldo": {
+                  "type": "integer"
+                },
+                "variacao": {
+                  "type": "integer"
+                },
+                "comprometimento": {
+                  "type": "number",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "mes",
+                "entradas",
+                "despesas",
+                "faturas",
+                "metas",
+                "saldo",
+                "variacao",
+                "comprometimento"
+              ]
+            }
+          },
+          "aumentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "aumento": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nome",
+                "aumento"
+              ]
+            }
+          },
+          "tetos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "cartaoId": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                },
+                "alerta": {
+                  "type": "number"
+                },
+                "usado": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "nome",
+                "cartaoId",
+                "valorCentavos",
+                "alerta",
+                "usado"
+              ]
+            }
+          }
+        },
+        "required": [
+          "livreCentavos",
+          "parcelasFuturasCentavos",
+          "meses",
+          "aumentos",
+          "tetos"
+        ]
+      },
+      "Transferencia": {
+        "type": "object",
+        "properties": {
+          "origemId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "destinoId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "valorCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          }
+        },
+        "required": [
+          "origemId",
+          "destinoId",
+          "valorCentavos"
+        ]
+      },
+      "Historico": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "entidade": {
+              "type": "string"
+            },
+            "acao": {
+              "type": "string"
+            },
+            "em": {
+              "type": "string"
+            },
+            "porMim": {
+              "type": "boolean"
+            },
+            "autor": {
+              "type": "string"
+            },
+            "entidadeId": {
+              "type": "string"
+            },
+            "contas": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "antes": {
+              "type": "string",
+              "nullable": true
+            },
+            "depois": {
+              "type": "string",
+              "nullable": true
+            },
+            "descricao": {
+              "type": "string",
+              "nullable": true
+            },
+            "valorCentavos": {
+              "type": "integer",
+              "nullable": true
+            }
+          },
+          "required": [
+            "id",
+            "entidade",
+            "acao",
+            "em",
+            "porMim",
+            "autor",
+            "entidadeId",
+            "contas",
+            "antes",
+            "depois",
+            "descricao",
+            "valorCentavos"
+          ]
+        }
       },
       "ListaDeFamilias": {
         "type": "object",
@@ -277,6 +775,12 @@
           "hoje": {
             "type": "string"
           },
+          "saldoDisponivelCentavos": {
+            "type": "integer"
+          },
+          "saldoReservadoCentavos": {
+            "type": "integer"
+          },
           "saldoTotalCentavos": {
             "type": "integer"
           },
@@ -325,6 +829,8 @@
         },
         "required": [
           "hoje",
+          "saldoDisponivelCentavos",
+          "saldoReservadoCentavos",
           "saldoTotalCentavos",
           "contas",
           "vencidos",
@@ -376,6 +882,12 @@
       "Lancamento": {
         "type": "object",
         "properties": {
+          "revisao": {
+            "type": "string"
+          },
+          "noCreditoCentavos": {
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           },
@@ -432,6 +944,7 @@
           }
         },
         "required": [
+          "noCreditoCentavos",
           "id",
           "tipo",
           "titulo",
@@ -761,6 +1274,7 @@
               "faturaVencendo",
               "faturaAtrasada",
               "limiteAlto",
+              "tetoMensal",
               "lancamentoAdiado",
               "lancamentoExcluido"
             ]
@@ -861,6 +1375,37 @@
               "leitor"
             ]
           },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resgatar",
+                "ajustar",
+                "estornarTransferencia",
+                "restaurar",
+                "conferir",
+                "tetos",
+                "transferir",
+                "lancar",
+                "editar",
+                "pagar",
+                "estornar",
+                "contas",
+                "renomear",
+                "fixos",
+                "editarFixos",
+                "cartoes",
+                "editarCartoes",
+                "comprar",
+                "faturas",
+                "estornarFatura",
+                "metas",
+                "editarMetas",
+                "exportar"
+              ]
+            }
+          },
           "recebeNotificacoes": {
             "type": "boolean"
           },
@@ -885,6 +1430,37 @@
               "editor",
               "leitor"
             ]
+          },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resgatar",
+                "ajustar",
+                "estornarTransferencia",
+                "restaurar",
+                "conferir",
+                "tetos",
+                "transferir",
+                "lancar",
+                "editar",
+                "pagar",
+                "estornar",
+                "contas",
+                "renomear",
+                "fixos",
+                "editarFixos",
+                "cartoes",
+                "editarCartoes",
+                "comprar",
+                "faturas",
+                "estornarFatura",
+                "metas",
+                "editarMetas",
+                "exportar"
+              ]
+            }
           }
         },
         "required": [
@@ -915,6 +1491,37 @@
               "leitor"
             ]
           },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resgatar",
+                "ajustar",
+                "estornarTransferencia",
+                "restaurar",
+                "conferir",
+                "tetos",
+                "transferir",
+                "lancar",
+                "editar",
+                "pagar",
+                "estornar",
+                "contas",
+                "renomear",
+                "fixos",
+                "editarFixos",
+                "cartoes",
+                "editarCartoes",
+                "comprar",
+                "faturas",
+                "estornarFatura",
+                "metas",
+                "editarMetas",
+                "exportar"
+              ]
+            }
+          },
           "recebeNotificacoes": {
             "type": "boolean"
           },
@@ -938,6 +1545,37 @@
               "editor",
               "leitor"
             ]
+          },
+          "permissoes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "resgatar",
+                "ajustar",
+                "estornarTransferencia",
+                "restaurar",
+                "conferir",
+                "tetos",
+                "transferir",
+                "lancar",
+                "editar",
+                "pagar",
+                "estornar",
+                "contas",
+                "renomear",
+                "fixos",
+                "editarFixos",
+                "cartoes",
+                "editarCartoes",
+                "comprar",
+                "faturas",
+                "estornarFatura",
+                "metas",
+                "editarMetas",
+                "exportar"
+              ]
+            }
           },
           "recebeNotificacoes": {
             "type": "boolean"
@@ -979,6 +1617,10 @@
       "DadosDoLancamento": {
         "type": "object",
         "properties": {
+          "pagamentoEm": {
+            "type": "string",
+            "example": "2026-12-31"
+          },
           "tipo": {
             "type": "string",
             "enum": [
@@ -1028,6 +1670,11 @@
       "AlteracoesDoLancamento": {
         "type": "object",
         "properties": {
+          "revisao": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
           "titulo": {
             "type": "string",
             "nullable": true,
@@ -1056,7 +1703,10 @@
             "minLength": 1,
             "maxLength": 500
           }
-        }
+        },
+        "required": [
+          "revisao"
+        ]
       },
       "DadosDoPagamento": {
         "type": "object",
@@ -1678,6 +2328,21 @@
       "DadosDaCompra": {
         "type": "object",
         "properties": {
+          "lancamentoId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
+          },
+          "saldoAnteriorMes": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "abertoEsperadoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
           "titulo": {
             "type": "string",
             "nullable": true,
@@ -1815,6 +2480,13 @@
       "DadosDoPagamentoDaFatura": {
         "type": "object",
         "properties": {
+          "abertoEsperadoCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
           "valorCentavos": {
             "type": "integer",
             "minimum": 0,
@@ -1845,6 +2517,7 @@
           }
         },
         "required": [
+          "abertoEsperadoCentavos",
           "valorCentavos",
           "data",
           "modo"
@@ -1920,6 +2593,26 @@
           "prazoVencido": {
             "type": "boolean"
           },
+          "aportesPorVencimento": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mes": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
+                "pagoCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "mes",
+                "pagoCentavos"
+              ]
+            },
+            "description": "Pagamentos de metas pelo mês de vencimento, do mais antigo ao atual"
+          },
           "plano": {
             "$ref": "#/components/schemas/PlanoDoMes"
           }
@@ -1936,6 +2629,7 @@
           "contaId",
           "contaOrigemId",
           "prazoVencido",
+          "aportesPorVencimento",
           "plano"
         ]
       },
@@ -2098,6 +2792,7 @@
           "corDeDestaque": {
             "type": "string",
             "enum": [
+              "menta",
               "azul",
               "verde",
               "roxo",
@@ -2144,6 +2839,7 @@
           "corDeDestaque": {
             "type": "string",
             "enum": [
+              "menta",
               "azul",
               "verde",
               "roxo",
@@ -2538,6 +3234,55 @@
         }
       }
     },
+    "/api/auth/solicitar-recuperacao": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Solicitação recebida"
+          },
+          "429": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/recuperar": {
       "post": {
         "tags": [
@@ -2692,6 +3437,685 @@
             }
           },
           "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/operacoes": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Operacao"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/contas/{contaId}/extrato": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "contaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movimentos por conta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Extrato"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/lixeira": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lançamentos restauráveis",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lixeira"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/plano": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projeção de doze meses",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plano"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/transferencias": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            },
+            "required": true,
+            "name": "idempotency-key",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transferencia"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Transferência registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/historico": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9_-]{1,128}$"
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "25 alterações por página",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Historico"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/exportacao": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "senha": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                },
+                "required": [
+                  "senha"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dados financeiros da família",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
             "description": "Erro",
             "content": {
               "application/json": {

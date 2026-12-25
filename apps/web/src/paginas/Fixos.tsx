@@ -1,3 +1,4 @@
+import { pode } from "../api/financeiro";
 import { useRef, useState, type FormEvent } from "react";
 import {
   useCategorias,
@@ -30,7 +31,7 @@ export function Fixos() {
   const fixos = useFixos({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "fixos");
   const lista = fixos.data ?? [];
   const ativos = lista.filter((fixo) => fixo.situacao === "ativo");
   const totalQueSai = ativos.filter((fixo) => fixo.tipo === "despesa").reduce((total, fixo) => total + fixo.valorCentavos, 0);
@@ -122,7 +123,7 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
   const encerrado = fixo.situacao === "encerrado";
   const encerraEm = fixo.ultimoMes && !encerrado ? fixo.ultimoMes : null;
   const mudouAlgo = valorCentavos !== fixo.valorCentavos || dia !== fixo.diaDoVencimento;
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "editarFixos");
 
   function aoFalhar(erro: Error) {
     mostrarAviso({ texto: erro.message });

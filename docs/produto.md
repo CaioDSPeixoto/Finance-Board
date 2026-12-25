@@ -1,5 +1,7 @@
 # Produto: escopo funcional da v2
 
+> Este documento inclui propostas futuras. No fluxo atual, o restante da fatura parcial segue como item da próxima fatura. Veja o [histórico](historico-de-entregas.md).
+
 Descreve o que o Finance Board faz, para quem, e as regras de cálculo que o back-end precisa implementar. O desenho de telas está em `experiencia-de-uso.md`, a arquitetura em `arquitetura.md` e os dados em `modelo-de-dados.md`.
 
 Regras fiscais, taxas e prazos legais citados são exemplos e **precisam ser conferidos em fonte oficial** antes de virarem comportamento. O sistema guarda esses valores em tabelas configuráveis, nunca fixos no código.

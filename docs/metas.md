@@ -1,5 +1,7 @@
 # Metas, preferências do dono e estado do projeto
 
+> A numeração v2.x abaixo representa o planejamento original. Consulte o [histórico por fase](historico-de-entregas.md) para verificar entregas posteriores.
+
 ## Objetivo
 
 Uma ferramenta de finanças **simples**: uma visão resumida de tudo, com a possibilidade de abrir o detalhe, e lançamento rápido. Ela substitui o módulo Financeiro da v1, mantém o que a v1 fazia de útil (ver `paridade-com-a-v1.md`), corrige os defeitos conhecidos (ver `requisitos-herdados-da-v1.md`) e acrescenta o que faltava: cartão com fatura e limite, simulador de compra, ordem de pagamento, plano de dívidas e investimentos manuais.
@@ -45,11 +47,22 @@ Estas são preferências declaradas pelo dono do projeto. Valem como critério d
 | v2.0, resumo do mês | Entradas, saídas, sobra ou falta e saldo previsto no fim do mês no Início, contando contas fixas e faturas | **Implementada**. Validada no teste de ponta a ponta da API; a tela só compila e gera build |
 | v2.0, ajustes de uso | Transição ao trocar de família, sugestões de categoria e descrição pelo uso, sino de notificações, emissor e bandeira do cartão com a marca, metas com plano mês a mês | **Implementada**. API validada no teste de ponta a ponta (177 casos) e telas testadas no navegador com dados de desenvolvimento |
 | v2.0, itens que faltam | Atalhos, histórico visível na tela | **Pendente** |
-| **v2.1 Cartões** | Cartão, fatura, limite comprometido, parcelamento no cartão, pagamento de fatura, teto mensal de crédito, alertas | **Em parte**: cartão com titular e limite, compra à vista ou em até 24 parcelas, fatura por mês, pagamento total ou parcial com juros e crédito, estorno. Validado no teste de ponta a ponta da API (177 casos); as telas só compilam e geram build. Faltam teto mensal de crédito, alertas, limite extra e pagar conta no cartão |
+| **v2.1 Cartões** | Cartão, fatura, limite comprometido, parcelamento no cartão, pagamento de fatura, teto mensal de crédito, alertas | **Em parte**: cartão com titular e limite, compra à vista ou em até 24 parcelas, fatura por mês, pagamento total ou parcial com juros e crédito, estorno. Validado no teste de ponta a ponta da API (177 casos); as telas só compilam e geram build. Teto mensal, alertas e pagamento de conta no cartão foram adicionados nas fases 2 e 2.1. Falta limite extra |
 | **v2.2 Decisão** | Simulador de compra, ordem de pagamento, plano de dívidas, previsão por dia, saúde financeira, lembretes anuais, modo reestruturação | Não iniciada |
 | **v2.3 Investimentos** | Aplicações, movimentações, valor atual manual, reserva, patrimônio, metas ligadas | Não iniciada |
 
 A ordem importa: a v2.2 depende de fatura (v2.1) e de pagamentos e contas (v2.0).
+
+## Fase 3 — Experiência do usuário e identidade visual
+
+Esta fase do plano de evolução é independente da numeração das versões v2.x. Consulte o [levantamento da fase 3](fase-3.md#levantamento-consolidado).
+
+- [x] Criar um mascote original que represente o Finance Board. Definir nome, personalidade, voz, silhueta e expressões.
+- [x] Desenhar o mascote e a identidade visual em conjunto. Avaliar uma reformulação completa da marca e das telas, se necessária.
+- [x] Prototipar como ele acompanha o usuário entre telas, dá dicas e sugere próximos passos com base no contexto.
+- [ ] Confirmar instalação e reconhecimento do ícone em aparelhos físicos. Os PNGs e o manifesto já fazem parte da PWA.
+
+Os exemplos e critérios de aceite estão em [Mascote e identidade visual](experiencia-de-uso.md#mascote-e-identidade-visual).
 
 ## Pendências de publicação
 

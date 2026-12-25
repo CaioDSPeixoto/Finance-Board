@@ -1,4 +1,6 @@
-import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
+import { obterConfiguracao } from "../configuracao.ts";
+import { enderecoAuth } from "../autenticacao.ts";
+import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import { criarSessaoComEmailESenha, validarSessao } from "../autenticacao.ts";
 import { esquemaDadosDoCadastro, esquemaRespostaDoCadastro } from "../esquemas-financeiro.ts";
 import { esquemaDadosDaRecuperacaoDaConta, esquemaDadosDeEntrada, esquemaRespostaDeUsuario } from "../esquemas.ts";
@@ -14,7 +16,7 @@ import { abrirChavesNoLogin, abrirChavesPelaRecuperacao } from "../servicos/chav
 import { ESPERA_DEPOIS_DE_REVOGAR_EM_MS, trocarSenhaComAsChaves } from "../servicos/preferencias.ts";
 import { respostaDeErro } from "./comum.ts";
 
-const MAXIMO_DE_RECUPERACOES_POR_CONTA_POR_HORA = 5;
+const MAXIMO_DE_RECUPERACOES_POR_CONTA_POR_HORA = 3;
 const JANELA_DA_RECUPERACAO_EM_MINUTOS = 60;
 const rotaDeEntrada = createRoute({
   method: "post",
@@ -95,6 +97,9 @@ const rotaDoUsuarioAtual = createRoute({
 export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
   .openapi(rotaDeEntrada, async (contexto) => {
     const { email, senha } = contexto.req.valid("json");
+    const origem = obterOrigemDaRequisicao({ cabecalho: nome => contexto.req.header(nome) });
+    await exigirDentroDoLimite({ acao: "login", origem, maximo: 60, janelaEmMinutos: 15 });
+    await exigirDentroDoLimitePorConta({ acao: "login_email", conta: email.toLowerCase(), maximo: 12, janelaEmMinutos: 15 });
     const cookieDeSessao = await criarSessaoComEmailESenha({ email: email.toLowerCase(), senha });
     const usuarioDaSessao = await validarSessao({ cookieDeSessao, verificarRevogacao: false });
     const chavePrivada = await abrirChavesNoLogin({ uid: usuarioDaSessao.uid, senha });
@@ -128,8 +133,26 @@ export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
       });
     }
   })
+  .openapi(createRoute({
+    method: "post", path: "/api/auth/solicitar-recuperacao",
+    request: { body: { required: true, content: { "application/json": { schema: z.object({ email: z.email().max(254) }) } } } },
+    responses: { 204: { description: "Solicitação recebida" }, 429: respostaDeErro, 503: respostaDeErro },
+  }), async contexto => {
+    const email = contexto.req.valid("json").email.toLowerCase();
+    const origem = obterOrigemDaRequisicao({ cabecalho: nome => contexto.req.header(nome) });
+    await exigirDentroDoLimite({ acao: "enviar_link", origem, maximo: 15, janelaEmMinutos: 60 });
+    await exigirDentroDoLimitePorConta({ acao: "enviar_link_email", conta: email, maximo: 3, janelaEmMinutos: 60 });
+    const config = obterConfiguracao();
+    const resposta = await fetch(enderecoAuth("sendOobCode", config.chaveWebFirebase), {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ requestType: "EMAIL_SIGNIN", email, canHandleCodeInApp: true,
+        continueUrl: config.origemPermitida + "/recuperar" }),
+    });
+    if (!resposta.ok) throw new ErroDeNegocio({ codigo: "envio_indisponivel", mensagem: "Não foi possível enviar o link de recuperação.", status: 503 });
+    return contexto.body(null, 204);
+  })
   .openapi(rotaDeRecuperacao, async (contexto) => {
-    const { email, nomeDoResponsavel, novaSenha } = contexto.req.valid("json");
+    const { email, nomeDoResponsavel, novaSenha, codigoDoEmail } = contexto.req.valid("json");
     await exigirDentroDoLimite({
       acao: "recuperar_conta",
       origem: obterOrigemDaRequisicao({ cabecalho: (nome) => contexto.req.header(nome) }),
@@ -145,10 +168,15 @@ export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
     });
     const autenticacao = obterAutenticacao();
     const conta = await autenticacao.getUserByEmail(emailNormalizado).catch(() => null);
-    const chavePrivada = await abrirChavesPelaRecuperacao({ uid: conta && !conta.disabled ? conta.uid : null, nomeDoResponsavel });
-    if (!conta || !chavePrivada) {
-      throw new ErroDeNegocio({ codigo: "recuperacao_invalida", mensagem: "Não foi possível recuperar a conta com esses dados.", status: 400 });
+    const verificacao = await fetch(enderecoAuth("signInWithEmailLink", obterConfiguracao().chaveWebFirebase), {
+      method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ email: emailNormalizado, oobCode: codigoDoEmail }),
+    });
+    if (!conta || conta.disabled || !verificacao.ok || (await verificacao.json() as { localId?: string }).localId !== conta.uid) {
+      throw new ErroDeNegocio({ codigo: "recuperacao_invalida", mensagem: "Confira os dados ou solicite um novo link.", status: 400 });
     }
+    const chavePrivada = await abrirChavesPelaRecuperacao({ uid: conta.uid, nomeDoResponsavel });
+    if (!chavePrivada) throw new ErroDeNegocio({ codigo: "recuperacao_invalida", mensagem: "Confira os dados ou solicite um novo link.", status: 400 });
     await trocarSenhaComAsChaves({ uid: conta.uid, chavePrivada, novaSenha });
     await autenticacao.revokeRefreshTokens(conta.uid);
     console.info(JSON.stringify({ nivel: "info", tipo: "conta_recuperada", uid: conta.uid }));

@@ -27,7 +27,7 @@ export type Cores = {
   sobreposicao: string;
 };
 
-export const CORES_PADRAO: Cores = montarCores({ tema: "escuro", corDeDestaque: "azul" });
+export const CORES_PADRAO: Cores = montarCores({ tema: "escuro", corDeDestaque: "menta" });
 
 export function aplicarCores({ cores }: { cores: Cores }): void {
   const raiz = document.documentElement;

@@ -1,8 +1,12 @@
+import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
+import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
+import { DicaDaCaju, RostoDaCaju } from "./Caju";
+import { pode } from "../api/financeiro";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useVersaoDaFamilia, type Familia } from "../api/financeiro";
-import { useUsuarioAtual } from "../api/usuario";
+import { useUsuarioAtual, useValoresOcultos } from "../api/usuario";
 import { ProvedorDaFamilia, type Aviso } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -23,7 +27,10 @@ const ITENS_DA_NAVEGACAO = [
 
 export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string) => void }) {
   const textos = useTextos();
+  const modoCaju = useFrequenciaDaCaju();
+  const privado = useValoresOcultos();
   const clienteDeConsultas = useQueryClient();
+  const { pathname } = useLocation();
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
   const versaoAnterior = useRef<number | undefined>(undefined);
@@ -36,6 +43,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   useEffect(() => {
     if (familiaAnterior.current === familia.id) return;
     familiaAnterior.current = familia.id;
+    setAviso(null);
     window.scrollTo({ top: 0 });
     if (document.documentElement.classList.contains("reduzir-animacoes") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     setFamiliaEmTransicao(familia.nome);
@@ -46,6 +54,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   useEffect(() => {
     if (versao.data === undefined) return;
     if (versaoAnterior.current !== undefined && versaoAnterior.current !== versao.data) {
+      clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
       clienteDeConsultas.invalidateQueries({ queryKey: ["familia", familia.id] });
     }
     versaoAnterior.current = versao.data;
@@ -75,15 +84,13 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
       <div className="min-h-dvh md:flex">
         <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
           <div className="flex items-center gap-3 px-2 pt-2">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-destaque text-texto-sobre-destaque">
-              <Icone nome="carteira" />
-            </span>
+            <RostoDaCaju />
             <span className="min-w-0">
-              <span className="block font-bold">{textos.geral.nomeDoApp}</span>
+              <span className="block text-lg font-extrabold tracking-tight">{textos.geral.nomeDoApp}</span>
               <span className={`block truncate ${classes.textoPequenoSuave}`}>{familia.nome}</span>
             </span>
           </div>
-          {familia.papel !== "leitor" && (
+          {pode(familia, "lancar", "comprar", "fixos") && (
             <button type="button" onClick={() => setFolhaAberta(true)} className={`${classes.botaoPrimario} h-12`}>
               <Icone nome="mais" />
               {textos.navegacao.novoLancamento}
@@ -95,15 +102,21 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             ))}
           </nav>
         </aside>
-        <div className="mx-auto w-full max-w-xl flex-1 pb-[calc(9.5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
+        <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
           <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-destaque text-texto-sobre-destaque md:hidden">
-                <Icone nome="carteira" tamanho={18} />
-              </span>
+              <img src="/caju-64.png" alt="" className="h-8 w-8 shrink-0 md:hidden" />
               <span className="truncate text-sm font-semibold">{familia.nome}</span>
             </span>
-            <SinoDeNotificacoes />
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {pode(familia, "lancar", "comprar", "fixos") && (
+                <button type="button" onClick={() => setFolhaAberta(true)} className="flex h-11 items-center gap-1 rounded-full bg-destaque px-3 text-sm font-bold text-texto-sobre-destaque md:hidden">
+                  <Icone nome="mais" tamanho={18} />
+                  {textos.navegacao.lancar}
+                </button>
+              )}
+              <SinoDeNotificacoes />
+            </div>
           </div>
           {usuario.data && usuario.data.responsavelDaRecuperacao === null && (
             <Link to="/configuracoes" className={`mx-4 mt-3 flex items-center gap-2 md:mx-8 ${classes.alertaDeAtencao}`}>
@@ -113,6 +126,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </Link>
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
+            {pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 md:mx-8"><DicaDaCaju /></div>}
             <Outlet />
           </div>
         </div>
@@ -144,25 +158,14 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             role="status"
             className="fixed inset-x-0 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[92%] max-w-xl items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie-alta p-3 text-sm shadow-lg md:bottom-6 md:left-64"
           >
-            <span>{aviso.comValor ? <ValorProtegido>{aviso.texto}</ValorProtegido> : aviso.texto}</span>
+            {aviso.reacao && !privado && modoCaju === "sempre" && <ExpressaoDaCaju pequena tipo={aviso.reacao} />}
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{aviso.comValor ? <ValorProtegido>{aviso.texto}</ValorProtegido> : aviso.texto}</span>
             {aviso.aoDesfazer && (
               <button type="button" disabled={desfazendo} onClick={desfazer} className={classes.linkDeAcao}>
                 <Icone nome="estornar" tamanho={16} />
                 {textos.geral.desfazer}
               </button>
             )}
-          </div>
-        )}
-        {familia.papel !== "leitor" && (
-          <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-xl justify-end px-4 md:hidden">
-            <button
-              type="button"
-              onClick={() => setFolhaAberta(true)}
-              className="pointer-events-auto flex h-14 items-center gap-2 rounded-full bg-destaque pl-4 pr-5 text-base font-semibold text-texto-sobre-destaque shadow-lg shadow-fundo-profundo/60"
-            >
-              <Icone nome="mais" tamanho={24} />
-              {textos.navegacao.lancar}
-            </button>
           </div>
         )}
         <nav

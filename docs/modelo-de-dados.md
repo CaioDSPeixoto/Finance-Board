@@ -1,5 +1,7 @@
 # Modelo de dados no Firestore
 
+> Algumas tabelas abaixo descrevem o modelo proposto. Para movimentações, conferência de faturas, histórico e restrições de restauração, veja a [estabilização](estabilizacao.md). Para campos vigentes, consulte os [tipos da API](../apps/api/src/dominio/tipos.ts).
+
 Decisão: o banco é o **Firebase (Firestore e Authentication) de um projeto próprio da v2**, acessado só pelo back-end. Os dados da v1 não são migrados. Este documento traduz o escopo (`produto.md`) e a experiência (`experiencia-de-uso.md`) para esse banco.
 As coleções de família, contas, categorias, lançamentos, pagamentos e histórico já existem no código (v2.0). O restante é desenho para as fases seguintes.
 
@@ -168,8 +170,8 @@ Raiz `convites/{codigo}` (o código, sem hífen, é o id do documento): `familia
 ### 4.0 Criptografia dos dados
 
 - Cada família tem uma chave própria (AES-256-GCM). Dentro de `familias/{id}` e das subcoleções, os campos `nome`, `titulo`, `titular`, `observacao`, `antes`, `depois`, `resultado` e todo campo terminado em `Centavos` são gravados cifrados (texto que começa com `cfr2.`), amarrados ao caminho do documento e ao nome do campo. Ficam abertos, porque as consultas filtram por eles ou não identificam a pessoa: ids, datas e competências, `tipo`, `quitado`, situações, parcelas, emissor e bandeira do cartão, dias de fechamento e vencimento, e no histórico `entidade`, `entidadeId`, `acao`, `por` e `em`. O tamanho do texto cifrado revela o tamanho do valor.
-- A cifra é feita por `apps/api/src/cifra/cifraNoFirestore.ts`, que intercepta as gravações e leituras do Firestore. Campo cifrado não aceita `FieldValue.increment`; somas usam `servicos/somasNaTransacao.ts`, que lê e grava dentro da transação.
-- Cada pessoa tem um par de chaves RSA em `usuarios/{uid}.chaves`. A parte privada fica trancada duas vezes com scrypt: pela senha e pelo nome da mãe ou do pai (`responsavelDaRecuperacao`), normalizado sem acento, sem maiúscula e sem espaço extra, com pelo menos nome e sobrenome. A trava da recuperação também usa `SEGREDO_DA_RECUPERACAO`, então só o banco não basta para testar nomes.
+- A cifra é feita por `apps/api/src/cifra/cifraNoFirestore.ts`, com funções explícitas de gravação e leitura de documentos financeiros. Campo cifrado não aceita `FieldValue.increment`; somas usam `servicos/somasNaTransacao.ts`, que lê e grava dentro da transação.
+- Cada pessoa tem um par de chaves RSA em `usuarios/{uid}.chaves`. A parte privada fica trancada duas vezes com scrypt: pela senha e pelo nome da mãe ou do pai (`responsavelDaRecuperacao`), normalizado sem acento, sem maiúscula e sem espaço extra, com pelo menos nome e sobrenome. A API exige também um link de uso único recebido por e-mail para concluir a recuperação. A trava da recuperação também usa `SEGREDO_DA_RECUPERACAO`, então só o banco não basta para testar nomes.
 - Trocar a senha grava antes a chave trancada pela senha nova em `chaves.pelaSenhaNova`, troca a senha no Firebase e só então promove para `chaves.pelaSenha`. O login tenta as duas, para uma falha no meio não separar a senha das chaves. Configurar a recuperação pede a senha atual.
 - `familias/{id}/membros/{uid}.chaveDaFamilia` guarda a chave da família trancada pela chave pública do membro. Quem entra por convite fica com `null` até algum membro com acesso abrir o app (a lista de famílias libera os pendentes).
 - No login, a chave privada é aberta com a senha e vai para o cookie `chaves`, cifrado com `SEGREDO_DAS_CHAVES_DA_SESSAO`. Cada requisição abre só as chaves das famílias que usa.

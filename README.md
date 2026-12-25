@@ -6,20 +6,18 @@ O código é de uso pessoal. Não há licença: todos os direitos ficam reservad
 
 ## Estado do projeto
 
-| Parte | Estado |
+Consulte o [histórico de entregas e decisões](docs/historico-de-entregas.md) e o [manual visual da Caju](docs/caju/README.md). Os registros descrevem o código local. A publicação e a instalação em aparelhos físicos ainda precisam de confirmação.
+
+| Área | Disponível |
 |---|---|
-| Login (e-mail e senha), sessão por cookie, sair e sair em todos os aparelhos | Pronto e testado contra o Firebase de desenvolvimento |
-| Famílias com papéis (dono, editor, leitor), contas bancárias com a conta Padrão em toda família, categorias | Pronto. Validado pelo teste de ponta a ponta da API (177 casos) contra o Firestore de desenvolvimento |
-| Lançamentos: criar, listar por mês, pagar (total ou parcial), estornar, adiar, editar, excluir | Pronto, mesma validação. A tela paga o valor total. O pagamento parcial só existe pela API por enquanto |
-| Telas: entrar, início com um único saldo e o resumo do mês (entradas, saídas, sobra e saldo previsto no fim do mês), lançamentos do mês, botão Lançar, Menu (Contas, Contas fixas, Família) | Compilam e geram build. Ainda não usadas em um navegador depois do redesenho. Textos e cores vêm de um lugar só (ver `docs/padronizacao-de-textos-e-cores.md`) |
-| Contas fixas e entradas fixas (Menu > Contas fixas, ou "Repete todo mês" ao lançar) | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
-| Famílias e convites (Menu > Família): trocar, criar e renomear família, membros, convite por link ou código (enviar, copiar e excluir), código digitado na tela de entrar, cadastro pelo convite | Pronto. Validado no teste de ponta a ponta contra o Firestore de desenvolvimento |
-| Atalhos | Planejado para completar a v2.0 |
-| Cartões (aba Cartões): cadastro com titular e limite, compra à vista ou em até 24 parcelas, fatura do mês, pagar a fatura toda ou só uma parte, estorno | Pronto na API e validado no teste de ponta a ponta. Telas compilam e geram build, ainda não usadas em navegador |
-| Metas (Menu > Metas): valor, prazo, conta da meta e plano do mês que se ajusta à folga; guardar total ou em parte | Pronto. Validado no teste de ponta a ponta |
-| Notificações (sino no topo): atrasos, vencimentos em até 3 dias e cartão com 80% ou mais do limite | Pronto. Só dentro do app |
-| Simulador, ordem de pagamento, investimentos, lembretes, aviso no celular com o app fechado | Planejados (ver `docs/produto.md`) |
-| Testes automatizados | Nenhum, por decisão do autor, por enquanto |
+| Acesso | Login, sessões, recuperação, famílias, convites e permissões por ação |
+| Dia a dia | Contas, categorias, lançamentos, recorrências, pagamentos totais e parciais, estornos, adiamento, histórico e lixeira de avulsos |
+| Crédito | Compras em até 24 parcelas, limite, faturas, pagamento, conferência e tetos mensais |
+| Planejamento | Metas, reservas, extratos, transferências, ajustes, projeção de 12 meses e avisos internos |
+| Dados | Exportação autorizada com senha e registro da operação, reconciliação offline |
+| Identidade | Caju, guia opcional, dicas contextuais, temas e ícones da PWA |
+
+Para propostas futuras, consulte o [plano de produto](docs/produto.md).
 
 ## Estrutura
 
@@ -31,6 +29,10 @@ docs/          Documentação de produto, experiência de uso, arquitetura e dad
 ```
 
 ## Documentação
+
+[Identidade visual e mascote Caju](docs/fase-3.md)
+
+Veja [Estabilização das fases 1.1 e 2.1](docs/estabilizacao.md) para o escopo atual, índices necessários e conferência local.
 
 | Documento | Para quê |
 |---|---|
@@ -46,7 +48,15 @@ docs/          Documentação de produto, experiência de uso, arquitetura e dad
 | `docs/legado-v1/especificacao-v1.md` | Como a v1 funcionava, com regras de cálculo |
 | `docs/legado-v1/ideias-e-melhorias.md` | Banco de ideias da análise e o destino de cada uma |
 
+## Estabilidade e ambiente isolado
+
+Veja [Fase 1](docs/fase-1.md) para iniciar com dados fictícios, conferir uma exportação offline e preparar o login por link necessário para a recuperação.
+
 ## Como rodar localmente
+
+Prefira os [emuladores locais](docs/fase-1.md) para preservar a cota gratuita. Não rode testes unitários nem use o banco hospedado para validações.
+
+### Configuração opcional com serviço hospedado
 
 Pré-requisitos: Node 24 e um projeto Firebase **de desenvolvimento** com Authentication (e-mail e senha) e Firestore criados. Nunca aponte o ambiente local para um projeto de produção.
 

@@ -1,3 +1,5 @@
+import { atualizarDocumento, gravarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import type { DocumentData, DocumentReference, DocumentSnapshot, Transaction } from "firebase-admin/firestore";
 
 type SomaPendente = { documento: DocumentSnapshot; deltas: Record<string, number>; dadosSeNaoExistir: DocumentData | null };
@@ -26,10 +28,11 @@ export async function lerParaSomar({ transacao, referencias }: { transacao: Tran
     },
     gravar: () => {
       for (const { documento, deltas, dadosSeNaoExistir } of pendentes.values()) {
-        const atuais = documento.data() ?? {};
+        const atuais = lerDocumento(documento) ?? {};
         const totais = Object.fromEntries(Object.entries(deltas).map(([campo, delta]) => [campo, ((atuais[campo] as number | undefined) ?? 0) + delta]));
-        if (documento.exists) transacao.update(documento.ref, totais);
-        else if (dadosSeNaoExistir) transacao.set(documento.ref, { ...dadosSeNaoExistir, ...totais });
+        if (Object.values(totais).some(total => !Number.isSafeInteger(total))) throw new Error("Soma monetária inválida.");
+        if (documento.exists) atualizarDocumento(transacao, documento.ref, totais);
+        else if (dadosSeNaoExistir) gravarDocumento(transacao, documento.ref, { ...dadosSeNaoExistir, ...totais });
         else throw new Error(`Documento não encontrado para somar: ${documento.ref.path}`);
       }
       pendentes.clear();

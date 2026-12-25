@@ -1,3 +1,4 @@
+import { PreferenciasDaCaju } from "../componentes/PreferenciasDaCaju";
 import { useState, type FormEvent } from "react";
 import {
   useConfigurarRecuperacao,
@@ -29,6 +30,7 @@ export function Configuracoes() {
   return (
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.configuracoes.titulo} />
+      <PreferenciasDaCaju />
       <Secao titulo={textos.configuracoes.conta}>
         <div className={`${classes.cartao} flex flex-col gap-1`}>
           <span className={classes.textoPequenoSuave}>{textos.configuracoes.email}</span>

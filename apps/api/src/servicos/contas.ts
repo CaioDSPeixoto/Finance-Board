@@ -1,3 +1,6 @@
+import { obterHojeNoFuso } from "../dominio/datas.ts";
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue } from "firebase-admin/firestore";
 import {
   ACOES_DO_HISTORICO_DA_CONTA,
@@ -25,8 +28,10 @@ export type ContaDto = {
   padrao: boolean;
 };
 
-const MAXIMO_DE_ESCRITAS_POR_LOTE = 400;
 const REFERENCIAS_DE_CONTA = [
+  { colecao: "ajustes", campo: "contaId" },
+  { colecao: "transferencias", campo: "origemId" },
+  { colecao: "transferencias", campo: "destinoId" },
   { colecao: "lancamentos", campo: "contaId" },
   { colecao: "pagamentos", campo: "contaId" },
   { colecao: "fixos", campo: "contaId" },
@@ -42,9 +47,9 @@ export async function listarContas({ familiaId, uid }: { familiaId: string; uid:
 export async function listarContasDaFamilia({ familiaId }: { familiaId: string }): Promise<ContaDto[]> {
   const snapshot = await obterBanco().collection(`familias/${familiaId}/contas`).get();
   const contas = snapshot.docs
-    .filter((documento) => documento.data().ativa === true)
+    .filter((documento) => lerDocumento(documento).ativa === true)
     .map((documento): ContaDto => {
-      const dados = documento.data();
+      const dados = lerDocumento(documento);
       const saldoInicialCentavos = dados.saldoInicialCentavos as number;
       return {
         id: documento.id,
@@ -76,17 +81,19 @@ export async function criarConta({
   saldoInicialCentavos: number;
   chaveDeIdempotencia: string | undefined;
 }): Promise<ContaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "contas" });
 
   const contaRef = obterBanco().collection(`familias/${familiaId}/contas`).doc();
+  if (tipo === "reserva") throw erroDeContaDeMeta();
   const dados = { nome, tipo, saldoInicialCentavos, efeitosAcumuladosCentavos: 0, ativa: true };
 
   return executarEmTransacao({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "conta", dados },
     acao: async (transacao) => {
-      transacao.set(contaRef, { ...dados, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+      gravarDocumento(transacao, contaRef, { ...dados, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.conta, entidadeId: contaRef.id, acao: ACOES_DO_HISTORICO_DA_CONTA.criada, antes: null, depois: dados });
       return { id: contaRef.id, nome, tipo, saldoInicialCentavos, saldoCentavos: saldoInicialCentavos, padrao: false };
     },
@@ -94,7 +101,7 @@ export async function criarConta({
 }
 
 export async function renomearConta({ familiaId, uid, contaId, nome }: { familiaId: string; uid: string; contaId: string; nome: string }): Promise<ContaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "renomear" });
   const banco = obterBanco();
   const contaRef = banco.doc(`familias/${familiaId}/contas/${contaId}`);
   await executarEmTransacao({
@@ -104,13 +111,13 @@ export async function renomearConta({ familiaId, uid, contaId, nome }: { familia
     acao: async (transacao) => {
       const conta = await transacao.get(contaRef);
       if (contaId === ID_DA_CONTA_PADRAO && !conta.exists) {
-        transacao.set(contaRef, { ...CONTA_PADRAO, nome, saldoInicialCentavos: 0, efeitosAcumuladosCentavos: 0, ativa: true, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+        gravarDocumento(transacao, contaRef, { ...CONTA_PADRAO, nome, saldoInicialCentavos: 0, efeitosAcumuladosCentavos: 0, ativa: true, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       } else {
-        if (conta.data()?.ativa !== true) throw erroDeContaNaoEncontrada();
-        if (conta.data()?.tipo === "reserva") throw erroDeContaDeMeta();
-        transacao.update(contaRef, { nome, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+        if (lerDocumento(conta)?.ativa !== true) throw erroDeContaNaoEncontrada();
+        if (lerDocumento(conta)?.tipo === "reserva") throw erroDeContaDeMeta();
+        atualizarDocumento(transacao, contaRef, { nome, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       }
-      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.conta, entidadeId: contaId, acao: ACOES_DO_HISTORICO_DA_CONTA.renomeada, antes: { nome: conta.data()?.nome ?? CONTA_PADRAO.nome }, depois: { nome } });
+      registrarHistorico({ transacao, familiaId, uid, entidade: ENTIDADES_DO_HISTORICO.conta, entidadeId: contaId, acao: ACOES_DO_HISTORICO_DA_CONTA.renomeada, antes: { nome: lerDocumento(conta)?.nome ?? CONTA_PADRAO.nome }, depois: { nome } });
       return null;
     },
   });
@@ -133,33 +140,40 @@ export async function excluirConta({ familiaId, uid, contaId, contaDestinoId }: 
   if (!metasDaConta.empty) throw erroDeContaDeMeta();
   const contaRef = banco.doc(`familias/${familiaId}/contas/${contaId}`);
   const destinoRef = banco.doc(`familias/${familiaId}/contas/${contaDestinoId}`);
-  const contaAtual = (await contaRef.get()).data();
-  const retomandoExclusaoInterrompida = contaAtual?.ativa === false && contaAtual.movidaPara === contaDestinoId;
-
-  if (!retomandoExclusaoInterrompida) await executarEmTransacao({
+  await executarEmTransacao({
     familiaId,
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const [conta, destino] = await Promise.all([transacao.get(contaRef), transacao.get(destinoRef)]);
-      if (conta.data()?.ativa !== true) throw erroDeContaNaoEncontrada();
+      const retomada = lerDocumento(conta)?.ativa === false && lerDocumento(conta)?.movidaPara === contaDestinoId;
+      if (!retomada && lerDocumento(conta)?.ativa !== true) throw erroDeContaNaoEncontrada();
+      if (lerDocumento(conta)?.tipo === "reserva" || lerDocumento(destino)?.tipo === "reserva") throw erroDeContaDeMeta();
       const destinoEhPadraoAindaNaoCriada = contaDestinoId === ID_DA_CONTA_PADRAO && !destino.exists;
-      if (!destinoEhPadraoAindaNaoCriada && destino.data()?.ativa !== true) {
+      if (!destinoEhPadraoAindaNaoCriada && lerDocumento(destino)?.ativa !== true) {
         throw new ErroDeNegocio({ codigo: "conta_de_destino_invalida", mensagem: "Escolha outra conta para receber os lançamentos.", status: 400 });
       }
-      const dados = conta.data() ?? {};
+      // O saldo e as referências mudam juntos, inclusive em uma repetição após falha.
+      const referencias = await Promise.all(REFERENCIAS_DE_CONTA.map(async ({ colecao, campo }) => {
+        const consulta = contaRef.parent.parent!.collection(colecao).where(campo, "==", contaId);
+        return { campo, documentos: (await transacao.get(consulta)).docs };
+      }));
+      for (const { campo, documentos } of referencias) {
+        for (const doc of documentos) atualizarDocumento(transacao, doc.ref, { [campo]: contaDestinoId });
+      }
+      const dados = lerDocumento(conta) ?? {};
       const saldoInicialCentavos = dados.saldoInicialCentavos as number;
       const efeitosCentavos = (dados.efeitosAcumuladosCentavos as number | undefined) ?? 0;
       if (destinoEhPadraoAindaNaoCriada) {
-        transacao.set(destinoRef, { ...CONTA_PADRAO, saldoInicialCentavos, efeitosAcumuladosCentavos: efeitosCentavos, ativa: true, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+        gravarDocumento(transacao, destinoRef, { ...CONTA_PADRAO, saldoInicialCentavos, efeitosAcumuladosCentavos: efeitosCentavos, ativa: true, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       } else {
-        const destinoAtual = destino.data() ?? {};
-        transacao.update(destinoRef, {
+        const destinoAtual = lerDocumento(destino) ?? {};
+        atualizarDocumento(transacao, destinoRef, {
           saldoInicialCentavos: (destinoAtual.saldoInicialCentavos as number) + saldoInicialCentavos,
           efeitosAcumuladosCentavos: ((destinoAtual.efeitosAcumuladosCentavos as number | undefined) ?? 0) + efeitosCentavos,
         });
       }
-      transacao.update(contaRef, {
+      atualizarDocumento(transacao, contaRef, {
         ativa: false,
         movidaPara: contaDestinoId,
         saldoInicialCentavos: 0,
@@ -181,40 +195,6 @@ export async function excluirConta({ familiaId, uid, contaId, contaDestinoId }: 
     },
   });
 
-  await moverReferencias({ familiaId, contaId, contaDestinoId });
-  await moverEfeitosQueChegaramDepois({ familiaId, uid, contaId, contaDestinoId });
-}
-
-async function moverReferencias({ familiaId, contaId, contaDestinoId }: { familiaId: string; contaId: string; contaDestinoId: string }): Promise<void> {
-  const banco = obterBanco();
-  for (const { colecao, campo } of REFERENCIAS_DE_CONTA) {
-    const documentos = await banco.collection(`familias/${familiaId}/${colecao}`).where(campo, "==", contaId).get();
-    for (let inicio = 0; inicio < documentos.docs.length; inicio += MAXIMO_DE_ESCRITAS_POR_LOTE) {
-      const lote = banco.batch();
-      for (const documento of documentos.docs.slice(inicio, inicio + MAXIMO_DE_ESCRITAS_POR_LOTE)) lote.update(documento.ref, { [campo]: contaDestinoId });
-      await lote.commit();
-    }
-  }
-}
-
-async function moverEfeitosQueChegaramDepois({ familiaId, uid, contaId, contaDestinoId }: { familiaId: string; uid: string; contaId: string; contaDestinoId: string }): Promise<void> {
-  const banco = obterBanco();
-  const contaRef = banco.doc(`familias/${familiaId}/contas/${contaId}`);
-  await executarEmTransacao({
-    familiaId,
-    uid,
-    chaveDeIdempotencia: undefined,
-    acao: async (transacao) => {
-      const destinoRef = banco.doc(`familias/${familiaId}/contas/${contaDestinoId}`);
-      const efeitosCentavos = ((await transacao.get(contaRef)).data()?.efeitosAcumuladosCentavos as number | undefined) ?? 0;
-      if (efeitosCentavos === 0) return null;
-      const somas = await lerParaSomar({ transacao, referencias: [destinoRef] });
-      somas.somar({ referencia: destinoRef, deltas: { efeitosAcumuladosCentavos: efeitosCentavos } });
-      somas.gravar();
-      transacao.update(contaRef, { efeitosAcumuladosCentavos: 0 });
-      return null;
-    },
-  });
 }
 
 function erroDeContaDeMeta(): ErroDeNegocio {
@@ -223,4 +203,32 @@ function erroDeContaDeMeta(): ErroDeNegocio {
 
 function erroDeContaNaoEncontrada(): ErroDeNegocio {
   return new ErroDeNegocio({ codigo: "conta_nao_encontrada", mensagem: "Conta não encontrada.", status: 404 });
+}
+
+export async function transferir(familiaId: string, uid: string, chaveDeIdempotencia: string,
+  dados: { origemId: string; destinoId: string; valorCentavos: number }) {
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "transferir" });
+  const familia = obterBanco().collection("familias").doc(familiaId);
+  const movimento = familia.collection("transferencias").doc();
+  const refs = [dados.origemId, dados.destinoId].map(id => familia.collection("contas").doc(id));
+  return executarEmTransacao({ familiaId, uid, chaveDeIdempotencia, pedido: { operacao: "transferir", dados },
+    acao: async transacao => {
+      const data = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(familia))?.fuso });
+      const contas = await Promise.all(refs.map(ref => transacao.get(ref)));
+      const [origem, destino] = contas.map(doc => lerDocumento(doc) ?? (doc.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined));
+      if (!origem?.ativa || !destino?.ativa || origem.tipo === "reserva" || destino.tipo === "reserva") {
+        throw new ErroDeNegocio({ codigo: "transferencia_invalida", status: 400, mensagem: "Escolha duas contas ativas fora das metas." });
+      }
+      const somas = await lerParaSomar({ transacao, referencias: refs });
+      refs.forEach((referencia, i) => somas.somar({ referencia,
+        deltas: { efeitosAcumuladosCentavos: i === 0 ? -dados.valorCentavos : dados.valorCentavos },
+        dadosSeNaoExistir: referencia.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined }));
+      somas.gravar();
+      const descricao = origem.nome + " → " + destino.nome;
+      gravarDocumento(transacao, movimento, { ...dados, data, criadoEm: FieldValue.serverTimestamp(), criadoPor: uid });
+      registrarHistorico({ transacao, familiaId, uid, entidade: "transferencia", entidadeId: movimento.id,
+        acao: "transferida", antes: null, depois: { ...dados, titulo: descricao } });
+      return { id: movimento.id };
+    }
+  });
 }

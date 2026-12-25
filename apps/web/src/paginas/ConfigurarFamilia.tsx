@@ -1,3 +1,4 @@
+import type { Permissao } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
 import {
@@ -24,9 +25,7 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 import { formatarDataEHora } from "../utilidades/datas";
 
-type PapelConvidavel = Convite["papel"];
 
-const PAPEIS_CONVIDAVEIS: readonly PapelConvidavel[] = ["editor", "leitor"];
 const TAMANHO_MAXIMO_DO_NOME_DA_FAMILIA = 60;
 
 export function ConfigurarFamilia() {
@@ -91,7 +90,7 @@ function Membros() {
       {membros.isError && <EstadoDeErro mensagem={membros.error.message} aoTentarDeNovo={() => void membros.refetch()} />}
       <ul className={classes.listaAgrupada}>
         {membros.data?.map((membro) => {
-          const podeMexer = (ehDono && membro.papel !== "dono") || membro.ehVoce;
+          const podeMexer = ehDono;
           const conteudo = (
             <>
               <IconeEmCirculo icone="familia" tom={membro.papel === "dono" ? "destaque" : "neutro"} tamanho="pequeno" />
@@ -135,7 +134,7 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   const remover = useRemoverMembro({ familiaId: familia.id });
   const [recebeNotificacoes, setRecebeNotificacoes] = useState(membro.recebeNotificacoes);
   const podeMudarPapel = familia.papel === "dono" && membro.papel !== "dono";
-  const [papel, setPapel] = useState<PapelConvidavel>(membro.papel === "leitor" ? "leitor" : "editor");
+  const [permissoes, setPermissoes] = useState<Permissao[]>(membro.permissoes ?? []);
   const [removendo, setRemovendo] = useState(false);
 
   if (removendo) {
@@ -169,14 +168,14 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
       titulo={membro.email || textos.geral.semEmail}
       texto={podeMudarPapel ? textos.familia.explicacaoDoPapel : textos.familia.explicacaoDasNotificacoes}
       rotuloDeConfirmar={podeMudarPapel ? textos.familia.salvarPapel : textos.geral.fechar}
-      aoConfirmar={() => (podeMudarPapel ? mudarPapel.mutate({ membroUid: membro.uid, papel }, { onSuccess: aoFechar }) : aoFechar())}
+      aoConfirmar={() => (podeMudarPapel ? mudarPapel.mutate({ membroUid: membro.uid, permissoes, papel: permissoes.length ? "editor" : "leitor" }, { onSuccess: aoFechar }) : aoFechar())}
       aoCancelar={aoFechar}
       ocupado={mudarPapel.isPending}
-      podeConfirmar={!podeMudarPapel || papel !== membro.papel}
+      podeConfirmar={!mudarNotificacoes.isPending}
       perigosa={false}
       erro={mudarPapel.error?.message ?? mudarNotificacoes.error?.message ?? null}
     >
-      {podeMudarPapel && <EscolhaDePapel papel={papel} aoMudar={setPapel} />}
+      {podeMudarPapel && <Permissoes valores={permissoes} mudar={setPermissoes} />}
       <label className="flex items-center justify-between gap-3">
         <span>{textos.familia.recebeNotificacoes}</span>
         <input
@@ -200,24 +199,16 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   );
 }
 
-function EscolhaDePapel({ papel, aoMudar }: { papel: PapelConvidavel; aoMudar: (papel: PapelConvidavel) => void }) {
-  const textos = useTextos();
-  return (
-    <div className="flex gap-2">
-      {PAPEIS_CONVIDAVEIS.map((opcao) => (
-        <button
-          key={opcao}
-          type="button"
-          onClick={() => aoMudar(opcao)}
-          aria-pressed={papel === opcao}
-          className={`flex-1 rounded-xl border p-2 text-sm ${papel === opcao ? classes.chipAtivo : classes.chipInativo}`}
-        >
-          <span className="block font-semibold">{textos.papeis[opcao]}</span>
-          <span className="block text-xs">{textos.papeis.descricoes[opcao]}</span>
-        </button>
-      ))}
-    </div>
-  );
+function Permissoes({ valores, mudar }: { valores: Permissao[]; mudar: (p: Permissao[]) => void }) {
+  const { permissoes } = useTextos();
+  return <div className="divide-y divide-borda">
+    {(Object.keys(permissoes) as Permissao[]).map(p => (
+      <label key={p} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+        {permissoes[p]}
+        <input type="checkbox" checked={valores.includes(p)} onChange={e => mudar(e.target.checked ? [...valores,p] : valores.filter(v => v !== p))} />
+      </label>
+    ))}
+  </div>;
 }
 
 function Convites() {
@@ -225,7 +216,7 @@ function Convites() {
   const { familia, mostrarAviso } = useFamiliaAtual();
   const convites = useConvites({ familiaId: familia.id, ativo: true });
   const gerar = useGerarConvite({ familiaId: familia.id });
-  const [papel, setPapel] = useState<PapelConvidavel>("editor");
+  const [permissoes, setPermissoes] = useState<Permissao[]>([]);
   const [recebeNotificacoes, setRecebeNotificacoes] = useState(true);
   const [codigoNovo, setCodigoNovo] = useState<string | null>(null);
   const lista = [...(convites.data ?? [])].sort((a, b) => Number(b.codigo === codigoNovo) - Number(a.codigo === codigoNovo));
@@ -234,7 +225,7 @@ function Convites() {
     <section className="flex flex-col gap-3">
       <h2 className={classes.tituloDaSecaoSemMargem}>{textos.familia.convidarAlguem}</h2>
       <p className={classes.textoSuave}>{textos.familia.explicacaoDoConvite}</p>
-      <EscolhaDePapel papel={papel} aoMudar={setPapel} />
+      <Permissoes valores={permissoes} mudar={setPermissoes} />
       <label className="flex items-center justify-between gap-3">
         <span>{textos.familia.recebeNotificacoes}</span>
         <input type="checkbox" checked={recebeNotificacoes} onChange={(evento) => setRecebeNotificacoes(evento.target.checked)} />
@@ -243,7 +234,7 @@ function Convites() {
         type="button"
         disabled={gerar.isPending}
         onClick={() =>
-          gerar.mutate({ papel, recebeNotificacoes }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
+          gerar.mutate({ permissoes, papel: permissoes.length ? "editor" : "leitor", recebeNotificacoes }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
         }
         className={`${classes.botaoPrimario} h-12`}
       >

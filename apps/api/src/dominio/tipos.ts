@@ -28,13 +28,13 @@ export const ACOES_DO_HISTORICO_DA_META = {
 export const TAMANHO_MINIMO_DA_SENHA = 8;
 export const TEMAS_DO_APP = ["escuro", "escuroAzulado", "claro", "altoContraste"] as const;
 export type TemaDoApp = (typeof TEMAS_DO_APP)[number];
-export const CORES_DE_DESTAQUE = ["azul", "verde", "roxo", "laranja", "rosa"] as const;
+export const CORES_DE_DESTAQUE = ["menta", "azul", "verde", "roxo", "laranja", "rosa"] as const;
 export type CorDeDestaque = (typeof CORES_DE_DESTAQUE)[number];
 export const TAMANHOS_DA_FONTE = ["pequena", "normal", "grande", "muitoGrande"] as const;
 export type TamanhoDaFonte = (typeof TAMANHOS_DA_FONTE)[number];
 export const PREFERENCIAS_PADRAO = {
   tema: "escuro",
-  corDeDestaque: "azul",
+  corDeDestaque: "menta",
   tamanhoDaFonte: "normal",
   ocultarValores: false,
   reduzirAnimacoes: false,
@@ -90,6 +90,7 @@ export const TIPOS_DE_NOTIFICACAO = {
   faturaVencendo: "faturaVencendo",
   faturaAtrasada: "faturaAtrasada",
   limiteAlto: "limiteAlto",
+  tetoMensal: "tetoMensal",
   lancamentoAdiado: "lancamentoAdiado",
   lancamentoExcluido: "lancamentoExcluido",
 } as const;
@@ -104,3 +105,6 @@ export const SITUACOES_DA_FATURA = { aberta: "aberta", fechada: "fechada", venci
 export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[keyof typeof SITUACOES_DA_FATURA];
 export const MODOS_DE_PAGAMENTO_DA_FATURA = { total: "total", parcial: "parcial" } as const;
 export type ModoDePagamentoDaFatura = (typeof MODOS_DE_PAGAMENTO_DA_FATURA)[keyof typeof MODOS_DE_PAGAMENTO_DA_FATURA];
+
+export const PERMISSOES = ["resgatar","ajustar","estornarTransferencia","restaurar","conferir","tetos","transferir","lancar","editar","pagar","estornar","contas","renomear","fixos","editarFixos","cartoes","editarCartoes","comprar","faturas","estornarFatura","metas","editarMetas","exportar"] as const;
+export type Permissao = typeof PERMISSOES[number];

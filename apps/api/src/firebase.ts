@@ -1,7 +1,6 @@
 import { cert, getApps, initializeApp, type App, type ServiceAccount } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
-import { instalarCifraNoFirestore } from "./cifra/cifraNoFirestore.ts";
 import { obterConfiguracao } from "./configuracao.ts";
 import { ErroDeConfiguracao } from "./erros.ts";
 
@@ -22,6 +21,15 @@ function obterAplicativo(): App {
   if (existente) return existente;
 
   const configuracao = obterConfiguracao();
+  const auth = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const firestore = process.env.FIRESTORE_EMULATOR_HOST;
+  if (auth || firestore || configuracao.projetoFirebaseEsperado.startsWith("demo-")) {
+    if (configuracao.ambiente !== "desenvolvimento" || configuracao.projetoFirebaseEsperado !== "demo-finance-board" ||
+        auth !== "127.0.0.1:9099" || firestore !== "127.0.0.1:8080") {
+      throw new ErroDeConfiguracao("Os dois emuladores locais são obrigatórios no projeto de demonstração.");
+    }
+    return initializeApp({ projectId: "demo-finance-board" });
+  }
   const conta = obterContaDeServico({ base64: configuracao.contaDeServicoBase64 });
   if (conta.project_id !== configuracao.projetoFirebaseEsperado) {
     throw new ErroDeConfiguracao(
@@ -29,7 +37,6 @@ function obterAplicativo(): App {
     );
   }
 
-  instalarCifraNoFirestore();
   return initializeApp({ credential: cert(conta as ServiceAccount) });
 }
 

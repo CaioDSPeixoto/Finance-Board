@@ -5,7 +5,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { BarraDeProgresso } from "./Visual";
 import { ValorProtegido } from "./ValorProtegido";
 
-const PERCENTUAL_DE_ATENCAO_DO_LIMITE = 0.8;
+export const PERCENTUAL_DE_ATENCAO_DO_LIMITE = 0.8;
 
 export function BarraDeLimite({ cartao }: { cartao: Cartao }) {
   const textos = useTextos();

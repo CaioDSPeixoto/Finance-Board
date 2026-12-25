@@ -1,3 +1,5 @@
+import { AcoesDoLancamento } from "./AcoesDoLancamento";
+import { pode } from "../api/financeiro";
 import { useRef, useState } from "react";
 import {
   useAdiarLancamento,
@@ -26,7 +28,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const excluir = useExcluirLancamento({ familiaId: familia.id });
   const [aberta, setAberta] = useState(false);
   const chaveDoPagamento = useRef(crypto.randomUUID());
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "pagar", "editar", "estornar", "editarMetas");
   const [confirmandoValor, setConfirmandoValor] = useState(false);
   const [valorReal, setValorReal] = useState(lancamento.valorCentavos);
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
@@ -114,7 +116,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       </button>
       {aberta && podeEscrever && (
         <div className={`flex flex-wrap items-center gap-2 ${classes.painelInterno}`}>
-          {!lancamento.quitado && confirmandoValor && (
+          {!ehMeta && !lancamento.noCreditoCentavos && <AcoesDoLancamento key={lancamento.id + "-" + lancamento.pagoCentavos} item={lancamento} categorias={categorias} fechar={() => setAberta(false)} />}
+          {lancamento.noCreditoCentavos > 0 && <span className={classes.textoSuave}>{textos.operacoes.pagoCredito}</span>}
+          {pode(familia,"pagar") && !lancamento.quitado && confirmandoValor && (
             <span className="flex w-full items-center gap-2">
               <span className={classes.textoSuave}>{textos.linha.valorReal}</span>
               <span className="flex-1">
@@ -122,7 +126,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </span>
             </span>
           )}
-          {!lancamento.quitado && ehMeta && guardando && (
+          {pode(familia,"pagar") && !lancamento.quitado && ehMeta && guardando && (
             <span className="flex w-full items-center gap-2">
               <span className={classes.textoSuave}>{textos.metas.quantoGuardou}</span>
               <span className="flex-1">
@@ -130,7 +134,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </span>
             </span>
           )}
-          {!lancamento.quitado && ehMeta && (
+          {pode(familia,"pagar") && !lancamento.quitado && ehMeta && (
             <button
               type="button"
               disabled={ocupado || (guardando && (valorGuardado <= 0 || valorGuardado > lancamento.abertoCentavos))}
@@ -146,7 +150,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.geral.cancelar}
             </button>
           )}
-          {!lancamento.quitado && !ehMeta && (
+          {pode(familia,"pagar") && !lancamento.quitado && !ehMeta && (
             <button
               type="button"
               disabled={ocupado || (confirmandoValor && valorReal <= 0)}
@@ -162,7 +166,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.geral.cancelar}
             </button>
           )}
-          {lancamento.pagoCentavos > 0 && (
+          {pode(familia,"estornar") && !lancamento.noCreditoCentavos && lancamento.pagoCentavos > 0 && (
             <button
               type="button"
               disabled={ocupado}
@@ -178,7 +182,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.linha.estornar}
             </button>
           )}
-          {!lancamento.quitado && !ehMeta && (
+          {pode(familia,"editar") && !lancamento.quitado && !ehMeta && (
             <span className="flex items-center gap-2">
               <input
                 type="date"
@@ -198,7 +202,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </button>
             </span>
           )}
-          {(ehMeta ? podeEscrever : familia.papel === "dono") && lancamento.pagoCentavos === 0 && (
+          {(ehMeta ? pode(familia,"editarMetas") : familia.papel === "dono") && lancamento.pagoCentavos === 0 && (
             <button
               type="button"
               disabled={ocupado}

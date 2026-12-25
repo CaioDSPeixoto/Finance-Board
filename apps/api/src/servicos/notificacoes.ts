@@ -1,9 +1,10 @@
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { ehFaturaAPagar } from "../dominio/cartoes.ts";
 import { obterHojeNoFuso, somarDias } from "../dominio/datas.ts";
 import { ACOES_DO_HISTORICO_DO_LANCAMENTO, ENTIDADES_DO_HISTORICO, PAPEIS_QUE_LEEM, TIPOS_DE_NOTIFICACAO, type TipoDeNotificacao } from "../dominio/tipos.ts";
 import { Timestamp, type DocumentData } from "firebase-admin/firestore";
 import { obterBanco } from "../firebase.ts";
-import { listarCartoes, listarFaturasPorVencimento } from "./cartoes.ts";
+import { lerCartoesComFaturas } from "./cartoes.ts";
 import { listarLancamentosPorVencimento } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
@@ -20,7 +21,6 @@ export type NotificacaoDto = {
 };
 
 const DIAS_DE_ANTECEDENCIA_DO_AVISO = 3;
-const DIAS_PARA_TRAS_DOS_ATRASADOS = 365;
 const PERCENTUAL_DE_ALERTA_DO_LIMITE = 80;
 const DIAS_QUE_O_AVISO_DE_ACAO_FICA = 7;
 const MILISSEGUNDOS_POR_DIA = 24 * 60 * 60 * 1000;
@@ -35,17 +35,17 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
     obterBanco().doc(`familias/${familiaId}`).get(),
     obterBanco().doc(`familias/${familiaId}/membros/${uid}`).get(),
   ]);
-  if (membro.data()?.recebeNotificacoes === false) return [];
-  const hoje = obterHojeNoFuso({ fuso: familia.data()?.fuso });
-  const inicio = somarDias({ data: hoje, dias: -DIAS_PARA_TRAS_DOS_ATRASADOS });
+  if (lerDocumento(membro)?.recebeNotificacoes === false) return [];
+  const hoje = obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
   const limiteDoAviso = somarDias({ data: hoje, dias: DIAS_DE_ANTECEDENCIA_DO_AVISO });
-  const [lancamentos, faturas, cartoes, categorias] = await Promise.all([
-    listarLancamentosPorVencimento({ familiaId, inicio, fim: limiteDoAviso }),
-    listarFaturasPorVencimento({ familiaId, inicio, fim: limiteDoAviso, hoje }),
-    listarCartoes({ familiaId, uid }),
+  const [lancamentos, painel, categorias, tetos] = await Promise.all([
+    listarLancamentosPorVencimento({ familiaId, inicio: hoje, fim: limiteDoAviso, incluirAtrasados: true, somenteAbertos: true }),
+    lerCartoesComFaturas({ familiaId, hoje }),
     obterBanco().collection(`familias/${familiaId}/categorias`).get(),
+    obterBanco().collection("familias/" + familiaId + "/tetos").get(),
   ]);
-  const nomesDasCategorias = new Map(categorias.docs.map((categoria) => [categoria.id, categoria.data().nome as string]));
+  const { cartoes, faturas } = painel;
+  const nomesDasCategorias = new Map(categorias.docs.map((categoria) => [categoria.id, lerDocumento(categoria).nome as string]));
   const notificacoesDeAcoes = await listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias });
 
   const notificacoesDeContas = lancamentos
@@ -65,7 +65,7 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
     );
 
   const notificacoesDeFaturas = faturas
-    .filter((fatura) => ehFaturaAPagar({ abertoCentavos: fatura.abertoCentavos, fechamento: fatura.fechamento, hoje }))
+    .filter((fatura) => fatura.vencimento <= limiteDoAviso && ehFaturaAPagar({ abertoCentavos: fatura.abertoCentavos, fechamento: fatura.fechamento, hoje }))
     .map((fatura): NotificacaoDto => {
       const tipo = fatura.vencimento < hoje ? TIPOS_DE_NOTIFICACAO.faturaAtrasada : TIPOS_DE_NOTIFICACAO.faturaVencendo;
       return {
@@ -98,16 +98,26 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
       };
     });
 
+  const mes = hoje.slice(0,7);
+  const alertas = tetos.docs.flatMap((doc): NotificacaoDto[] => {
+    const d = lerDocumento(doc);
+    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos : 0),0);
+    if (!d.valorCentavos || usado * 100 < d.valorCentavos * d.alerta) return [];
+    return [{ id: "tetoMensal:" + doc.id + ":" + mes + ":" + d.alerta, tipo: "tetoMensal",
+      titulo: cartoes.find(c => c.id === d.cartaoId)?.nome ?? "", valorCentavos: usado,
+      data: hoje, lancamentoId: null, cartaoId: d.cartaoId, mes: null, percentualDoLimite: Math.round(100 * usado / d.valorCentavos) }];
+  });
   const prioridade: Record<TipoDeNotificacao, number> = {
     [TIPOS_DE_NOTIFICACAO.contaAtrasada]: 0,
     [TIPOS_DE_NOTIFICACAO.faturaAtrasada]: 0,
+    [TIPOS_DE_NOTIFICACAO.tetoMensal]: 1,
     [TIPOS_DE_NOTIFICACAO.limiteAlto]: 1,
     [TIPOS_DE_NOTIFICACAO.contaVencendo]: 2,
     [TIPOS_DE_NOTIFICACAO.faturaVencendo]: 2,
     [TIPOS_DE_NOTIFICACAO.lancamentoAdiado]: 3,
     [TIPOS_DE_NOTIFICACAO.lancamentoExcluido]: 3,
   };
-  return [...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...notificacoesDeAcoes].sort(
+  return [...alertas, ...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...notificacoesDeAcoes].sort(
     (a, b) => prioridade[a.tipo] - prioridade[b.tipo] || a.data.localeCompare(b.data),
   );
 }
@@ -115,16 +125,16 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
 async function listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias }: { familiaId: string; nomesDasCategorias: Map<string, string> }): Promise<NotificacaoDto[]> {
   const banco = obterBanco();
   const desde = Timestamp.fromMillis(Date.now() - DIAS_QUE_O_AVISO_DE_ACAO_FICA * MILISSEGUNDOS_POR_DIA);
-  const historico = await banco.collection(`familias/${familiaId}/historico`).where("em", ">=", desde).get();
-  const acoes = historico.docs.filter((registro) => registro.data().entidade === ENTIDADES_DO_HISTORICO.lancamento && Object.hasOwn(ACOES_QUE_AVISAM, registro.data().acao));
+  const historico = await banco.collection(`familias/${familiaId}/historico`).where("acao","in",Object.keys(ACOES_QUE_AVISAM)).where("em", ">=", desde).get();
+  const acoes = historico.docs.filter((registro) => lerDocumento(registro).entidade === ENTIDADES_DO_HISTORICO.lancamento && Object.hasOwn(ACOES_QUE_AVISAM, lerDocumento(registro).acao));
   if (acoes.length === 0) return [];
-  const lancamentos = await banco.getAll(...acoes.map((registro) => banco.doc(`familias/${familiaId}/lancamentos/${registro.data().entidadeId}`)));
-  const lancamentoPorId = new Map(lancamentos.map((lancamento) => [lancamento.id, lancamento.data()]));
+  const lancamentos = await banco.getAll(...acoes.map((registro) => banco.doc(`familias/${familiaId}/lancamentos/${lerDocumento(registro).entidadeId}`)));
+  const lancamentoPorId = new Map(lancamentos.map((lancamento) => [lancamento.id, lerDocumento(lancamento)]));
   return acoes.flatMap((registro): NotificacaoDto[] => {
-    const dadosDoRegistro = registro.data();
+    const dadosDoRegistro = lerDocumento(registro);
     const lancamento: DocumentData | undefined = lancamentoPorId.get(dadosDoRegistro.entidadeId);
     const tipo = ACOES_QUE_AVISAM[dadosDoRegistro.acao];
-    if (!lancamento || lancamento.cartaoId || !tipo) return [];
+    if (!lancamento || lancamento.cartaoId || !tipo || (tipo === TIPOS_DE_NOTIFICACAO.lancamentoExcluido && !lancamento.excluidoEm)) return [];
     return [
       {
         id: `${tipo}:${registro.id}`,
@@ -132,7 +142,7 @@ async function listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias }: { fa
         titulo: lancamento.titulo ?? nomesDasCategorias.get(lancamento.categoriaId) ?? "",
         valorCentavos: lancamento.valorCentavos,
         data: tipo === TIPOS_DE_NOTIFICACAO.lancamentoAdiado ? dadosDoRegistro.depois.vencimento : lancamento.vencimento,
-        lancamentoId: registro.data().entidadeId,
+        lancamentoId: lerDocumento(registro).entidadeId,
         cartaoId: null,
         mes: null,
         percentualDoLimite: null,

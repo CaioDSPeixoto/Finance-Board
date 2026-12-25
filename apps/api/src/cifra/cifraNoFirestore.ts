@@ -1,40 +1,48 @@
-import { DocumentSnapshot, FieldValue, WriteBatch, type DocumentData, type DocumentReference } from "firebase-admin/firestore";
-import { obterChaveDaFamilia } from "./chavesDaRequisicao.ts";
+import { type QueryDocumentSnapshot, type DocumentSnapshot, FieldValue, type SetOptions, type DocumentData, type DocumentReference } from "firebase-admin/firestore";
+import { contarLeitura, obterChaveDaFamilia } from "./chavesDaRequisicao.ts";
 import { erroDeAcessoPendente } from "./errosDasChaves.ts";
 import { cifrarValor, decifrarValor, ehValorCifrado } from "./criptografia.ts";
 
-const CAMPOS_CIFRADOS = new Set(["nome", "titulo", "titular", "observacao", "antes", "depois", "resultado"]);
+const CAMPOS_CIFRADOS = new Set(["motivo", "nome", "titulo", "titular", "observacao", "antes", "depois", "resultado", "assinatura"]);
 const SUFIXO_DE_VALOR_EM_DINHEIRO = "Centavos";
 const CAMINHO_DA_FAMILIA = /^familias\/([^/]+)(\/|$)/;
-const lerDadosSemDecifrar = DocumentSnapshot.prototype.data;
+// Leitura explícita também para snapshots de consultas e transações.
+export function lerDocumento(doc: QueryDocumentSnapshot): DocumentData;
+export function lerDocumento(doc: DocumentSnapshot | undefined | null): DocumentData | undefined;
+export function lerDocumento(doc: DocumentSnapshot | undefined | null): DocumentData | undefined {
+  if (!doc) return;
+  contarLeitura(doc);
+  const dados = doc.data();
+  const caminho = doc.ref.path;
+  const familiaId = extrairFamiliaId({ caminho });
+  return dados && familiaId ? decifrarDocumento({ dados, familiaId, caminho }) : dados;
+}
 
-let instalada = false;
+// Cifra antes de entregar os dados ao SDK, sem modificar protótipos globais.
+function preparar(ref: DocumentReference, dados: DocumentData) {
+  const familiaId = extrairFamiliaId({ caminho: ref.path });
+  return familiaId ? cifrarDocumento({ dados, familiaId, caminho: ref.path }) : dados;
+}
 
-/** Cifra os campos sensíveis de tudo o que é gravado dentro de uma família e decifra na leitura. */
-export function instalarCifraNoFirestore(): void {
-  if (instalada) return;
-  instalada = true;
-  DocumentSnapshot.prototype.data = function (this: DocumentSnapshot) {
-    const dados = lerDadosSemDecifrar.call(this);
-    const familiaId = extrairFamiliaId({ caminho: this.ref.path });
-    return dados && familiaId ? decifrarDocumento({ dados, familiaId, caminho: this.ref.path }) : dados;
-  } as typeof lerDadosSemDecifrar;
+interface Escrita {
+  set(ref: DocumentReference, dados: DocumentData): unknown;
+  set(ref: DocumentReference, dados: DocumentData, opcoes: SetOptions): unknown;
+  update(ref: DocumentReference, dados: DocumentData): unknown;
+}
 
-  const prototipo = WriteBatch.prototype as unknown as Record<"create" | "set" | "update", (referencia: DocumentReference, dados: unknown, ...resto: unknown[]) => WriteBatch>;
-  for (const metodo of ["create", "set", "update"] as const) {
-    const original = prototipo[metodo];
-    prototipo[metodo] = function (this: WriteBatch, referencia: DocumentReference, dados: unknown, ...resto: unknown[]) {
-      const familiaId = extrairFamiliaId({ caminho: referencia.path });
-      if (!familiaId) return original.call(this, referencia, dados, ...resto);
-      if (!dados || typeof dados !== "object") throw new Error(`Gravação sem objeto dentro de uma família: ${referencia.path}`);
-      return original.call(this, referencia, cifrarDocumento({ dados: dados as DocumentData, familiaId, caminho: referencia.path }), ...resto);
-    };
-  }
+export function gravarDocumento(escrita: Escrita, ref: DocumentReference, dados: DocumentData, opcoes?: SetOptions) {
+  const campos = preparar(ref, dados);
+  if (opcoes) escrita.set(ref, campos, opcoes);
+  else escrita.set(ref, campos);
+}
+
+export function atualizarDocumento(escrita: Escrita, ref: DocumentReference, dados: DocumentData) {
+  escrita.update(ref, preparar(ref, dados));
 }
 
 /** Lê só os campos abertos, para quando a pessoa ainda não tem a chave da família. */
 export function lerCamposAbertos({ documento }: { documento: DocumentSnapshot }): DocumentData | undefined {
-  const dados = lerDadosSemDecifrar.call(documento);
+  const dados = documento.data();
   if (!dados) return dados;
   return Object.fromEntries(Object.entries(dados).filter(([, valor]) => !ehValorCifrado(valor)));
 }
@@ -52,6 +60,7 @@ function cifrarDocumento({ dados, familiaId, caminho }: { dados: DocumentData; f
         if (valor.isEqual(FieldValue.delete())) return [campo, valor];
         throw new Error(`Operação do Firestore em campo cifrado: ${campo}`);
       }
+      if (campo.endsWith("Centavos") && !Number.isSafeInteger(valor)) throw new Error("Valor monetário inválido na gravação.");
       return [campo, cifrarValor({ chave, valor, contexto: `${caminho}|${campo}` })];
     }),
   );
@@ -60,11 +69,30 @@ function cifrarDocumento({ dados, familiaId, caminho }: { dados: DocumentData; f
 function decifrarDocumento({ dados, familiaId, caminho }: { dados: DocumentData; familiaId: string; caminho: string }): DocumentData {
   const campos = Object.entries(dados);
   const ehCifradoNoLugarCerto = ([campo, valor]: [string, unknown]) => ehCampoCifrado({ campo }) && ehValorCifrado(valor);
-  if (!campos.some(ehCifradoNoLugarCerto)) return dados;
-  const chave = exigirChave({ familiaId });
-  return Object.fromEntries(
-    campos.map(([campo, valor]) => [campo, ehCifradoNoLugarCerto([campo, valor]) ? decifrarValor({ chave, valor: valor as string, contexto: `${caminho}|${campo}` }) : valor]),
-  );
+  const chave = campos.some(ehCifradoNoLugarCerto) ? exigirChave({ familiaId }) : undefined;
+  const obrigatorios: Record<string, string[]> = {
+    transferencias: ["valorCentavos"], ajustes: ["saldoCentavos", "efeitoNoSaldoCentavos"],
+    tetos: ["valorCentavos"], conferencias: ["totalCentavos", "valorCentavos", "diferencaCentavos"],
+    contas: ["saldoInicialCentavos"], lancamentos: ["valorCentavos", "pagoCentavos"],
+    pagamentos: ["valorCentavos", "efeitoNoSaldoCentavos"], faturas: ["totalCentavos"],
+    cartoes: ["limiteCentavos"], metas: ["valorAlvoCentavos"], fixos: ["valorCentavos"],
+  };
+  const colecao = caminho.split("/")[2] ?? "";
+  for (const campo of obrigatorios[colecao] ?? []) {
+    if (dados[campo] == null) throw new Error("Registro financeiro incompleto.");
+  }
+  return Object.fromEntries(campos.map(([campo, valor]) => {
+    if (!ehCampoCifrado({ campo })) return [campo, valor];
+    // Recupera documentos gravados com mais de uma camada pelo interceptor.
+    let aberto: unknown = valor;
+    while (chave && ehValorCifrado(aberto) && /^cfr2\.[A-Za-z0-9_-]{39,}$/.test(aberto)) {
+      aberto = decifrarValor({ chave, valor: aberto, contexto: caminho + "|" + campo });
+    }
+    if (campo.endsWith("Centavos") && aberto != null && !Number.isSafeInteger(aberto)) {
+      throw new Error("Valor monetário inválido ao ler o documento.");
+    }
+    return [campo, aberto];
+  }));
 }
 
 function ehCampoCifrado({ campo }: { campo: string }): boolean {

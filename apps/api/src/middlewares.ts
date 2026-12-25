@@ -1,17 +1,18 @@
+import { routePath } from "hono/route";
 import { isIP } from "node:net";
 import type { MiddlewareHandler } from "hono";
 import { validarSessao, type UsuarioDaSessao } from "./autenticacao.ts";
 import { obterConfiguracao } from "./configuracao.ts";
 import { ErroDeNegocio } from "./erros.ts";
 import { obterCookieDasChaves, obterCookieDeSessao } from "./sessao.ts";
-import { executarComChaves } from "./cifra/chavesDaRequisicao.ts";
+import { executarComChaves, leiturasEstimadas } from "./cifra/chavesDaRequisicao.ts";
 import { decifrarChavePrivadaDaSessao } from "./cifra/criptografia.ts";
 import { erroDeChavesAusentes } from "./cifra/errosDasChaves.ts";
 
 export type AmbienteDaRequisicao = { Variables: { usuario: UsuarioDaSessao } };
 
 const METODOS_DE_ESCRITA = new Set(["POST", "PUT", "PATCH", "DELETE"]);
-const ROTAS_PUBLICAS = new Set(["/api/saude", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/auth/recuperar"]);
+const ROTAS_PUBLICAS = new Set(["/api/saude", "/api/auth/entrar", "/api/auth/sair", "/api/auth/cadastrar", "/api/auth/recuperar", "/api/auth/solicitar-recuperacao"]);
 const CONSULTA_PUBLICA_DE_CONVITE = /^\/api\/convites\/[A-Za-z0-9-]+$/;
 
 const CABECALHOS_DA_ORIGEM = ["x-vercel-forwarded-for", "x-forwarded-for", "x-real-ip"] as const;
@@ -56,7 +57,13 @@ export const exigirSessaoExcetoRotasPublicas: MiddlewareHandler<AmbienteDaRequis
     : null;
   if (!chavePrivada) throw erroDeChavesAusentes();
   contexto.set("usuario", usuario);
-  await executarComChaves({ chavePrivada, acao: proximo });
+  await executarComChaves({ chavePrivada, acao: async () => {
+    await proximo();
+    contexto.header("X-Documentos-Estimados", String(leiturasEstimadas()));
+    if (process.env.MONITORAR_LEITURAS === "1") console.info(JSON.stringify({
+      rota: routePath(contexto), metodo: contexto.req.method, documentosProcessados: leiturasEstimadas()
+    }));
+  } });
 };
 
 function normalizarEndereco({ endereco }: { endereco: string }): string {

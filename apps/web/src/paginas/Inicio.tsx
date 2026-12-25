@@ -1,3 +1,5 @@
+import { DicaDaCaju } from "../componentes/Caju";
+import { Planejamento } from "../componentes/Planejamento";
 import { Link } from "react-router";
 import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
 import { usePreferencias, useSalvarPreferencias } from "../api/usuario";
@@ -26,23 +28,25 @@ export function Inicio() {
       </header>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
-      {resumo.data && (
+      {resumo.data && !resumo.isError && (
         <>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-4 min-[1050px]:grid-cols-2">
             <Link to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
               <span className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-sm font-medium text-texto-suave">
                   <Icone nome="carteira" tamanho={18} />
-                  {textos.inicio.saldo}
+                  {textos.operacoes.livre}
                 </span>
                 <span className="flex items-center gap-1 text-sm font-medium text-destaque-claro">
                   {textos.inicio.verContas}
                   <Icone nome="seguir" tamanho={16} />
                 </span>
               </span>
-              <span className={`block ${classes.valorGrande} ${resumo.data.saldoTotalCentavos < 0 ? classes.valorDeFalta : ""}`}>
-                <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido>
+              <span className={`block ${classes.valorGrande} ${resumo.data.saldoDisponivelCentavos < 0 ? classes.valorDeFalta : ""}`}>
+                <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
               </span>
+              <span className={classes.textoSuave}>{textos.operacoes.reservado} <ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></span>
+              <span className={classes.textoSuave}>{textos.contas.saldoTotal} <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></span>
               <span className={`mt-auto flex items-center justify-between gap-3 border-t border-borda pt-3 ${classes.textoSuave}`}>
                 <span>{textos.inicio.saldoPrevisto}</span>
                 <span className={`font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
@@ -50,6 +54,7 @@ export function Inicio() {
                 </span>
               </span>
             </Link>
+            <div className="min-[1050px]:order-last min-[1050px]:col-span-2"><DicaDaCaju resumo={resumo.data} /></div>
             <ResumoDoMes mes={resumo.data.mes} />
           </div>
           <section aria-label={textos.inicio.indicadores} className="grid gap-2 sm:grid-cols-3 md:gap-3">
@@ -63,6 +68,7 @@ export function Inicio() {
             <Indicador icone="saida" rotulo={textos.inicio.aPagarEm7Dias} valor={formatarCentavos(resumo.data.aPagarNosProximosDiasCentavos)} tom="aviso" />
             <Indicador icone="entrada" rotulo={textos.inicio.aReceberEm7Dias} valor={formatarCentavos(resumo.data.aReceberNosProximosDiasCentavos)} tom="sucesso" />
           </section>
+          <div id="vencimentos" className="scroll-mt-20">
           <Secao
             titulo={textos.inicio.proximosVencimentos}
             acao={
@@ -84,8 +90,10 @@ export function Inicio() {
               </ul>
             )}
           </Secao>
+          </div>
         </>
       )}
+      <Planejamento key={familia.id} />
     </main>
   );
 }

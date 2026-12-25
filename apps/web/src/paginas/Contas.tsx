@@ -1,3 +1,5 @@
+import { Movimentos } from "../componentes/Movimentos";
+import { pode, useTransferir } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
 import { useContas, useCriarConta, useExcluirConta, useRenomearConta, type Conta } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
@@ -17,7 +19,7 @@ export function Contas() {
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "contas");
   const saldoTotal = (contas.data ?? []).reduce((total, conta) => total + conta.saldoCentavos, 0);
   return (
     <main className={classes.pagina}>
@@ -45,12 +47,14 @@ export function Contas() {
           <p className={`${classes.valorGrande} ${saldoTotal < 0 ? classes.valorDeFalta : ""}`}><ValorProtegido>{formatarCentavos(saldoTotal)}</ValorProtegido></p>
         </section>
       )}
+      {contas.data && <Movimentos contas={contas.data} />}
+      {contas.data && contas.data.filter(c => c.tipo !== "reserva").length >= 2 && pode(familia,"transferir") && <Transferir contas={contas.data.filter(c => c.tipo !== "reserva")} />}
       {formularioAberto && <FormularioDeConta aoTerminar={() => setFormularioAberto(false)} />}
       {contas.data && (
         <Secao titulo={textos.contas.suasContas}>
           <ul className={classes.listaAgrupada}>
             {contas.data.map((conta) => (
-              <LinhaDaConta key={conta.id} conta={conta} contas={contas.data} podeEscrever={podeEscrever} />
+              <LinhaDaConta key={conta.id} conta={conta} contas={contas.data} podeEscrever={pode(familia, "renomear") || familia.papel === "dono"} />
             ))}
           </ul>
         </Secao>
@@ -199,4 +203,29 @@ function FormularioDeConta({ aoTerminar }: { aoTerminar: () => void }) {
       </div>
     </form>
   );
+}
+
+function Transferir({ contas }: { contas: Conta[] }) {
+  const { familia, mostrarAviso } = useFamiliaAtual();
+  const textos = useTextos();
+  const t = textos.operacoes;
+  const transferir = useTransferir(familia.id);
+  const [origemId, origem] = useState(contas[0]?.id ?? "");
+  const [destinoId, destino] = useState(contas[1]?.id ?? "");
+  const [valorCentavos, valor] = useState(0);
+  if (contas.length < 2) return null;
+  const opcoes = contas.map(c => <option key={c.id} value={c.id}>{c.nome}</option>);
+  return <details className={classes.cartao}>
+    <summary className="cursor-pointer font-semibold">{t.transferir}</summary>
+    <form className="mt-3 grid gap-3" onSubmit={e => {
+      e.preventDefault();
+      transferir.mutate({ origemId, destinoId, valorCentavos }, { onSuccess: () => { valor(0); mostrarAviso({ reacao: "selo", texto: t.transferido }); } });
+    }}>
+      <label className={classes.rotuloDeCampo}>{t.origem}<select className={classes.selecao} value={origemId} onChange={e => origem(e.target.value)}>{opcoes}</select></label>
+      <label className={classes.rotuloDeCampo}>{t.destino}<select className={classes.selecao} value={destinoId} onChange={e => destino(e.target.value)}>{opcoes}</select></label>
+      <label className={classes.rotuloDeCampo}>{t.valor}<CampoDeValor centavos={valorCentavos} aoMudar={valor} tamanho="normal" /></label>
+      {transferir.error && <EstadoDeErro mensagem={transferir.error.message} />}
+      <button disabled={transferir.isPending || origemId === destinoId || !valorCentavos || ![origemId,destinoId].every(id => contas.some(c => c.id === id))} className={classes.botaoPrimario}>{t.transferir}</button>
+    </form>
+  </details>;
 }

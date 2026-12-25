@@ -20,6 +20,7 @@ export const esquemaDadosDaConfiguracaoDaRecuperacao = z
 export const esquemaDadosDaRecuperacaoDaConta = z
   .object({
     email: z.email().max(254),
+    codigoDoEmail: z.string().min(1).max(2048),
     nomeDoResponsavel: z.string().trim().min(3).max(120),
     novaSenha: z.string().min(TAMANHO_MINIMO_DA_SENHA).max(128),
   })

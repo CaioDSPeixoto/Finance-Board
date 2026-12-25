@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { useValoresOcultos } from "../api/usuario";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { converterDigitosEmCentavos, formatarCentavosSemSimbolo } from "../utilidades/dinheiro";
+import { formatarCentavosSemSimbolo } from "../utilidades/dinheiro";
 
 export function CampoDeValor({
   centavos,
@@ -12,15 +13,29 @@ export function CampoDeValor({
   aoMudar: (centavos: number) => void;
   tamanho: "grande" | "normal";
 }) {
+  const [rascunho, escrever] = useState<string | null>(null);
   const textos = useTextos();
   const ocultos = useValoresOcultos();
   const classesDoTamanho = tamanho === "grande" ? "w-full bg-transparent text-right text-4xl font-bold text-texto outline-none" : `${classes.campo} text-right`;
   return (
     <input
-      inputMode="numeric"
+      inputMode="decimal"
       aria-label={textos.geral.valorEmReais}
-      value={formatarCentavosSemSimbolo(centavos)}
-      onChange={(evento) => aoMudar(converterDigitosEmCentavos(evento.target.value))}
+      value={rascunho ?? formatarCentavosSemSimbolo(centavos)}
+      onFocus={e => {
+        escrever(centavos ? String(centavos / 100).replace(".", ",") : "");
+        e.currentTarget.select();
+      }}
+      onBlur={() => escrever(null)}
+      onChange={e => {
+        const valor = e.target.value.replace(/^R\$\s*/, "").replace(/\.(?=\d{3}(?:\.|,|$))/g, "").replace(".", ",");
+        if (!/^\d{0,9}(,\d{0,2})?$/.test(valor)) return;
+        const [reais, fracao = ""] = valor.split(",");
+        const total = Number(reais) * 100 + Number(fracao.padEnd(2, "0"));
+        if (total > 10_000_000_000) return;
+        escrever(valor);
+        aoMudar(total);
+      }}
       className={`${classesDoTamanho} ${ocultos ? "campo-protegido" : ""}`}
     />
   );

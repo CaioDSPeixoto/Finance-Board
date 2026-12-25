@@ -16,6 +16,7 @@ type TipoDeNotificacao = Notificacao["tipo"];
 const VISUAL_DO_TIPO: Record<TipoDeNotificacao, { icone: NomeDoIcone; tom: TomVisual }> = {
   contaAtrasada: { icone: "alerta", tom: "perigo" },
   faturaAtrasada: { icone: "cartoes", tom: "perigo" },
+  tetoMensal: { icone: "grafico", tom: "aviso" },
   limiteAlto: { icone: "grafico", tom: "aviso" },
   contaVencendo: { icone: "calendario", tom: "aviso" },
   faturaVencendo: { icone: "cartoes", tom: "aviso" },
@@ -91,7 +92,7 @@ function PainelDeNotificacoes({ consulta, aoFechar }: { consulta: ReturnType<typ
         aoFechar();
       }}
       onClick={aoClicarNoFundo}
-      className="m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-borda bg-fundo p-0 text-texto backdrop:bg-sobreposicao md:mr-6 md:mt-20 md:max-w-md md:rounded-3xl"
+      className="m-0 mt-auto max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-borda bg-fundo p-0 text-texto backdrop:bg-sobreposicao md:ml-auto md:mr-[max(2rem,calc(50vw-30rem))] md:mt-16 md:max-w-md md:rounded-3xl"
     >
       <div className="flex flex-col gap-4 p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
         <div className="flex items-center justify-between gap-3">
@@ -122,7 +123,7 @@ function ItemDeNotificacao({ notificacao, aoAbrir }: { notificacao: Notificacao;
   const visual = VISUAL_DO_TIPO[notificacao.tipo];
   const data = formatarDataCurta({ data: notificacao.data });
   const valor = formatarCentavos(notificacao.valorCentavos);
-  const destino = notificacao.cartaoId
+  const destino = notificacao.tipo === "tetoMensal" && !notificacao.cartaoId ? "/cartoes" : notificacao.cartaoId
     ? `/cartoes/${notificacao.cartaoId}${notificacao.mes ? `?mes=${notificacao.mes}` : ""}`
     : `/lancamentos?mes=${obterMesDaData({ data: notificacao.data })}`;
   const { titulo, detalhe } = montarTexto({ notificacao, textos, hoje, data, valor });
@@ -175,6 +176,9 @@ function montarTexto({
         titulo: textos.notificacoes.faturaVencendo({ cartao: notificacao.titulo }),
         detalhe: venceHoje ? textos.notificacoes.venceHoje({ valor }) : textos.notificacoes.venceEm({ data, valor }),
       };
+    case "tetoMensal":
+      return { titulo: textos.gestao.limite + " · " + (notificacao.titulo || textos.gestao.geral),
+        detalhe: valor + " · " + notificacao.percentualDoLimite + "% " + textos.gestao.teto.toLowerCase() };
     case "limiteAlto":
       return {
         titulo: textos.notificacoes.limiteAlto({ cartao: notificacao.titulo, percentual: notificacao.percentualDoLimite ?? 0 }),

@@ -1,4 +1,4 @@
-const BASE_DO_BOTAO = "inline-flex items-center justify-center gap-2 rounded-xl px-4 font-semibold disabled:opacity-50";
+const BASE_DO_BOTAO = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold disabled:opacity-50";
 const BASE_DO_CAMPO =
   "rounded-xl border border-borda-do-campo bg-superficie-alta text-texto outline-none placeholder:text-texto-apagado focus:border-destaque focus:ring-2 focus:ring-destaque/40";
 const BASE_DO_CARTAO = "rounded-2xl border border-borda bg-superficie";
@@ -29,7 +29,7 @@ export const classes = {
   painelInterno: "border-t border-borda p-3",
   campo: `w-full p-3 ${BASE_DO_CAMPO}`,
   campoCompacto: `min-h-11 p-2 ${BASE_DO_CAMPO}`,
-  selecao: `px-3 ${BASE_DO_CAMPO}`,
+  selecao: `min-h-11 min-w-0 max-w-full px-3 ${BASE_DO_CAMPO}`,
   botaoPrimario: `${BASE_DO_BOTAO} bg-destaque text-texto-sobre-destaque hover:brightness-110`,
   botaoSecundario: `${BASE_DO_BOTAO} border border-borda bg-superficie-alta text-texto hover:bg-borda`,
   botaoFantasma: `${BASE_DO_BOTAO} text-destaque-claro hover:bg-destaque-fundo`,

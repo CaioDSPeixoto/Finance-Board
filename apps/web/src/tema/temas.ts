@@ -10,14 +10,14 @@ type CoresDoFundo = Omit<Cores, keyof CoresDoDestaque>;
 
 const CORES_DOS_TEMAS: Record<TemaDoApp, CoresDoFundo> = {
   escuro: {
-    fundo: "#0b1220",
-    fundoProfundo: "#070c16",
-    superficie: "#131d2f",
-    superficieAlta: "#1d2a40",
-    borda: "#26354f",
-    bordaDoCampo: "#5a6d8c",
-    texto: "#eef2f8",
-    textoSuave: "#a3b1c6",
+    fundo: "#091a20",
+    fundoProfundo: "#061419",
+    superficie: "#10262d",
+    superficieAlta: "#1a343b",
+    borda: "#2a454b",
+    bordaDoCampo: "#607d82",
+    texto: "#f1faf8",
+    textoSuave: "#abc3c5",
     textoApagado: "#8d9bb2",
     sucesso: "#4ade9a",
     sucessoFundo: "#0f2e24",
@@ -96,6 +96,10 @@ const CORES_DOS_TEMAS: Record<TemaDoApp, CoresDoFundo> = {
 };
 
 const CORES_DOS_DESTAQUES: Record<CorDeDestaque, { escuro: CoresDoDestaque; claro: CoresDoDestaque }> = {
+  menta: {
+    escuro: { destaque: "#42e3ba", destaqueClaro: "#79f2d5", destaqueFundo: "#103e39", textoSobreDestaque: "#052521", foco: "#79f2d5" },
+    claro: { destaque: "#006e59", destaqueClaro: "#005f4c", destaqueFundo: "#d8f8ee", textoSobreDestaque: "#ffffff", foco: "#006e59" },
+  },
   azul: {
     escuro: { destaque: "#2f6fe4", destaqueClaro: "#9cc0ff", destaqueFundo: "#16284a", textoSobreDestaque: "#ffffff", foco: "#9cc0ff" },
     claro: { destaque: "#1d5fd1", destaqueClaro: "#1a4fae", destaqueFundo: "#e3edff", textoSobreDestaque: "#ffffff", foco: "#1d5fd1" },
@@ -127,7 +131,7 @@ export const DESTAQUES = Object.keys(CORES_DOS_DESTAQUES) as readonly CorDeDesta
 export const TAMANHOS_DA_FONTE = Object.keys(TAMANHO_DA_FONTE_EM_PX) as readonly TamanhoDaFonte[];
 
 export function montarCores({ tema, corDeDestaque }: { tema: TemaDoApp; corDeDestaque: CorDeDestaque }): Cores {
-  const destaque = CORES_DOS_DESTAQUES[corDeDestaque][tema === "claro" ? "claro" : "escuro"];
+  const destaque = (CORES_DOS_DESTAQUES[corDeDestaque] ?? CORES_DOS_DESTAQUES.menta)[tema === "claro" ? "claro" : "escuro"];
   return { ...CORES_DOS_TEMAS[tema], ...destaque, ...(tema === "altoContraste" ? { foco: FOCO_DO_ALTO_CONTRASTE } : {}) };
 }
 

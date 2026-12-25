@@ -1,3 +1,5 @@
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import {
   calcularAbertoDaFatura,
@@ -134,6 +136,9 @@ export type AlteracoesDoCartao = {
 };
 
 export type DadosDaCompra = {
+  lancamentoId?: string;
+  saldoAnteriorMes?: string;
+  abertoEsperadoCentavos?: number;
   titulo: string | null;
   valorCentavos: number;
   data: string;
@@ -155,21 +160,30 @@ type DadosDoCartaoGravado = {
 
 export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid: string }): Promise<CartaoDto[]> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
+  const hoje = await obterHojeDaFamilia({ familiaId });
+  return (await lerCartoesComFaturas({ familiaId, hoje })).cartoes;
+}
+
+export async function lerCartoesComFaturas({ familiaId, hoje }: { familiaId: string; hoje: string }) {
   const banco = obterBanco();
-  const [hoje, cartoes] = await Promise.all([
-    obterHojeDaFamilia({ familiaId }),
+  const [cartoes, consulta] = await Promise.all([
     banco.collection(`familias/${familiaId}/cartoes`).where("ativo", "==", true).get(),
+    banco.collection(`familias/${familiaId}/faturas`).get(),
   ]);
-  const faturasPorCartao = await Promise.all(
-    cartoes.docs.map((cartao) => banco.collection(`familias/${familiaId}/faturas`).where("cartaoId", "==", cartao.id).get()),
-  );
-  const faturas = faturasPorCartao.flatMap((consulta) => consulta.docs);
-  return cartoes.docs
+  const grupos = new Map<string, { id: string; dados: DocumentData }[]>();
+  for (const doc of consulta.docs) {
+    const dados = lerDocumento(doc);
+    const grupo = grupos.get(dados.cartaoId) ?? [];
+    grupo.push({ id: doc.id, dados });
+    grupos.set(dados.cartaoId, grupo);
+  }
+  const faturas: FaturaDto[] = [];
+  const lista = cartoes.docs
     .map((documento): CartaoDto => {
-      const dados = documento.data();
-      const faturasDoCartao = faturas
-        .filter((fatura) => fatura.data().cartaoId === documento.id)
-        .map((fatura) => paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartao: lerIdentidadeDoCartao({ dados }), hoje }));
+      const dados = lerDocumento(documento);
+      const faturasDoCartao = (grupos.get(documento.id) ?? []).map(f =>
+        paraFaturaDto({ id: f.id, dados: f.dados, cartao: lerIdentidadeDoCartao({ dados }), hoje }));
+      faturas.push(...faturasDoCartao);
       const limiteJaUsadoCentavos = (dados.limiteJaUsadoCentavos as number | undefined) ?? 0;
       const usadoCentavos = limiteJaUsadoCentavos + faturasDoCartao.reduce((total, fatura) => total + Math.max(0, fatura.abertoCentavos), 0);
       const cicloAtual = calcularCicloDaCompra({ data: hoje, diaDeFechamento: dados.diaDeFechamento, diaDeVencimento: dados.diaDeVencimento });
@@ -196,6 +210,7 @@ export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid
       };
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return { cartoes: lista, faturas };
 }
 
 export async function criarCartao({
@@ -209,7 +224,7 @@ export async function criarCartao({
   dados: DadosDoCartao;
   chaveDeIdempotencia: string | undefined;
 }): Promise<CartaoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "cartoes" });
   const contaId = dados.contaId ?? null;
   if (contaId) await exigirContaAtiva({ familiaId, contaId });
   const hoje = await obterHojeDaFamilia({ familiaId });
@@ -219,8 +234,10 @@ export async function criarCartao({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "cartao", dados },
     acao: async (transacao) => {
-      transacao.set(cartaoRef, { ...documento, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+      if (contaId) await exigirContaAtiva({ familiaId, contaId: contaId, transacao });
+      gravarDocumento(transacao, cartaoRef, { ...documento, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: "cartao", entidadeId: cartaoRef.id, acao: "criado", antes: null, depois: documento });
       const cicloAtual = calcularCicloDaCompra({ data: hoje, diaDeFechamento: dados.diaDeFechamento, diaDeVencimento: dados.diaDeVencimento });
       return {
@@ -254,7 +271,7 @@ export async function editarCartao({
   cartaoId: string;
   alteracoes: AlteracoesDoCartao;
 }): Promise<CartaoDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarCartoes" });
   if (alteracoes.contaId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaId });
   const cartaoRef = obterBanco().doc(`familias/${familiaId}/cartoes/${cartaoId}`);
   await executarEmTransacao({
@@ -262,11 +279,12 @@ export async function editarCartao({
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
+      if (alteracoes.contaId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaId, transacao });
       const atual = await lerCartao({ transacao, familiaId, cartaoId });
       if ((alteracoes.limiteJaUsadoCentavos ?? atual.limiteJaUsadoCentavos) > (alteracoes.limiteCentavos ?? atual.limiteCentavos)) {
         throw new ErroDeNegocio({ codigo: "limite_ja_usado_acima_do_limite", mensagem: "O limite já usado não pode passar do limite do cartão.", status: 400 });
       }
-      transacao.update(cartaoRef, { ...alteracoes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, cartaoRef, { ...alteracoes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -298,7 +316,9 @@ export async function registrarCompra({
   dados: DadosDaCompra;
   chaveDeIdempotencia: string | undefined;
 }): Promise<ItemDaFaturaDto[]> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "comprar" });
+  if (dados.lancamentoId) await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "pagar" });
+  if (dados.saldoAnteriorMes) await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarCartoes" });
   const categoriaId = dados.categoriaId ?? ID_DA_CATEGORIA_SEM_CATEGORIA;
   await validarReferencias({ familiaId, tipo: "despesa", categoriaId, contaId: null });
   const banco = obterBanco();
@@ -310,17 +330,59 @@ export async function registrarCompra({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "compra", cartaoId, dados },
     acao: async (transacao) => {
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const primeiroCiclo = calcularCicloDaCompra({ data: dados.data, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
       const ciclos = valoresDasParcelas.map((_, indice) =>
         calcularCicloDoMes({
-          mes: somarMeses({ mes: primeiroCiclo.mes, meses: indice }),
+          mes: somarMeses({ mes: dados.saldoAnteriorMes ?? primeiroCiclo.mes, meses: indice }),
           diaDeFechamento: cartao.diaDeFechamento,
           diaDeVencimento: cartao.diaDeVencimento,
         }),
       );
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
+      const raiz = banco.collection("familias").doc(familiaId);
+      const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean } = {};
+      let titulo = dados.titulo;
+      let categoriaDaCompra = categoriaId;
+      if (dados.saldoAnteriorMes) {
+        if (dados.valorCentavos > cartao.limiteJaUsadoCentavos) throw new ErroDeNegocio({
+          codigo: "saldo_anterior_insuficiente", status: 409, mensagem: "O valor supera o limite anterior ainda sem fatura.",
+        });
+        atualizarDocumento(transacao, raiz.collection("cartoes").doc(cartaoId), {
+          limiteJaUsadoCentavos: cartao.limiteJaUsadoCentavos - dados.valorCentavos,
+        });
+        vinculo.saldoAnterior = true;
+        categoriaDaCompra = ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA;
+      }
+      if (dados.lancamentoId) {
+        const ref = raiz.collection("lancamentos").doc(dados.lancamentoId);
+        const conta = lerDocumento(await transacao.get(ref));
+        if (!conta || conta.excluidoEm || conta.tipo !== "despesa" || conta.cartaoId || conta.metaId ||
+            conta.quitado || conta.valorEstimado || conta.noCreditoCentavos) {
+          throw new ErroDeNegocio({ codigo: "conta_indisponivel", status: 409, mensagem: "Confira a conta e o valor antes de pagar no crédito." });
+        }
+        const restante = conta.valorCentavos - conta.pagoCentavos;
+        if (restante !== dados.abertoEsperadoCentavos) throw new ErroDeNegocio({
+          codigo: "saldo_alterado", status: 409, mensagem: "O saldo da conta mudou. Atualize a página antes de confirmar.",
+        });
+        if (restante <= 0 || dados.valorCentavos < restante) throw new ErroDeNegocio({
+          codigo: "total_insuficiente", status: 409, mensagem: "O total cobrado deve cobrir o saldo da conta.",
+        });
+        titulo = conta.titulo;
+        categoriaDaCompra = conta.categoriaId;
+        const pag = raiz.collection("pagamentos").doc(compraId);
+        vinculo.pagamentoVinculado = pag.id;
+        gravarDocumento(transacao, pag, { tipo: "pagamento", lancamentoId: ref.id, compraId, cartaoId,
+          contaId: null, contaDestinoId: null, data: dados.data, valorCentavos: restante,
+          custoCentavos: dados.valorCentavos - restante, efeitoNoSaldoCentavos: 0,
+          estornado: false, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+        atualizarDocumento(transacao, ref, { pagoCentavos: conta.valorCentavos, noCreditoCentavos: restante,
+          quitado: true, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+        registrarHistorico({ transacao, familiaId, uid, entidade: "lancamento", entidadeId: ref.id,
+          acao: "pago_no_credito", antes: { pagoCentavos: conta.pagoCentavos }, depois: { titulo, valorCentavos: restante, compraId, cartaoId } });
+      }
       const itens: ItemDaFaturaDto[] = [];
       valoresDasParcelas.forEach((valorCentavos, indice) => {
         const ciclo = ciclos[indice]!;
@@ -336,10 +398,10 @@ export async function registrarCompra({
           ciclo,
           item: {
             tipo: "despesa",
-            titulo: dados.titulo,
+            titulo, ...vinculo,
             valorCentavos,
             competencia: dados.data,
-            categoriaId,
+            categoriaId: categoriaDaCompra,
             origem: ORIGENS_DE_LANCAMENTO.compraNoCartao,
             compraId,
             parcelaNumero: parcelado ? indice + 1 : null,
@@ -385,15 +447,15 @@ export async function excluirCompra({
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
       const parcelas = (await transacao.get(consulta)).docs.filter((documento) => {
-        const dados = documento.data();
+        const dados = lerDocumento(documento);
         return dados.excluidoEm === null && dados.cartaoId === cartaoId;
       });
       if (parcelas.length === 0) {
         throw new ErroDeNegocio({ codigo: "compra_nao_encontrada", mensagem: "Compra não encontrada.", status: 404 });
       }
-      const idsDasFaturas = [...new Set(parcelas.map((parcela) => parcela.data().faturaId as string))];
+      const idsDasFaturas = [...new Set(parcelas.map((parcela) => lerDocumento(parcela).faturaId as string))];
       const faturas = await Promise.all(idsDasFaturas.map((id) => transacao.get(banco.doc(`familias/${familiaId}/faturas/${id}`))));
-      if (faturas.some((fatura) => ((fatura.data()?.pagoCentavos as number | undefined) ?? 0) > 0)) {
+      if (faturas.some((fatura) => ((lerDocumento(fatura)?.pagoCentavos as number | undefined) ?? 0) > 0)) {
         throw new ErroDeNegocio({
           codigo: "fatura_com_pagamento",
           mensagem: "Uma das faturas desta compra já tem pagamento. Estorne o pagamento da fatura antes.",
@@ -401,9 +463,30 @@ export async function excluirCompra({
         });
       }
       const somas = await lerParaSomar({ transacao, referencias: faturas.map((fatura) => fatura.ref) });
+      const primeira = lerDocumento(parcelas[0]!)!;
+      const raiz = banco.collection("familias").doc(familiaId);
+      if (primeira.saldoAnterior) {
+        const cartao = await lerCartao({ transacao, familiaId, cartaoId });
+        const total = parcelas.reduce((s, p) => s + lerDocumento(p).valorCentavos, 0);
+        atualizarDocumento(transacao, raiz.collection("cartoes").doc(cartaoId), { limiteJaUsadoCentavos: cartao.limiteJaUsadoCentavos + total });
+      } else if (primeira.pagamentoVinculado) {
+        const pag = raiz.collection("pagamentos").doc(compraId);
+        const pagamento = lerDocumento(await transacao.get(pag));
+        if (!pagamento || pagamento.estornado) throw new ErroDeNegocio({ codigo: "pagamento_invalido", mensagem: "Confira o pagamento vinculado.", status: 409 });
+        const ref = raiz.collection("lancamentos").doc(pagamento.lancamentoId);
+        const conta = lerDocumento(await transacao.get(ref));
+        if (!conta || conta.noCreditoCentavos !== pagamento.valorCentavos) throw new ErroDeNegocio({ codigo: "vinculo_invalido", mensagem: "Confira a conta vinculada.", status: 409 });
+        const dataEstorno = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(raiz))?.fuso });
+        atualizarDocumento(transacao, pag, { estornado: true });
+        gravarDocumento(transacao, raiz.collection("pagamentos").doc(), { tipo: "estorno", referenciaId: pag.id,
+          lancamentoId: ref.id, valorCentavos: pagamento.valorCentavos, efeitoNoSaldoCentavos: 0,
+          data: dataEstorno, contaId: null,
+          estornado: false, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+        atualizarDocumento(transacao, ref, { noCreditoCentavos: 0, pagoCentavos: conta.pagoCentavos - pagamento.valorCentavos, quitado: false });
+      }
       for (const parcela of parcelas) {
-        transacao.update(parcela.ref, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
-        somas.somar({ referencia: banco.doc(`familias/${familiaId}/faturas/${parcela.data().faturaId}`), deltas: { totalCentavos: -(parcela.data().valorCentavos as number) } });
+        atualizarDocumento(transacao, parcela.ref, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
+        somas.somar({ referencia: banco.doc(`familias/${familiaId}/faturas/${lerDocumento(parcela).faturaId}`), deltas: { totalCentavos: -(lerDocumento(parcela).valorCentavos as number) } });
       }
       somas.gravar();
       registrarHistorico({ transacao, familiaId, uid, entidade: "compra", entidadeId: compraId, acao: "excluida", antes: null, depois: null });
@@ -435,15 +518,15 @@ export async function obterFatura({
   const ciclo = calcularCicloDoMes({ mes, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
   return {
     fatura: fatura.exists
-      ? paraFaturaDto({ id: fatura.id, dados: fatura.data() ?? {}, cartao, hoje })
+      ? paraFaturaDto({ id: fatura.id, dados: lerDocumento(fatura) ?? {}, cartao, hoje })
       : montarFaturaVazia({ cartaoId, cartao, ciclo, hoje }),
     itens: itens.docs
-      .filter((documento) => documento.data().excluidoEm === null)
-      .map((documento) => paraItemDaFaturaDto({ id: documento.id, dados: documento.data() }))
+      .filter((documento) => lerDocumento(documento).excluidoEm === null)
+      .map((documento) => paraItemDaFaturaDto({ id: documento.id, dados: lerDocumento(documento) }))
       .sort((a, b) => a.competencia.localeCompare(b.competencia) || (a.titulo ?? "").localeCompare(b.titulo ?? "", "pt-BR")),
     pagamentos: pagamentos.docs
-      .filter((documento) => documento.data().tipo === "pagamento")
-      .map((documento) => paraPagamentoDaFaturaDto({ id: documento.id, dados: documento.data() }))
+      .filter((documento) => lerDocumento(documento).tipo === "pagamento")
+      .map((documento) => paraPagamentoDaFaturaDto({ id: documento.id, dados: lerDocumento(documento) }))
       .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm)),
   };
 }
@@ -471,12 +554,12 @@ export async function listarFaturasPorVencimento({
     banco.collection(`familias/${familiaId}/faturas`).where("vencimento", ">=", inicio).where("vencimento", "<=", fim).get(),
     banco.collection(`familias/${familiaId}/cartoes`).get(),
   ]);
-  const identidadesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, lerIdentidadeDoCartao({ dados: cartao.data() })]));
+  const identidadesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, lerIdentidadeDoCartao({ dados: lerDocumento(cartao) })]));
   return faturas.docs
     .flatMap((fatura) => {
-      const cartao = identidadesDosCartoes.get(fatura.data().cartaoId);
-      if (!cartao || ((fatura.data().totalCentavos as number | undefined) ?? 0) <= 0) return [];
-      return [paraFaturaDto({ id: fatura.id, dados: fatura.data(), cartao, hoje })];
+      const cartao = identidadesDosCartoes.get(lerDocumento(fatura).cartaoId);
+      if (!cartao || ((lerDocumento(fatura).totalCentavos as number | undefined) ?? 0) <= 0) return [];
+      return [paraFaturaDto({ id: fatura.id, dados: lerDocumento(fatura), cartao, hoje })];
     })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.cartaoNome.localeCompare(b.cartaoNome, "pt-BR"));
 }
@@ -490,7 +573,7 @@ export async function pagarFatura({
   data,
   contaId,
   modo,
-  excedenteLiberaLimite,
+  abertoEsperadoCentavos, excedenteLiberaLimite,
   chaveDeIdempotencia,
 }: {
   familiaId: string;
@@ -501,10 +584,11 @@ export async function pagarFatura({
   data: string;
   contaId: string | null | undefined;
   modo: ModoDePagamentoDaFatura;
+  abertoEsperadoCentavos: number;
   excedenteLiberaLimite: boolean;
   chaveDeIdempotencia: string | undefined;
 }): Promise<ResultadoDoPagamentoDaFaturaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "faturas" });
   const banco = obterBanco();
   const hoje = await obterHojeDaFamilia({ familiaId });
   const faturaId = montarIdDaFatura({ cartaoId, mes });
@@ -516,15 +600,19 @@ export async function pagarFatura({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "fatura", abertoEsperadoCentavos, cartaoId, mes, valorCentavos, data, contaId, modo, excedenteLiberaLimite },
     acao: async (transacao) => {
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const fatura = await transacao.get(faturaRef);
-      const dadosDaFatura = fatura.data() ?? {};
+      const dadosDaFatura = lerDocumento(fatura) ?? {};
       const valores = lerValoresDaFatura({ dados: dadosDaFatura });
       const abertoCentavos = calcularAbertoDaFatura(valores);
       if (!fatura.exists || abertoCentavos <= 0) {
         throw new ErroDeNegocio({ codigo: "fatura_sem_valor_em_aberto", mensagem: "Esta fatura não tem valor em aberto.", status: 409 });
       }
+      if (abertoEsperadoCentavos !== abertoCentavos) throw new ErroDeNegocio({
+        codigo: "fatura_alterada", status: 409, mensagem: "O saldo da fatura mudou. Atualize e confira o valor antes de pagar.",
+      });
       if (modo === MODOS_DE_PAGAMENTO_DA_FATURA.parcial && valorCentavos >= abertoCentavos) {
         throw new ErroDeNegocio({
           codigo: "pagamento_parcial_invalido",
@@ -597,7 +685,7 @@ export async function pagarFatura({
         });
       }
 
-      transacao.set(pagamentoRef, {
+      gravarDocumento(transacao, pagamentoRef, {
         lancamentoId: null,
         faturaId,
         tipo: "pagamento",
@@ -623,7 +711,7 @@ export async function pagarFatura({
       if (liberadoCentavos > 0) somas.somar({ referencia: cartaoRef, deltas: { limiteJaUsadoCentavos: -liberadoCentavos } });
       somas.somar({ referencia: faturaRef, deltas: { pagoCentavos: valorNaFaturaCentavos, roladoCentavos } });
       somas.gravar();
-      transacao.update(faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -632,7 +720,7 @@ export async function pagarFatura({
         entidadeId: faturaId,
         acao: "paga",
         antes: { ...valores },
-        depois: { valorCentavos, modo, jurosCentavos, creditoCentavos, roladoCentavos, liberadoCentavos },
+        depois: { contaId: contaDoPagamento, valorCentavos, modo, jurosCentavos, creditoCentavos, roladoCentavos, liberadoCentavos },
       });
 
       const valoresDepois = {
@@ -666,7 +754,7 @@ export async function estornarPagamentoDaFatura({
   pagamentoId: string;
   data: string;
 }): Promise<FaturaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "estornarFatura" });
   const banco = obterBanco();
   const hoje = await obterHojeDaFamilia({ familiaId });
   const faturaId = montarIdDaFatura({ cartaoId, mes });
@@ -681,7 +769,7 @@ export async function estornarPagamentoDaFatura({
     acao: async (transacao) => {
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const [fatura, pagamento] = await Promise.all([transacao.get(faturaRef), transacao.get(pagamentoRef)]);
-      const dadosDoPagamento = pagamento.data();
+      const dadosDoPagamento = lerDocumento(pagamento);
       if (!pagamento.exists || !dadosDoPagamento || dadosDoPagamento.faturaId !== faturaId || dadosDoPagamento.tipo !== "pagamento") {
         throw new ErroDeNegocio({ codigo: "pagamento_nao_encontrado", mensagem: "Pagamento não encontrado.", status: 404 });
       }
@@ -693,7 +781,7 @@ export async function estornarPagamentoDaFatura({
         ? banco.doc(`familias/${familiaId}/faturas/${dadosDoPagamento.faturaSeguinteId}`)
         : null;
       const faturaSeguinte = faturaSeguinteRef ? await transacao.get(faturaSeguinteRef) : null;
-      if (((faturaSeguinte?.data()?.pagoCentavos as number | undefined) ?? 0) > 0) {
+      if (((lerDocumento(faturaSeguinte)?.pagoCentavos as number | undefined) ?? 0) > 0) {
         throw new ErroDeNegocio({
           codigo: "fatura_seguinte_paga",
           mensagem: "O restante deste pagamento já está numa fatura seguinte com pagamento. Estorne aquele pagamento antes.",
@@ -711,9 +799,9 @@ export async function estornarPagamentoDaFatura({
       const contaRef = dadosDoPagamento.contaId ? banco.doc(`familias/${familiaId}/contas/${dadosDoPagamento.contaId}`) : null;
       const cartaoRef = banco.doc(`familias/${familiaId}/cartoes/${cartaoId}`);
       const somas = await lerParaSomar({ transacao, referencias: [cartaoRef, faturaRef, ...(contaRef ? [contaRef] : []), ...(faturaSeguinteRef ? [faturaSeguinteRef] : [])] });
-      transacao.update(pagamentoRef, { estornado: true });
+      atualizarDocumento(transacao, pagamentoRef, { estornado: true });
       if (liberadoCentavos > 0) somas.somar({ referencia: cartaoRef, deltas: { limiteJaUsadoCentavos: liberadoCentavos } });
-      transacao.set(estornoRef, {
+      gravarDocumento(transacao, estornoRef, {
         lancamentoId: null,
         faturaId,
         tipo: "estorno",
@@ -727,12 +815,12 @@ export async function estornarPagamentoDaFatura({
         criadoEm: FieldValue.serverTimestamp(),
       });
       if (contaRef) somas.somar({ referencia: contaRef, deltas: { efeitosAcumuladosCentavos: valorCentavos } });
-      if (ajusteRef) transacao.update(ajusteRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
+      if (ajusteRef) atualizarDocumento(transacao, ajusteRef, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
       if (faturaSeguinteRef && roladoCentavos > 0) somas.somar({ referencia: faturaSeguinteRef, deltas: { totalCentavos: -roladoCentavos } });
       const ajusteNoTotalCentavos = jurosCentavos - creditoCentavos;
       somas.somar({ referencia: faturaRef, deltas: { pagoCentavos: -valorNaFaturaCentavos, roladoCentavos: -roladoCentavos, totalCentavos: -ajusteNoTotalCentavos } });
       somas.gravar();
-      transacao.update(faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, faturaRef, { atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -744,11 +832,11 @@ export async function estornarPagamentoDaFatura({
         depois: { pagamentoId, valorCentavos },
       });
 
-      const valores = lerValoresDaFatura({ dados: fatura.data() ?? {} });
+      const valores = lerValoresDaFatura({ dados: lerDocumento(fatura) ?? {} });
       return paraFaturaDto({
         id: faturaId,
         dados: {
-          ...fatura.data(),
+          ...lerDocumento(fatura),
           totalCentavos: valores.totalCentavos - ajusteNoTotalCentavos,
           pagoCentavos: valores.pagoCentavos - valorNaFaturaCentavos,
           roladoCentavos: valores.roladoCentavos - roladoCentavos,
@@ -787,7 +875,7 @@ function gravarItemNaFatura({
     deltas: { totalCentavos: efeitoNoTotal },
     dadosSeNaoExistir: { cartaoId, mes: ciclo.mes, fechamento: ciclo.fechamento, vencimento: ciclo.vencimento, pagoCentavos: 0, roladoCentavos: 0 },
   });
-  transacao.set(banco.doc(`familias/${familiaId}/lancamentos/${referencia}`), {
+  gravarDocumento(transacao, banco.doc(`familias/${familiaId}/lancamentos/${referencia}`), {
     ...item,
     vencimento: ciclo.vencimento,
     contaId: null,
@@ -820,7 +908,7 @@ async function lerCartao({
 }): Promise<DadosDoCartaoGravado> {
   const referencia = obterBanco().doc(`familias/${familiaId}/cartoes/${cartaoId}`);
   const documento = transacao ? await transacao.get(referencia) : await referencia.get();
-  const dados = documento.data();
+  const dados = lerDocumento(documento);
   if (!documento.exists || !dados || dados.ativo !== true) throw erroDeCartaoNaoEncontrado();
   return {
     nome: dados.nome,
@@ -841,7 +929,7 @@ function erroDeCartaoNaoEncontrado(): ErroDeNegocio {
 
 async function obterHojeDaFamilia({ familiaId }: { familiaId: string }): Promise<string> {
   const familia = await obterBanco().doc(`familias/${familiaId}`).get();
-  return obterHojeNoFuso({ fuso: familia.data()?.fuso });
+  return obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
 }
 
 function lerValoresDaFatura({ dados }: { dados: DocumentData }): { totalCentavos: number; pagoCentavos: number; roladoCentavos: number } {

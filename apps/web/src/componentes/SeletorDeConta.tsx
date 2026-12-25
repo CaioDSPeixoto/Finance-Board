@@ -14,7 +14,7 @@ export function SeletorDeConta({
   rotulo?: string;
 }) {
   const textos = useTextos();
-  const contasEscolhiveis = contas.filter((conta) => !conta.padrao);
+  const contasEscolhiveis = contas.filter((conta) => !conta.padrao && conta.tipo !== "reserva");
   const nomeDaPadrao = contas.find((conta) => conta.padrao)?.nome ?? textos.contas.padrao;
   if (contasEscolhiveis.length === 0) return null;
   return (

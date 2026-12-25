@@ -1,3 +1,5 @@
+import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarMeses } from "../dominio/datas.ts";
 import { calcularSugestaoDoMes, contarMesesEntre, type SugestaoDoMes } from "../dominio/metas.ts";
@@ -45,6 +47,7 @@ export type MetaDto = {
   contaId: string;
   contaOrigemId: string | null;
   prazoVencido: boolean;
+  aportesPorVencimento: { mes: string; pagoCentavos: number }[];
   plano: PlanoDoMesDto | null;
 };
 
@@ -63,7 +66,11 @@ export type AlteracoesDaMeta = {
   contaOrigemId?: string | null;
 };
 
-type ContextoDeFolga = { folgaDoMesCentavos: number; folgasAnterioresCentavos: number[] };
+type ContextoDeFolga = {
+  folgaDoMesCentavos: number;
+  folgasAnterioresCentavos: number[];
+  aportesPorMeta: Map<string, Map<string, number>>;
+};
 
 const MESES_ANTERIORES_DA_MEDIA = 3;
 
@@ -76,14 +83,14 @@ export async function listarMetas({ familiaId, uid }: { familiaId: string; uid: 
   const [metas, contexto] = await Promise.all([banco.collection(`familias/${familiaId}/metas`).get(), montarContextoDeFolga({ familiaId, mesAtual, hoje })]);
   const resultado = await Promise.all(
     metas.docs.map(async (documento) => {
-      const dados = documento.data();
+      const dados = lerDocumento(documento);
       const [conta, lancamentoDoMes] = await Promise.all([
         banco.doc(`familias/${familiaId}/contas/${dados.contaId}`).get(),
         banco.doc(`familias/${familiaId}/lancamentos/${montarIdDoLancamentoDaMeta({ metaId: documento.id, mes: mesAtual })}`).get(),
       ]);
-      const guardadoCentavos = lerSaldoDaConta({ dados: conta.data() ?? {} });
-      const lancamento = lancamentoDoMes.exists && lancamentoDoMes.data()?.excluidoEm === null ? lancamentoDoMes : null;
-      const guardadoNoMesCentavos = (lancamento?.data()?.pagoCentavos as number | undefined) ?? 0;
+      const guardadoCentavos = lerSaldoDaConta({ dados: lerDocumento(conta) ?? {} });
+      const lancamento = lancamentoDoMes.exists && lerDocumento(lancamentoDoMes)?.excluidoEm === null ? lancamentoDoMes : null;
+      const guardadoNoMesCentavos = (lerDocumento(lancamento)?.pagoCentavos as number | undefined) ?? 0;
       return paraMetaDto({ id: documento.id, dados, guardadoCentavos, mesAtual, contexto, lancamentoId: lancamento?.id ?? null, guardadoNoMesCentavos });
     }),
   );
@@ -101,7 +108,7 @@ export async function criarMeta({
   dados: DadosDaMeta;
   chaveDeIdempotencia: string | undefined;
 }): Promise<MetaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "metas" });
   const hoje = await obterHojeDaFamilia({ familiaId });
   const primeiroMes = obterMesDaData({ data: hoje });
   if (dados.prazoMes < primeiroMes) {
@@ -125,8 +132,10 @@ export async function criarMeta({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    pedido: { operacao: "meta", dados },
     acao: async (transacao) => {
-      transacao.set(contaRef, {
+      if (contaOrigemId) await exigirContaAtiva({ familiaId, contaId: contaOrigemId, transacao });
+      gravarDocumento(transacao, contaRef, {
         nome: dados.nome,
         tipo: "reserva",
         saldoInicialCentavos: dados.jaGuardadoCentavos,
@@ -136,8 +145,8 @@ export async function criarMeta({
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      transacao.set(metaRef, { ...documento, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
-      transacao.set(banco.doc(`familias/${familiaId}/categorias/${ID_DA_CATEGORIA_DE_METAS}`), CATEGORIA_DE_METAS, { merge: true });
+      gravarDocumento(transacao, metaRef, { ...documento, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
+      gravarDocumento(transacao, banco.doc(`familias/${familiaId}/categorias/${ID_DA_CATEGORIA_DE_METAS}`), CATEGORIA_DE_METAS, { merge: true });
       registrarHistorico({ transacao, familiaId, uid, entidade: "meta", entidadeId: metaRef.id, acao: "criada", antes: null, depois: documento });
       return metaRef.id;
     },
@@ -156,7 +165,7 @@ export async function editarMeta({
   metaId: string;
   alteracoes: AlteracoesDaMeta;
 }): Promise<MetaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarMetas" });
   const hoje = await obterHojeDaFamilia({ familiaId });
   if (alteracoes.prazoMes && alteracoes.prazoMes < obterMesDaData({ data: hoje })) {
     throw new ErroDeNegocio({ codigo: "prazo_no_passado", mensagem: "O prazo da meta precisa ser este mês ou depois.", status: 400 });
@@ -169,17 +178,18 @@ export async function editarMeta({
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
+      if (alteracoes.contaOrigemId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaOrigemId, transacao });
       const meta = await transacao.get(metaRef);
-      const dados = meta.data();
+      const dados = lerDocumento(meta);
       if (!meta.exists || !dados) throw erroDeMetaNaoEncontrada();
       const reaberta = dados.situacao === SITUACOES_DA_META.concluida && alteracoes.valorAlvoCentavos !== undefined;
-      transacao.update(metaRef, {
+      atualizarDocumento(transacao, metaRef, {
         ...alteracoes,
         ...(reaberta ? { situacao: SITUACOES_DA_META.ativa } : {}),
         atualizadoPor: uid,
         atualizadoEm: FieldValue.serverTimestamp(),
       });
-      if (alteracoes.nome) transacao.update(banco.doc(`familias/${familiaId}/contas/${dados.contaId}`), { nome: alteracoes.nome });
+      if (alteracoes.nome) atualizarDocumento(transacao, banco.doc(`familias/${familiaId}/contas/${dados.contaId}`), { nome: alteracoes.nome });
       registrarHistorico({
         transacao,
         familiaId,
@@ -197,7 +207,7 @@ export async function editarMeta({
 }
 
 export async function encerrarMeta({ familiaId, uid, metaId }: { familiaId: string; uid: string; metaId: string }): Promise<MetaDto> {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "editarMetas" });
   const banco = obterBanco();
   const metaRef = banco.doc(`familias/${familiaId}/metas/${metaId}`);
   const consultaDosLancamentos = banco.collection(`familias/${familiaId}/lancamentos`).where("metaId", "==", metaId);
@@ -210,9 +220,9 @@ export async function encerrarMeta({ familiaId, uid, metaId }: { familiaId: stri
       if (!meta.exists) throw erroDeMetaNaoEncontrada();
       const lancamentos = await transacao.get(consultaDosLancamentos);
       for (const lancamento of lancamentos.docs) {
-        fecharLancamentoEmAberto({ transacao, familiaId, referencia: lancamento.ref, dados: lancamento.data(), uid });
+        fecharLancamentoEmAberto({ transacao, familiaId, referencia: lancamento.ref, dados: lerDocumento(lancamento), uid });
       }
-      transacao.update(metaRef, { situacao: SITUACOES_DA_META.encerrada, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, metaRef, { situacao: SITUACOES_DA_META.encerrada, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: "meta", entidadeId: metaId, acao: "encerrada", antes: null, depois: null });
       return null;
     },
@@ -258,16 +268,16 @@ async function completarMeta({
 
   await banco.runTransaction(async (transacao) => {
     const meta = await transacao.get(metaRef);
-    const dados = meta.data();
+    const dados = lerDocumento(meta);
     if (!dados || mesAtual < dados.primeiroMes) return;
     const [conta, lancamentos] = await Promise.all([
       transacao.get(banco.doc(`familias/${familiaId}/contas/${dados.contaId}`)),
       transacao.get(consultaDosLancamentos),
     ]);
-    const reaberta = dados.situacao === SITUACOES_DA_META.concluida && lerSaldoDaConta({ dados: conta.data() ?? {} }) < dados.valorAlvoCentavos;
+    const reaberta = dados.situacao === SITUACOES_DA_META.concluida && lerSaldoDaConta({ dados: lerDocumento(conta) ?? {} }) < dados.valorAlvoCentavos;
     if (!reaberta && dados.situacao !== SITUACOES_DA_META.ativa) return;
     if (reaberta) {
-      transacao.update(metaRef, { situacao: SITUACOES_DA_META.ativa, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, metaRef, { situacao: SITUACOES_DA_META.ativa, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -280,25 +290,25 @@ async function completarMeta({
       });
     }
     const passadosEmAberto = lancamentos.docs.filter((lancamento) => {
-      const item = lancamento.data();
+      const item = lerDocumento(lancamento);
       return item.excluidoEm === null && !item.quitado && obterMesDaData({ data: item.vencimento }) < mesAtual;
     });
-    const doMes = lancamentos.docs.find((lancamento) => lancamento.id === lancamentoDoMesRef.id && lancamento.data().excluidoEm === null);
-    const plano = planejarMes({ dados, guardadoCentavos: lerSaldoDaConta({ dados: conta.data() ?? {} }), mesAtual, contexto, guardadoNoMesCentavos: doMes?.data().pagoCentavos ?? 0 });
-    const valorDoMes = doMes ? Math.max(plano.sugestaoCentavos, doMes.data().pagoCentavos as number) : plano.sugestaoCentavos;
+    const doMes = lancamentos.docs.find((lancamento) => lancamento.id === lancamentoDoMesRef.id && lerDocumento(lancamento).excluidoEm === null);
+    const plano = planejarMes({ dados, guardadoCentavos: lerSaldoDaConta({ dados: lerDocumento(conta) ?? {} }), mesAtual, contexto, guardadoNoMesCentavos: lerDocumento(doMes)?.pagoCentavos ?? 0 });
+    const valorDoMes = doMes ? Math.max(plano.sugestaoCentavos, lerDocumento(doMes).pagoCentavos as number) : plano.sugestaoCentavos;
     const concluida = plano.motivo === MOTIVOS_DO_PLANO_DA_META.concluida;
     const prazoVencido = mesAtual > dados.prazoMes;
     const mesJaFoiExcluido = !doMes && lancamentos.docs.some((lancamento) => lancamento.id === lancamentoDoMesRef.id);
-    const mudaOMes = !concluida && !prazoVencido && !mesJaFoiExcluido && (!doMes ? plano.sugestaoCentavos > 0 : doMes.data().valorCentavos !== valorDoMes);
+    const mudaOMes = !concluida && !prazoVencido && !mesJaFoiExcluido && (!doMes ? plano.sugestaoCentavos > 0 : lerDocumento(doMes).valorCentavos !== valorDoMes);
     if (passadosEmAberto.length === 0 && !mudaOMes && !concluida && !reaberta) return;
 
-    for (const lancamento of passadosEmAberto) fecharLancamentoEmAberto({ transacao, familiaId, referencia: lancamento.ref, dados: lancamento.data(), uid });
+    for (const lancamento of passadosEmAberto) fecharLancamentoEmAberto({ transacao, familiaId, referencia: lancamento.ref, dados: lerDocumento(lancamento), uid });
     if (concluida) {
-      if (doMes && !doMes.data().quitado) fecharLancamentoEmAberto({ transacao, familiaId, referencia: doMes.ref, dados: doMes.data(), uid });
-      transacao.update(metaRef, { situacao: SITUACOES_DA_META.concluida, atualizadoEm: FieldValue.serverTimestamp() });
+      if (doMes && !lerDocumento(doMes).quitado) fecharLancamentoEmAberto({ transacao, familiaId, referencia: doMes.ref, dados: lerDocumento(doMes), uid });
+      atualizarDocumento(transacao, metaRef, { situacao: SITUACOES_DA_META.concluida, atualizadoEm: FieldValue.serverTimestamp() });
     } else if (mudaOMes && doMes) {
-      const pago = doMes.data().pagoCentavos as number;
-      transacao.update(doMes.ref, { valorCentavos: valorDoMes, quitado: pago >= valorDoMes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      const pago = lerDocumento(doMes).pagoCentavos as number;
+      atualizarDocumento(transacao, doMes.ref, { valorCentavos: valorDoMes, quitado: pago >= valorDoMes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -306,13 +316,13 @@ async function completarMeta({
         entidade: ENTIDADES_DO_HISTORICO.lancamento,
         entidadeId: doMes.id,
         acao: ACOES_DO_HISTORICO_DA_META.ajustadoPelaMeta,
-        antes: { valorCentavos: doMes.data().valorCentavos },
+        antes: { valorCentavos: lerDocumento(doMes).valorCentavos },
         depois: { valorCentavos: valorDoMes },
       });
     } else if (mudaOMes) {
       const { fim } = obterIntervaloDoMes({ mes: mesAtual });
-      transacao.set(banco.doc(`familias/${familiaId}/categorias/${ID_DA_CATEGORIA_DE_METAS}`), CATEGORIA_DE_METAS, { merge: true });
-      transacao.set(lancamentoDoMesRef, {
+      gravarDocumento(transacao, banco.doc(`familias/${familiaId}/categorias/${ID_DA_CATEGORIA_DE_METAS}`), CATEGORIA_DE_METAS, { merge: true });
+      gravarDocumento(transacao, lancamentoDoMesRef, {
         tipo: "despesa",
         titulo: dados.nome,
         valorCentavos: plano.sugestaoCentavos,
@@ -343,7 +353,7 @@ async function completarMeta({
         depois: { valorCentavos: plano.sugestaoCentavos },
       });
     }
-    transacao.update(banco.doc(`familias/${familiaId}`), { versao: FieldValue.increment(1) });
+    atualizarDocumento(transacao, banco.doc(`familias/${familiaId}`), { versao: FieldValue.increment(1) });
   });
 }
 
@@ -363,9 +373,9 @@ function fecharLancamentoEmAberto({
   if (dados.excluidoEm !== null || dados.quitado) return;
   const pago = dados.pagoCentavos as number;
   if (pago > 0) {
-    transacao.update(referencia, { valorCentavos: pago, quitado: true, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+    atualizarDocumento(transacao, referencia, { valorCentavos: pago, quitado: true, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
   } else {
-    transacao.update(referencia, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
+    atualizarDocumento(transacao, referencia, { excluidoEm: FieldValue.serverTimestamp(), atualizadoPor: uid });
   }
   registrarHistorico({
     transacao,
@@ -410,11 +420,17 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje }: { familiaId:
     listarLancamentosPorVencimento({ familiaId, inicio, fim }),
     listarFaturasPorVencimento({ familiaId, inicio, fim, hoje }),
   ]);
+  const aportesPorMeta = new Map<string, Map<string, number>>();
   const folgaPorMes = new Map<string, number>();
   for (const lancamento of lancamentos) {
-    if (lancamento.metaId !== null) continue;
     const mes = obterMesDaData({ data: lancamento.vencimento });
-    folgaPorMes.set(mes, (folgaPorMes.get(mes) ?? 0) + (lancamento.tipo === "entrada" ? lancamento.valorCentavos : -lancamento.valorCentavos));
+    if (lancamento.metaId !== null) {
+      const pagos = aportesPorMeta.get(lancamento.metaId) ?? new Map<string, number>();
+      pagos.set(mes, (pagos.get(mes) ?? 0) + lancamento.pagoCentavos);
+      aportesPorMeta.set(lancamento.metaId, pagos);
+      continue;
+    }
+    folgaPorMes.set(mes, (folgaPorMes.get(mes) ?? 0) + (lancamento.tipo === "entrada" ? lancamento.valorCentavos : -lancamento.valorCentavos + lancamento.noCreditoCentavos));
   }
   for (const fatura of faturas) {
     const mes = obterMesDaData({ data: fatura.vencimento });
@@ -425,7 +441,7 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje }: { familiaId:
     const mes = somarMeses({ mes: mesAtual, meses: -indice });
     if (folgaPorMes.has(mes)) folgasAnterioresCentavos.push(folgaPorMes.get(mes) ?? 0);
   }
-  return { folgaDoMesCentavos: folgaPorMes.get(mesAtual) ?? 0, folgasAnterioresCentavos };
+  return { aportesPorMeta, folgaDoMesCentavos: folgaPorMes.get(mesAtual) ?? 0, folgasAnterioresCentavos };
 }
 
 function paraMetaDto({
@@ -463,6 +479,10 @@ function paraMetaDto({
     situacao: dados.situacao,
     contaId: dados.contaId,
     contaOrigemId: dados.contaOrigemId ?? null,
+    aportesPorVencimento: Array.from({ length: MESES_ANTERIORES_DA_MEDIA + 1 }, (_, indice) => {
+      const mes = somarMeses({ mes: mesAtual, meses: indice - MESES_ANTERIORES_DA_MEDIA });
+      return { mes, pagoCentavos: contexto.aportesPorMeta.get(id)?.get(mes) ?? 0 };
+    }),
     prazoVencido: ativa && prazoVencido,
     plano:
       ativa && !prazoVencido && mesAtual >= dados.primeiroMes
@@ -494,7 +514,7 @@ function ordemDaSituacao(situacao: SituacaoDaMeta): number {
 
 async function obterHojeDaFamilia({ familiaId }: { familiaId: string }): Promise<string> {
   const familia = await obterBanco().doc(`familias/${familiaId}`).get();
-  return obterHojeNoFuso({ fuso: familia.data()?.fuso });
+  return obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
 }
 
 function erroDeMetaNaoEncontrada(): ErroDeNegocio {

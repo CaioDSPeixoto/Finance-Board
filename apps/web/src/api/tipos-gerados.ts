@@ -222,6 +222,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/solicitar-recuperacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: email */
+                        email: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Solicitação recebida */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/recuperar": {
         parameters: {
             query?: never;
@@ -432,6 +490,609 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/operacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "idempotency-key": string;
+                };
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Operacao"];
+                };
+            };
+            responses: {
+                /** @description Operação registrada */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/contas/{contaId}/extrato": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    mes: string;
+                };
+                header?: never;
+                path: {
+                    familiaId: string;
+                    contaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Movimentos por conta */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Extrato"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/lixeira": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Lançamentos restauráveis */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Lixeira"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/plano": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Projeção de doze meses */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Plano"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/transferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "idempotency-key": string;
+                };
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["Transferencia"];
+                };
+            };
+            responses: {
+                /** @description Transferência registrada */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 25 alterações por página */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Historico"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        senha: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Dados financeiros da família */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5339,6 +6000,7 @@ export interface components {
             nome: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
             fuso: string;
             /** @description A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados */
             acessoPendente: boolean;
@@ -5359,9 +6021,108 @@ export interface components {
         DadosDaRecuperacaoDaConta: {
             /** Format: email */
             email: string;
+            codigoDoEmail: string;
             nomeDoResponsavel: string;
             novaSenha: string;
         };
+        Operacao: {
+            /** @enum {string} */
+            acao: "resgatar";
+            origemId: string;
+            destinoId: string;
+            /** @description Valor em centavos */
+            valorCentavos: number;
+        } | {
+            /** @enum {string} */
+            acao: "estornarTransferencia";
+            id: string;
+        } | {
+            /** @enum {string} */
+            acao: "ajustar";
+            contaId: string;
+            saldoCentavos: number;
+            esperado: number;
+            motivo: string;
+        } | {
+            /** @enum {string} */
+            acao: "restaurar";
+            id: string;
+        } | {
+            /** @enum {string} */
+            acao: "conferir";
+            cartaoId: string;
+            /** @example 2026-12 */
+            mes: string;
+            esperado: number;
+            valorCentavos: number | 0;
+        } | {
+            /** @enum {string} */
+            acao: "tetos";
+            cartaoId: string | null;
+            valorCentavos: number | 0;
+            alerta: number;
+        };
+        Extrato: {
+            id: string;
+            data: string;
+            tipo: string;
+            valorCentavos: number;
+            descricao: string;
+            reversivel: boolean;
+        }[];
+        Lixeira: {
+            id: string;
+            titulo: string;
+            /** @example 2026-12-31 */
+            vencimento: string;
+            valorCentavos: number;
+        }[];
+        Plano: {
+            livreCentavos: number;
+            parcelasFuturasCentavos: number;
+            meses: {
+                /** @example 2026-12 */
+                mes: string;
+                entradas: number;
+                despesas: number;
+                faturas: number;
+                metas: number;
+                saldo: number;
+                variacao: number;
+                comprometimento: number | null;
+            }[];
+            aumentos: {
+                nome: string;
+                aumento: number;
+            }[];
+            tetos: {
+                nome: string;
+                cartaoId: string | null;
+                valorCentavos: number;
+                alerta: number;
+                usado: number;
+            }[];
+        };
+        Transferencia: {
+            origemId: string;
+            destinoId: string;
+            /** @description Valor em centavos */
+            valorCentavos: number;
+        };
+        Historico: {
+            id: string;
+            entidade: string;
+            acao: string;
+            em: string;
+            porMim: boolean;
+            autor: string;
+            entidadeId: string;
+            contas: string[];
+            antes: string | null;
+            depois: string | null;
+            descricao: string | null;
+            valorCentavos: number | null;
+        }[];
         ListaDeFamilias: {
             familias: components["schemas"]["Familia"][];
         };
@@ -5375,6 +6136,8 @@ export interface components {
         };
         Resumo: {
             hoje: string;
+            saldoDisponivelCentavos: number;
+            saldoReservadoCentavos: number;
             saldoTotalCentavos: number;
             contas: components["schemas"]["Conta"][];
             vencidos: {
@@ -5398,6 +6161,8 @@ export interface components {
             padrao: boolean;
         };
         Lancamento: {
+            revisao?: string;
+            noCreditoCentavos: number;
             id: string;
             /** @enum {string} */
             tipo: "despesa" | "entrada";
@@ -5495,7 +6260,7 @@ export interface components {
             /** @description Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho */
             id: string;
             /** @enum {string} */
-            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "lancamentoAdiado" | "lancamentoExcluido";
+            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "tetoMensal" | "lancamentoAdiado" | "lancamentoExcluido";
             titulo: string;
             valorCentavos: number;
             data: string;
@@ -5519,12 +6284,14 @@ export interface components {
             email: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
             recebeNotificacoes: boolean;
             ehVoce: boolean;
         };
         DadosDoPapel: {
             /** @enum {string} */
             papel: "editor" | "leitor";
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
         };
         DadosDasNotificacoesDoMembro: {
             recebeNotificacoes: boolean;
@@ -5533,12 +6300,14 @@ export interface components {
             codigo: string;
             /** @enum {string} */
             papel: "editor" | "leitor";
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
             recebeNotificacoes: boolean;
             expiraEm: string;
         };
         DadosDoConviteDaFamilia: {
             /** @enum {string} */
             papel: "editor" | "leitor";
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
             recebeNotificacoes: boolean;
         };
         ListaDeConvites: {
@@ -5548,6 +6317,8 @@ export interface components {
             lancamentos: components["schemas"]["Lancamento"][];
         };
         DadosDoLancamento: {
+            /** @example 2026-12-31 */
+            pagamentoEm?: string;
             /** @enum {string} */
             tipo: "despesa" | "entrada";
             titulo?: string | null;
@@ -5560,6 +6331,7 @@ export interface components {
             observacao?: string | null;
         };
         AlteracoesDoLancamento: {
+            revisao: string;
             titulo?: string | null;
             /** @description Valor em centavos */
             valorCentavos?: number;
@@ -5719,6 +6491,11 @@ export interface components {
             parcelaTotal: number | null;
         };
         DadosDaCompra: {
+            lancamentoId?: string;
+            /** @example 2026-12 */
+            saldoAnteriorMes?: string;
+            /** @description Valor em centavos */
+            abertoEsperadoCentavos?: number;
             titulo?: string | null;
             /** @description Valor total da compra */
             valorCentavos: number;
@@ -5755,6 +6532,8 @@ export interface components {
             liberadoCentavos: number;
         };
         DadosDoPagamentoDaFatura: {
+            /** @description Valor em centavos */
+            abertoEsperadoCentavos: number;
             /** @description Valor que saiu da conta */
             valorCentavos: number;
             /** @example 2026-12-31 */
@@ -5787,6 +6566,12 @@ export interface components {
             contaId: string;
             contaOrigemId: string | null;
             prazoVencido: boolean;
+            /** @description Pagamentos de metas pelo mês de vencimento, do mais antigo ao atual */
+            aportesPorVencimento: {
+                /** @example 2026-12 */
+                mes: string;
+                pagoCentavos: number;
+            }[];
             plano: components["schemas"]["PlanoDoMes"];
         };
         PlanoDoMes: {
@@ -5831,7 +6616,7 @@ export interface components {
             /** @enum {string} */
             tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
             /** @enum {string} */
-            corDeDestaque: "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            corDeDestaque: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa";
             /** @enum {string} */
             tamanhoDaFonte: "pequena" | "normal" | "grande" | "muitoGrande";
             ocultarValores: boolean;
@@ -5841,7 +6626,7 @@ export interface components {
             /** @enum {string} */
             tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
             /** @enum {string} */
-            corDeDestaque?: "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            corDeDestaque?: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa";
             /** @enum {string} */
             tamanhoDaFonte?: "pequena" | "normal" | "grande" | "muitoGrande";
             ocultarValores?: boolean;

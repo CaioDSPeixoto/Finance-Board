@@ -8,7 +8,11 @@ export type UsuarioDaSessao = {
   emailVerificado: boolean;
 };
 
-const URL_LOGIN_POR_SENHA = "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword";
+export function enderecoAuth(acao: string, chave: string) {
+  const host = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  const base = host ? "http://" + host + "/identitytoolkit.googleapis.com" : "https://identitytoolkit.googleapis.com";
+  return base + "/v1/accounts:" + acao + "?key=" + encodeURIComponent(chave);
+}
 const TEMPO_LIMITE_DO_LOGIN_EM_MS = 10_000;
 const MILISSEGUNDOS_POR_SEGUNDO = 1000;
 
@@ -66,10 +70,10 @@ export async function validarSessao({
   }
 }
 
-async function autenticarComSenha({ email, senha, chaveWeb }: { email: string; senha: string; chaveWeb: string }): Promise<string> {
+export async function autenticarComSenha({ email, senha, chaveWeb }: { email: string; senha: string; chaveWeb: string }): Promise<string> {
   let resposta: Response;
   try {
-    resposta = await fetch(`${URL_LOGIN_POR_SENHA}?key=${encodeURIComponent(chaveWeb)}`, {
+    resposta = await fetch(enderecoAuth("signInWithPassword", chaveWeb), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password: senha, returnSecureToken: true }),

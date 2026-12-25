@@ -1,3 +1,7 @@
+import { GuiaDaCaju } from "../componentes/GuiaDaCaju";
+import { useState } from "react";
+import { chamarApi } from "../api/cliente";
+import { pode } from "../api/financeiro";
 import { Link } from "react-router";
 import { useSair, useUsuarioAtual } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
@@ -30,9 +34,11 @@ export function Menu() {
           <ItemDoMenu para="/convidar" icone="convite" titulo={textos.convidarPessoas.titulo} descricao={textos.convidarPessoas.descricaoNoMenu} />
         )}
         {usuario.data?.ehAdministrador && (
-          <ItemDoMenu para="/usuarios" icone="familia" titulo={textos.usuariosDoSistema.titulo} descricao={textos.usuariosDoSistema.descricaoNoMenu} />
+          <li className="rounded-xl border border-destaque bg-destaque-fundo"><span className="block px-4 pt-3 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</span><ul><ItemDoMenu para="/usuarios" icone="familia" titulo={textos.usuariosDoSistema.titulo} descricao={textos.usuariosDoSistema.descricaoNoMenu} /></ul></li>
         )}
       </ul>
+      <GuiaDaCaju />
+      {pode(familia,"exportar") && <Exportar key={familia.id} />}
       <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={`${classes.botaoPerigoSuave} h-12 w-full`}>
         <Icone nome="sair" />
         {textos.menu.sairDoApp}
@@ -56,4 +62,39 @@ function ItemDoMenu({ para, icone, titulo, descricao }: { para: string; icone: N
       </Link>
     </li>
   );
+}
+
+function Exportar() {
+  const textos = useTextos();
+  const { familia } = useFamiliaAtual();
+  const [ocupado, processar] = useState(false);
+  const [mensagem, informar] = useState("");
+  return <details className={classes.cartao}>
+    <summary className="cursor-pointer font-semibold">{textos.baixar}</summary>
+    <form className="mt-3 grid gap-3" onSubmit={async e => {
+      e.preventDefault();
+      if (ocupado) return;
+      const senha = new FormData(e.currentTarget).get("senha");
+      e.currentTarget.reset();
+      processar(true);
+      informar("");
+      try {
+        const dados = await chamarApi({ caminho: "/api/familias/" + familia.id + "/exportacao", metodo: "POST", corpo: { senha } });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([JSON.stringify(dados,null,2)], {type:"application/json"}));
+        link.download = "finance-board-" + new Date().toISOString().slice(0,10) + ".json";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        informar(textos.prontoExportar);
+      } catch (erro) { informar((erro as Error).message); }
+      finally { processar(false); }
+    }}>
+      <p className={classes.textoSuave}>{textos.avisoExportar}</p>
+      <label className={classes.rotuloDeCampo}>{textos.senhaExportar}
+        <input className={classes.campo} name="senha" type="password" autoComplete="current-password" required disabled={ocupado} />
+      </label>
+      <button className={classes.botaoPrimario} disabled={ocupado}>{textos.baixar}</button>
+      <p role="status">{mensagem}</p>
+    </form>
+  </details>;
 }

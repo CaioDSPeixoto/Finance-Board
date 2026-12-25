@@ -1,0 +1,66 @@
+import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
+import { obterHojeNoFuso, obterIntervaloDoMes, somarMeses } from "../dominio/datas.ts";
+import { PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
+import { obterBanco } from "../firebase.ts";
+import { listarFaturasPorVencimento } from "./cartoes.ts";
+import { listarContasDaFamilia } from "./contas.ts";
+import { listarLancamentosPorVencimento } from "./lancamentos.ts";
+import { exigirPapel } from "./permissoes.ts";
+
+export async function planejar(familiaId: string, uid: string) {
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
+  const raiz = obterBanco().collection("familias").doc(familiaId);
+  const hoje = obterHojeNoFuso({ fuso: lerDocumento(await raiz.get())?.fuso });
+  const mes = hoje.slice(0,7);
+  const periodo = (meses: number) => somarMeses({ mes, meses });
+  const inicio = periodo(-1) + "-01";
+  const fim = obterIntervaloDoMes({ mes: periodo(11) }).fim;
+  const [contas, itens, faturas, limites, parcelas] = await Promise.all([
+    listarContasDaFamilia({ familiaId }),
+    listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: true }),
+    listarFaturasPorVencimento({ familiaId, hoje, inicio: "0001-01-01", fim }),
+    raiz.collection("tetos").get(),
+    raiz.collection("lancamentos").where("origem","==","compraNoCartao").where("vencimento",">=",periodo(1)+"-01").get()
+  ]);
+  let saldo = contas.reduce((s,c) => s + (c.tipo === "reserva" ? 0 : c.saldoCentavos), 0);
+  let livreCentavos = saldo;
+  const custos = (m: string) => itens.reduce((s,l) => s + (l.tipo === "despesa" && !l.metaId && l.vencimento.startsWith(m) ? l.valorCentavos - l.noCreditoCentavos : 0),0);
+  const totalFaturas = (m: string) => faturas.reduce((s,f) => s + (f.vencimento.startsWith(m) ? f.totalCentavos - f.roladoCentavos : 0),0);
+  const meses = Array.from({ length: 12 }, (_,i) => {
+    const m = periodo(i);
+    const inclui = (data: string) => data.startsWith(m) || (i === 0 && data < m);
+    let entradas = 0, receber = 0, pagar = 0, metas = 0;
+    for (const l of itens) {
+      if (!inclui(l.vencimento)) continue;
+      if (l.tipo === "entrada") {
+        if (l.vencimento.startsWith(m)) entradas += l.valorCentavos;
+        receber += l.abertoCentavos;
+      } else if (l.metaId) metas += l.abertoCentavos;
+      else pagar += l.abertoCentavos;
+    }
+    for (const f of faturas) if (inclui(f.vencimento)) pagar += Math.max(0,f.abertoCentavos);
+    if (!i) livreCentavos -= pagar + metas;
+    saldo += receber - pagar - metas;
+    const cartoes = totalFaturas(m);
+    const despesas = custos(m) + cartoes;
+    return { mes: m, entradas, despesas, faturas: cartoes, metas, saldo,
+      variacao: despesas - custos(periodo(i-1)) - totalFaturas(periodo(i-1)),
+      comprometimento: entradas ? Math.round(100 * despesas / entradas) : null };
+  });
+  const aumentos = itens.flatMap(l => {
+    if (!l.fixoId || l.tipo !== "despesa" || !l.vencimento.startsWith(mes)) return [];
+    const anterior = itens.find(a => a.fixoId === l.fixoId && a.vencimento.startsWith(periodo(-1)));
+    if (!anterior || anterior.valorCentavos >= l.valorCentavos) return [];
+    return [{ nome: l.titulo ?? l.categoriaId, aumento: l.valorCentavos - anterior.valorCentavos }];
+  });
+  const tetos = limites.docs.map(doc => {
+    const d = lerDocumento(doc);
+    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos : 0),0);
+    return { nome: faturas.find(f => f.cartaoId === d.cartaoId)?.cartaoNome ?? "", cartaoId: d.cartaoId as string | null, valorCentavos: Number(d.valorCentavos), alerta: Number(d.alerta), usado };
+  });
+  const parcelasFuturasCentavos = parcelas.docs.reduce((s,doc) => {
+    const p = lerDocumento(doc);
+    return s + (!p.excluidoEm && p.parcelaTotal > 1 ? p.valorCentavos : 0);
+  },0);
+  return { meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos };
+}

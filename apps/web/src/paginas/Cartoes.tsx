@@ -1,3 +1,5 @@
+import { DicaDaCaju } from "../componentes/Caju";
+import { pode } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useCartoes, useContas, useCriarCartao, type Cartao } from "../api/financeiro";
@@ -24,7 +26,7 @@ export function Cartoes() {
   const { familia } = useFamiliaAtual();
   const cartoes = useCartoes({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const podeEscrever = familia.papel !== "leitor";
+  const podeEscrever = pode(familia, "cartoes");
   return (
     <main className={classes.pagina}>
       <header className="flex items-center justify-between gap-3">
@@ -36,6 +38,7 @@ export function Cartoes() {
           </button>
         )}
       </header>
+      <DicaDaCaju cartoes={cartoes.data} />
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
       {cartoes.isPending && <EsqueletoDeLista linhas={2} />}
       {cartoes.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(cartoes.error.message)} aoTentarDeNovo={() => void cartoes.refetch()} />}
@@ -65,11 +68,12 @@ export function Cartoes() {
 
 function ItemDeCartao({ cartao }: { cartao: Cartao }) {
   const textos = useTextos();
+  const { familia } = useFamiliaAtual();
   const fatura = cartao.faturaAPagar ?? cartao.faturaAtual;
   const rotulo = cartao.faturaAPagar ? textos.cartoes.faturaAPagar : textos.cartoes.faturaAtual;
   return (
     <li>
-      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className={`${classes.itemDeLista} flex h-full flex-col gap-4 p-3`}>
+      <Link to={`/cartoes/${cartao.id}?mes=${fatura.mes}`} className={`${classes.itemDeLista} flex flex-col gap-4 p-3`}>
         <CartaoDePlastico cartao={cartao}>
           <span className="flex items-end justify-between gap-3">
             <span>
@@ -91,6 +95,11 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
           </span>
         </span>
       </Link>
+      {pode(familia,"faturas") && fatura.abertoCentavos > 0 && (
+        <Link className={classes.botaoSecundario + " mt-2 w-full"} to={"/cartoes/" + cartao.id + "?pagar=1&mes=" + fatura.mes}>
+          {textos.cartoes.pagarFatura}
+        </Link>
+      )}
     </li>
   );
 }
