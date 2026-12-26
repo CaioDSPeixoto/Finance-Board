@@ -39,6 +39,7 @@ export const ptBR = {
       "Abra o planejamento para conferir o que fica livre antes das próximas entradas.",
     ],
     parcelamento: "A compra usa o limite total agora. Cada parcela entra na fatura indicada abaixo.",
+    fixar: "Manter na tela", soltar: "Desafixar",
     verConquistas: "Ver conquistas",
     consistencia: "Um hábito em construção",
     mesesComAporte: (n: number) => "Há aportes registrados para " + n + " dos últimos quatro meses, contando o atual. Cada contribuição conta.",
@@ -69,10 +70,10 @@ export const ptBR = {
       { rota: "/", alvo: "saldo", titulo: "Seu saldo disponível", texto: "Aqui fica o dinheiro fora das reservas. Abra esse cartão para conferir o saldo de cada conta." },
       { rota: "/", alvo: "lancar", titulo: "Registre o que entrou ou saiu", texto: "Use Lançar para registrar uma entrada ou um gasto. Uma compra no crédito ocupa o limite pelo valor total." },
       { rota: "/lancamentos", alvo: "mes", titulo: "Confira outro mês", texto: "Use as setas para mudar o mês de vencimento. Abra um lançamento para consultar os pagamentos e o que falta pagar." },
-      { rota: "/cartoes", alvo: "cartoes", titulo: "Acompanhe as faturas", texto: "Selecione um cartão para conferir as compras. Pagar a fatura libera limite sem repetir o gasto." },
+      { rota: "/cartoes", alvo: "cartoes", titulo: "Acompanhe as faturas", texto: "Em Menu, abra Cartões e escolha o cartão para registrar compras. Pagar a fatura libera limite sem repetir o gasto." },
       { rota: "/menu", alvo: "contas", titulo: "Onde está o dinheiro?", texto: "Em Contas, confira o extrato. Para mover dinheiro entre contas da família, use uma transferência." },
       { rota: "/menu", alvo: "metas", titulo: "Planeje uma reserva", texto: "Em Metas, acompanhe o progresso e veja em quais meses houve aportes." },
-      { rota: "/", alvo: "planejamento", titulo: "Olhe os próximos meses", texto: "Abra o planejamento para revisar o saldo previsto e as parcelas futuras. Você pode repetir este guia no Menu." },
+      { rota: "/planejamento", alvo: "planejamento", titulo: "Olhe os próximos meses", texto: "Abra cada mês para revisar o saldo previsto e as parcelas futuras. Você pode repetir este guia no Menu." },
     ],
     indisponivel: "Esta opção não está disponível agora. Você pode continuar o guia.",
 
@@ -102,6 +103,8 @@ export const ptBR = {
     } as Record<string,string>,
   },
   gestao: {
+    assinaturas: "Assinaturas previstas",
+    menuCartoes: "Compras, parcelas, assinaturas e faturas",
     extrato: "Extrato e movimentações", conta: "Conta", mes: "Mês", vazio: "Sem movimentos neste período.",
     estornar: "Estornar transferência", confirmar: "Confirmar operação", resgate: "Resgatar da reserva", ajuste: "Ajustar saldo",
     negativo: "Saldo negativo", motivo: "Justificativa do ajuste", novo: "Novo saldo", cancelar: "Cancelar", salvo: "Operação registrada.",
@@ -119,7 +122,7 @@ export const ptBR = {
   },
   operacoes: {
     evento: (entidade: string, acao: string) => {
-      const nomes: Record<string,string> = { exportacao:"Exportação", lancamento:"Lançamento", cartao:"Cartão", transferencia:"Transferência", familia:"Família", fixo:"Conta fixa", membro:"Membro", meta:"Meta", conta:"Conta", compra:"Compra", fatura:"Fatura" };
+      const nomes: Record<string,string> = { assinatura:"Assinatura", exportacao:"Exportação", lancamento:"Lançamento", cartao:"Cartão", transferencia:"Transferência", familia:"Família", fixo:"Conta fixa", membro:"Membro", meta:"Meta", conta:"Conta", compra:"Compra", fatura:"Fatura" };
       return (nomes[entidade] ?? entidade) + " · " + acao.replaceAll("_"," ");
     },
     livre: "Saldo disponível", reservado: "Reservado em metas", transferir: "Transferir entre contas", origem: "De", destino: "Para",
@@ -132,7 +135,7 @@ export const ptBR = {
     instrucoes: "O saldo em aberto será quitado no crédito. O dinheiro sairá da conta ao pagar a fatura.",
   },
   permissoes: {
-    resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos e alertas",
+    assinatura: "Cadastra assinaturas", encerrarAssinatura: "Encerra assinaturas", resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos e alertas",
     transferir: "Transfere entre contas",
     "lancar": "Faz lançamentos",
     "editar": "Edita e adia lançamentos",
@@ -151,7 +154,7 @@ export const ptBR = {
     "editarMetas": "Edita, encerra e pula meses de metas",
     "exportar": "Exporta os dados da família"
 },
-  admin: "Só administrador", baixar: "Exportar dados da família", avisoExportar: "JSON com todo o histórico financeiro compartilhado. O arquivo contém dados sensíveis sem criptografia. A exportação fica registrada na sua conta.", senhaExportar: "Confirme sua senha", prontoExportar: "Arquivo gerado. Confira os downloads.", compra: "Registrar compra no cartão", efeitoCompra: "A compra usa o limite agora. O dinheiro sai da conta ao pagar a fatura.", efeitoFatura: "Pagar a fatura libera limite e debita a conta escolhida.",
+  admin: "Só administrador", baixar: "Exportar dados da família", avisoExportar: "JSON com histórico financeiro, compras, faturas, assinaturas, metas e projeção de 12 meses. O arquivo contém dados sensíveis sem criptografia. A exportação fica registrada na sua conta.", senhaExportar: "Confirme sua senha", prontoExportar: "Arquivo gerado. Confira os downloads.", compra: "Registrar compra no cartão", efeitoCompra: "A compra usa o limite agora. O dinheiro sai da conta ao pagar a fatura.", efeitoFatura: "Pagar a fatura libera limite e debita a conta escolhida.",
   formato: {
     localidade: "pt-BR",
     moeda: "BRL",
@@ -255,6 +258,7 @@ export const ptBR = {
     semPagamentoParaEstornar: "Não há pagamento para estornar.",
   } as Record<string, string>,
   navegacao: {
+    planejamento: "Planejar",
     inicio: "Início",
     lancamentos: "Lançamentos",
     cartoes: "Cartões",

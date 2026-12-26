@@ -273,6 +273,68 @@
               "acao": {
                 "type": "string",
                 "enum": [
+                  "assinatura"
+                ]
+              },
+              "cartaoId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "titulo": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "inicio": {
+                "type": "string",
+                "example": "2026-12-31"
+              },
+              "valorCentavos": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000000000,
+                "description": "Valor em centavos"
+              },
+              "categoriaId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "required": [
+              "acao",
+              "cartaoId",
+              "titulo",
+              "inicio",
+              "valorCentavos",
+              "categoriaId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "encerrarAssinatura"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              }
+            },
+            "required": [
+              "acao",
+              "id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
                   "resgatar"
                 ]
               },
@@ -534,6 +596,113 @@
           "parcelasFuturasCentavos": {
             "type": "integer"
           },
+          "previsoes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "assinaturaId": {
+                  "type": "string"
+                },
+                "cartaoId": {
+                  "type": "string"
+                },
+                "data": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "vencimento": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "assinaturaId",
+                "cartaoId",
+                "data",
+                "vencimento",
+                "valorCentavos"
+              ]
+            }
+          },
+          "assinaturas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "cartaoId": {
+                  "type": "string"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "categoriaId": {
+                  "type": "string"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                },
+                "proxima": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                }
+              },
+              "required": [
+                "id",
+                "cartaoId",
+                "titulo",
+                "categoriaId",
+                "valorCentavos",
+                "proxima"
+              ]
+            }
+          },
+          "parcelas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cartaoId": {
+                  "type": "string"
+                },
+                "compraId": {
+                  "type": "string"
+                },
+                "titulo": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "vencimento": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "numero": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "valorCentavos": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "cartaoId",
+                "compraId",
+                "titulo",
+                "vencimento",
+                "numero",
+                "total",
+                "valorCentavos"
+              ]
+            }
+          },
           "meses": {
             "type": "array",
             "items": {
@@ -542,6 +711,9 @@
                 "mes": {
                   "type": "string",
                   "example": "2026-12"
+                },
+                "assinaturas": {
+                  "type": "integer"
                 },
                 "entradas": {
                   "type": "integer"
@@ -568,6 +740,7 @@
               },
               "required": [
                 "mes",
+                "assinaturas",
                 "entradas",
                 "despesas",
                 "faturas",
@@ -631,6 +804,9 @@
         "required": [
           "livreCentavos",
           "parcelasFuturasCentavos",
+          "previsoes",
+          "assinaturas",
+          "parcelas",
           "meses",
           "aumentos",
           "tetos"
@@ -2335,6 +2511,19 @@
           "saldoAnteriorMes": {
             "type": "string",
             "example": "2026-12"
+          },
+          "primeiroFechamento": {
+            "type": "string",
+            "example": "2026-12"
+          },
+          "parcelasPagas": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 119
+          },
+          "assinaturaId": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,64}$"
           },
           "abertoEsperadoCentavos": {
             "type": "integer",

@@ -1,5 +1,4 @@
 import { DicaDaCaju } from "../componentes/Caju";
-import { Planejamento } from "../componentes/Planejamento";
 import { Link } from "react-router";
 import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
 import { usePreferencias, useSalvarPreferencias } from "../api/usuario";
@@ -57,7 +56,7 @@ export function Inicio() {
             <div className="empty:hidden min-[1050px]:order-last min-[1050px]:col-span-2"><DicaDaCaju resumo={resumo.data} /></div>
             <ResumoDoMes mes={resumo.data.mes} />
           </div>
-          <section aria-label={textos.inicio.indicadores} className="grid gap-2 sm:grid-cols-3 md:gap-3">
+          <section aria-label={textos.inicio.indicadores} className="grid gap-1 rounded-2xl max-sm:border max-sm:border-borda max-sm:bg-superficie max-sm:p-3 sm:grid-cols-3 md:gap-3">
             <Indicador
               icone="alerta"
               rotulo={textos.inicio.vencidos}
@@ -93,7 +92,7 @@ export function Inicio() {
           </div>
         </>
       )}
-      <Planejamento key={familia.id} />
+      <Link to="/planejamento" className={classes.botaoSecundario}><Icone nome="alta" />{textos.gestao.plano}</Link>
     </main>
   );
 }
@@ -195,7 +194,7 @@ function LinhaDoResumo({
 
 function Indicador({ icone, rotulo, valor, detalhe, tom }: { icone: NomeDoIcone; rotulo: string; valor: string; detalhe?: string; tom: TomVisual }) {
   return (
-    <div className={`${classes.cartaoCompacto} flex min-w-0 items-center gap-3 sm:flex-col sm:items-start sm:gap-2 ${tom === "perigo" ? "border-perigo/50" : ""}`}>
+    <div className={`${classes.cartaoCompacto} max-sm:border-0 max-sm:p-0 max-sm:shadow-none max-sm:[&>span]:hidden flex min-w-0 items-center gap-3 sm:flex-col sm:items-start sm:gap-2 ${tom === "perigo" ? "border-perigo/50" : ""}`}>
       <IconeEmCirculo icone={icone} tom={tom} tamanho="pequeno" />
       <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
         <p className="text-sm leading-tight text-texto-suave sm:text-xs">{rotulo}</p>

@@ -489,7 +489,7 @@ export function pode(familia: Familia, ...acoes: Permissao[]) {
 }
 
 // Uma nova tentativa com o mesmo formulário pode ter sido confirmada antes da queda da conexão.
-function useTentativaDeCriacao() {
+export function useTentativaDeCriacao() {
   const anterior = useRef<{ dados: string; chave: string } | null>(null);
   return {
     chave(dados: object) {

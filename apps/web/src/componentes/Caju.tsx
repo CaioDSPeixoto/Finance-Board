@@ -5,7 +5,7 @@ import { pode } from "../api/financeiro";
 import type { components } from "../api/tipos-gerados";
 import { formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Cartao, Meta, Resumo } from "../api/financeiro";
 import { useValoresOcultos } from "../api/usuario";
@@ -33,7 +33,7 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
   const ocultos = useValoresOcultos();
   const rota = pathname.split("/")[1] ?? "";
   const padrao: Dica = { tipo: "oi", titulo: t.nome, texto: t.dicas[rota] ?? t.geral };
-  if (ocultos && plano) return [];
+  if (ocultos && plano) return [{ ...padrao, texto: t.privado }];
   if (ocultos) return [resumo ? { ...padrao, texto: t.privado } : padrao];
 
   const dicas: Dica[] = [];
@@ -59,7 +59,7 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
   }
 
   if (resumo) {
-    const planejamento = { nome: t.planejamento, destino: "planejamento" };
+    const planejamento = { nome: t.planejamento, destino: "/planejamento" };
     const progresso = { nome: t.verMetas, destino: "/metas" };
     if (resumo.vencidos.quantidade > 0) dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.vencidas });
     if (resumo.mes.saldoPrevistoNoFimDoMesCentavos < 0)
@@ -140,41 +140,48 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
   const [ajuda, explicar] = useState(false);
   const rota = useLocation().pathname.split("/")[1] ?? "";
   const dica: Dica = ajuda ? { tipo: "livro", titulo: t.ajuda, texto: t.explicacoes[plano ? "plano" : rota] ?? t.geral } : dicas[indice]!;
-  const preferencia = plano ? "caju-plano-recolhida" : "caju-recolhida";
-  const [aberta, mudar] = useState(() => {
-    if (manual) return false;
-    try { return localStorage.getItem(preferencia) !== "sim"; } catch { return true; }
-  });
+  const [fixa, fixar] = useState(false);
+  const [aberta, mudar] = useState(!manual);
+  const [pausa, pausar] = useState(false);
   const [cantinho, posicionar] = useState<HTMLElement | null>(null);
   const painel = useRef<HTMLElement>(null);
-  const solicitada = useRef(false);
-  useLayoutEffect(() => {
-    posicionar(document.getElementById("cantinho-caju"));
-    if (!solicitada.current) return;
-    if (aberta) {
-      painel.current?.focus({ preventScroll: true });
-      painel.current?.scrollIntoView({ block: "nearest" });
-    } else document.getElementById("abrir-dica-caju")?.focus({ preventScroll: true });
-  }, [aberta]);
-  function alternar() {
-    solicitada.current = !plano;
-    mudar(!aberta);
+  const botao = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => posicionar(document.getElementById("cantinho-caju")), []);
+  useEffect(() => {
+    if (!aberta || fixa || pausa) return;
+    const timer = window.setTimeout(() => mudar(false), 8000);
+    return () => window.clearTimeout(timer);
+  }, [aberta, fixa, pausa, indice, ajuda]);
+  useEffect(() => {
+    if (!aberta) return;
+    function tecla(e: KeyboardEvent) {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) fechar();
+    }
+    function fora(e: PointerEvent) {
+      if (!fixa && !painel.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) { mudar(false); pausar(false); }
+    }
+    document.addEventListener("keydown", tecla);
+    document.addEventListener("pointerdown", fora);
+    return () => { document.removeEventListener("keydown", tecla); document.removeEventListener("pointerdown", fora); };
+  }, [aberta, fixa]);
+  function fechar() {
+    mudar(false);
+    fixar(false);
+    pausar(false);
     explicar(false);
-    if (manual) return;
-    try { localStorage.setItem(preferencia, aberta ? "sim" : "nao"); } catch { /* Apenas nesta tela. */ }
+    botao.current?.focus({ preventScroll: true });
   }
   const acao = dica.acao;
-  if (!aberta && !plano) return cantinho && createPortal(
-    <button id="abrir-dica-caju" type="button" className="atalho-caju" aria-label={t.abrir}
-      title={t.abrir} aria-expanded={false} onClick={alternar}>
+  if (!cantinho) return null;
+  return createPortal(<>
+    <button ref={botao} id="abrir-dica-caju" type="button" className="atalho-caju" aria-label={aberta ? t.fechar : t.abrir}
+      title={aberta ? t.fechar : t.abrir} aria-expanded={aberta} onClick={() => aberta ? fechar() : mudar(true)}>
       <img src="/caju-64.png" alt="" className="h-9 w-9" />
       <Icone nome="ideia" tamanho={18} />
-    </button>, cantinho);
-  if (!aberta) return <button type="button" aria-expanded={false} onClick={alternar} className={classes.linkDeAcao + " text-sm"}>
-    <img src="/caju-64.png" alt="" className="h-9 w-9" />{plano ? t.revisarPlano : t.abrir}
-  </button>;
-
-  return <aside ref={painel} tabIndex={-1} className="scroll-my-24 caju-dica relative grid w-full grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
+    </button>
+    {aberta && <aside ref={painel} onMouseEnter={() => pausar(true)} onMouseLeave={() => pausar(false)}
+      onFocus={() => pausar(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) pausar(false); }}
+      className="balao-caju caju-dica absolute grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
     <button type="button" aria-pressed={ajuda} onClick={() => explicar(!ajuda)}
       className="flex w-20 flex-col items-center rounded-xl text-xs font-semibold text-destaque-claro">
       <ExpressaoDaCaju tipo={dica.tipo} />
@@ -187,17 +194,19 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
     <div className="col-span-2 flex flex-wrap items-center gap-x-2 empty:hidden">
         {acao && (acao.destino.startsWith("/") ?
           <Link className={classes.linkDeAcao} to={acao.destino}>{acao.nome}</Link> :
-          <button type="button" className={classes.linkDeAcao} onClick={() => irPara(acao.destino)}>{acao.nome}</button>)}
+          <button type="button" className={classes.linkDeAcao} onClick={() => { fechar(); irPara(acao.destino); }}>{acao.nome}</button>)}
         {!ajuda && dicas.length > 1 && <button type="button" className={classes.linkDeAcao}
           onClick={() => selecionar((indice + 1) % dicas.length)}>
           {t.outra} <span className="text-xs tabular-nums" aria-hidden>{indice + 1}/{dicas.length}</span>
           <span className="sr-only">{t.posicao(indice + 1, dicas.length)}</span>
         </button>}
+        <button type="button" aria-pressed={fixa} className={classes.linkDeAcao} onClick={() => fixar(!fixa)}>{fixa ? t.soltar : t.fixar}</button>
         {convite && <GuiaDaCaju convite />}
     </div>
-    <button type="button" aria-label={t.fechar} aria-expanded={true} onClick={alternar}
+    <button type="button" aria-label={t.fechar} aria-expanded={true} onClick={fechar}
       className="absolute top-0 right-0 grid h-11 w-11 place-items-center rounded-full text-texto-suave hover:bg-superficie-alta">
       <Icone nome="fechar" tamanho={16} />
     </button>
-  </aside>;
+  </aside>}
+  </>, cantinho);
 }

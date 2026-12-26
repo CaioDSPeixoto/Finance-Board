@@ -8,7 +8,7 @@ import { ErroDeNegocio } from "../erros.ts";
 import type { esquemaOperacao } from "../esquemas-financeiro.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
-import { exigirContaAtiva } from "./lancamentos.ts";
+import { exigirContaAtiva, validarReferencias } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
@@ -18,7 +18,12 @@ function conflito(mensagem: string): never {
 function saldo(d: DocumentData) { return d.saldoInicialCentavos + (d.efeitosAcumuladosCentavos ?? 0); }
 
 export async function operar(familiaId: string, uid: string, chaveDeIdempotencia: string, op: z.infer<typeof esquemaOperacao>) {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: op.acao });
+  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao:
+    op.acao === "assinatura" ? "fixos" : op.acao === "encerrarAssinatura" ? "editarFixos" : op.acao });
+  if (op.acao === "assinatura") {
+    await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "comprar" });
+    await validarReferencias({ familiaId, tipo: "despesa", categoriaId: op.categoriaId, contaId: null });
+  }
   const raiz = obterBanco().collection("familias").doc(familiaId);
   return executarEmTransacao({ familiaId, uid, chaveDeIdempotencia, pedido: { operacao: "operar", op },
     acao: async transacao => {
@@ -38,6 +43,21 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
           if (snap.exists) atualizarDocumento(transacao, ref, { efeitosAcumuladosCentavos });
           else gravarDocumento(transacao, ref, { ...CONTA_PADRAO, efeitosAcumuladosCentavos });
         }};
+      }
+      if (op.acao === "assinatura") {
+        const cartao = lerDocumento(await transacao.get(raiz.collection("cartoes").doc(op.cartaoId)));
+        if (!cartao?.ativo) conflito("Cartão indisponível.");
+        const ref = raiz.collection("assinaturas").doc();
+        gravarDocumento(transacao, ref, { ...op, ...autor, ativa: true, proxima: op.inicio,
+          diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
+        return registrar("assinatura", ref.id, op);
+      }
+      if (op.acao === "encerrarAssinatura") {
+        const ref = raiz.collection("assinaturas").doc(op.id);
+        const atual = lerDocumento(await transacao.get(ref));
+        if (!atual?.ativa) conflito("Assinatura já encerrada.");
+        atualizarDocumento(transacao, ref, { ativa: false, encerradaEm: data });
+        return registrar("assinatura", ref.id, { ativa: false }, { ativa: true });
       }
       if (op.acao === "restaurar") {
         const ref = raiz.collection("lancamentos").doc(op.id);

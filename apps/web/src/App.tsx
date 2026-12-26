@@ -1,3 +1,4 @@
+import { Planejamento } from "./componentes/Planejamento";
 import { lazy, Suspense } from "react";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
@@ -46,6 +47,7 @@ export function App() {
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
+        <Route path="/planejamento" element={<Planejamento />} />
         <Route path="/cartoes" element={<Cartoes />} />
         <Route path="/cartoes/:cartaoId" element={<Cartao />} />
         <Route path="/menu" element={<Menu />} />

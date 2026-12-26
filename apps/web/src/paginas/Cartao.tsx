@@ -1,3 +1,4 @@
+import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Parcelas } from "../componentes/AcoesDoLancamento";
 import { pode, useOperar, useRegistrarCompra } from "../api/financeiro";
@@ -95,6 +96,7 @@ export function Cartao() {
         <div className="flex flex-col gap-3">
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
+          <GestaoDoCartao key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />
         </div>
       )}
       <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>

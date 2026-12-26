@@ -366,3 +366,14 @@ body {
 .guia-painel progress::-webkit-progress-value { background: var(--cor-destaque); }
 .guia-painel progress::-webkit-progress-bar { background: var(--cor-borda); }
 .guia-painel progress::-moz-progress-bar { background: var(--cor-destaque); }
+
+.balao-caju {
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 30;
+  width: min(24rem, 100vw - 2rem);
+  max-height: calc(100dvh - 11rem);
+  overflow: auto;
+  white-space: normal;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 24%);
+}

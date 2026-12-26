@@ -11,7 +11,7 @@ import {
   montarIdDaFatura,
   type CicloDaFatura,
 } from "../dominio/cartoes.ts";
-import { obterHojeNoFuso, obterIntervaloDoMes, somarMeses } from "../dominio/datas.ts";
+import { montarDataNoMes, obterHojeNoFuso, obterIntervaloDoMes, somarMeses } from "../dominio/datas.ts";
 import {
   ID_DA_CATEGORIA_DO_CREDITO_NA_FATURA,
   ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA,
@@ -138,6 +138,9 @@ export type AlteracoesDoCartao = {
 export type DadosDaCompra = {
   lancamentoId?: string;
   saldoAnteriorMes?: string;
+  primeiroFechamento?: string;
+  parcelasPagas?: number;
+  assinaturaId?: string;
   abertoEsperadoCentavos?: number;
   titulo: string | null;
   valorCentavos: number;
@@ -336,14 +339,27 @@ export async function registrarCompra({
       const primeiroCiclo = calcularCicloDaCompra({ data: dados.data, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
       const ciclos = valoresDasParcelas.map((_, indice) =>
         calcularCicloDoMes({
-          mes: somarMeses({ mes: dados.saldoAnteriorMes ?? primeiroCiclo.mes, meses: indice }),
+          mes: somarMeses({ mes: dados.saldoAnteriorMes ?? dados.primeiroFechamento ?? primeiroCiclo.mes, meses: indice }),
           diaDeFechamento: cartao.diaDeFechamento,
           diaDeVencimento: cartao.diaDeVencimento,
         }),
       );
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
       const raiz = banco.collection("familias").doc(familiaId);
-      const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean } = {};
+      const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean; assinaturaId?: string } = {};
+      if (dados.assinaturaId) {
+        const ref = raiz.collection("assinaturas").doc(dados.assinaturaId);
+        const atual = lerDocumento(await transacao.get(ref));
+        const hoje = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(raiz))?.fuso });
+        if (!atual?.ativa || atual.cartaoId !== cartaoId || atual.proxima !== dados.data ||
+            atual.proxima > hoje || atual.valorCentavos !== dados.valorCentavos || atual.titulo !== dados.titulo ||
+            atual.categoriaId !== categoriaId) {
+          throw new ErroDeNegocio({ status: 409, codigo: "assinatura_alterada", mensagem: "Confira o valor e a próxima data da assinatura." });
+        }
+        const mes = somarMeses({ mes: dados.data.slice(0, 7), meses: 1 });
+        atualizarDocumento(transacao, ref, { proxima: montarDataNoMes({ mes, dia: Number(atual.inicio.slice(8)) }) });
+        vinculo.assinaturaId = ref.id;
+      }
       let titulo = dados.titulo;
       let categoriaDaCompra = categoriaId;
       if (dados.saldoAnteriorMes) {
@@ -354,7 +370,7 @@ export async function registrarCompra({
           limiteJaUsadoCentavos: cartao.limiteJaUsadoCentavos - dados.valorCentavos,
         });
         vinculo.saldoAnterior = true;
-        categoriaDaCompra = ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA;
+        categoriaDaCompra = dados.categoriaId ?? ID_DA_CATEGORIA_DO_RESTANTE_DA_FATURA;
       }
       if (dados.lancamentoId) {
         const ref = raiz.collection("lancamentos").doc(dados.lancamentoId);
@@ -387,7 +403,8 @@ export async function registrarCompra({
       valoresDasParcelas.forEach((valorCentavos, indice) => {
         const ciclo = ciclos[indice]!;
         const referencia = referenciasDasParcelas[indice]!;
-        const parcelado = dados.parcelas > 1;
+        const pagas = dados.parcelasPagas ?? 0;
+        const parcelado = dados.parcelas + pagas > 1;
         const item = gravarItemNaFatura({
           transacao,
           somas,
@@ -404,8 +421,8 @@ export async function registrarCompra({
             categoriaId: categoriaDaCompra,
             origem: ORIGENS_DE_LANCAMENTO.compraNoCartao,
             compraId,
-            parcelaNumero: parcelado ? indice + 1 : null,
-            parcelaTotal: parcelado ? dados.parcelas : null,
+            parcelaNumero: parcelado ? pagas + indice + 1 : null,
+            parcelaTotal: parcelado ? pagas + dados.parcelas : null,
           },
         });
         itens.push(item);

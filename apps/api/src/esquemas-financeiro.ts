@@ -365,6 +365,9 @@ export const esquemaDadosDaCompra = z
   .object({
     lancamentoId: esquemaIdentificador.optional(),
     saldoAnteriorMes: esquemaMes.optional(),
+    primeiroFechamento: esquemaMes.optional(),
+    parcelasPagas: z.number().int().min(0).max(119).optional(),
+    assinaturaId: esquemaIdentificador.optional(),
     abertoEsperadoCentavos: esquemaCentavos.optional(),
     titulo: esquemaTextoCurto.nullish(),
     valorCentavos: esquemaCentavos.openapi({ description: "Valor total da compra" }),
@@ -372,7 +375,9 @@ export const esquemaDadosDaCompra = z
     parcelas: z.number().int().min(1).max(PARCELAS_MAXIMAS_NO_CARTAO),
     categoriaId: esquemaIdentificador.optional(),
   })
-  .refine(compra => !(compra.lancamentoId && compra.saldoAnteriorMes))
+  .refine(c => [c.lancamentoId, c.saldoAnteriorMes, c.primeiroFechamento, c.assinaturaId].filter(Boolean).length <= 1)
+  .refine(c => !c.parcelasPagas || Boolean(c.saldoAnteriorMes || c.primeiroFechamento))
+  .refine(c => (c.parcelasPagas ?? 0) + c.parcelas <= 120 && (!c.assinaturaId || c.parcelas === 1))
   .refine(compra => Boolean(compra.lancamentoId) === Boolean(compra.abertoEsperadoCentavos))
   .refine((compra) => compra.valorCentavos >= compra.parcelas, { message: "Cada parcela precisa de ao menos 1 centavo", path: ["parcelas"] })
   .openapi("DadosDaCompra");
@@ -520,6 +525,8 @@ export const esquemaHistorico = z.array(z.object({
 })).openapi("Historico");
 
 export const esquemaOperacao = z.discriminatedUnion("acao", [
+  z.object({ acao: z.literal("assinatura"), cartaoId: esquemaIdentificador, titulo: esquemaTextoCurto, inicio: esquemaData, valorCentavos: esquemaCentavos, categoriaId: esquemaIdentificador }),
+  z.object({ acao: z.literal("encerrarAssinatura"), id: esquemaIdentificador }),
   z.object({ acao: z.literal("resgatar"), origemId: esquemaIdentificador, destinoId: esquemaIdentificador, valorCentavos: esquemaCentavos }),
   z.object({ acao: z.literal("estornarTransferencia"), id: esquemaIdentificador }),
   z.object({ acao: z.literal("ajustar"), contaId: esquemaIdentificador, saldoCentavos: z.number().int().min(-VALOR_MAXIMO_EM_CENTAVOS).max(VALOR_MAXIMO_EM_CENTAVOS), esperado: z.number().int(), motivo: z.string().trim().min(4).max(200) }),
@@ -532,7 +539,10 @@ export const esquemaLixeira = z.array(z.object({ id: z.string(), titulo: z.strin
 
 export const esquemaPlano = z.object({
   livreCentavos: z.number().int(), parcelasFuturasCentavos: z.number().int(),
-  meses: z.array(z.object({ mes: esquemaMes, entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
+  previsoes: z.array(z.object({ assinaturaId: z.string(), cartaoId: z.string(), data: esquemaData, vencimento: esquemaData, valorCentavos: z.number().int() })),
+  assinaturas: z.array(z.object({ id: z.string(), cartaoId: z.string(), titulo: z.string(), categoriaId: z.string(), valorCentavos: z.number().int(), proxima: esquemaData })),
+  parcelas: z.array(z.object({ cartaoId: z.string(), compraId: z.string(), titulo: z.string().nullable(), vencimento: esquemaData, numero: z.number(), total: z.number(), valorCentavos: z.number() })),
+  meses: z.array(z.object({ mes: esquemaMes, assinaturas: z.number().int(), entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
   aumentos: z.array(z.object({ nome: z.string(), aumento: z.number().int() })),
   tetos: z.array(z.object({ nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
 }).openapi("Plano");

@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { DicaDaCaju } from "./Caju";
 import { useState } from "react";
 import { pode, useCartoes, useOperar, usePainel } from "../api/financeiro";
@@ -12,12 +13,12 @@ import { ValorProtegido } from "./ValorProtegido";
 function dinheiro(valor: number) { return <ValorProtegido>{formatarCentavos(valor)}</ValorProtegido>; }
 
 export function Planejamento() {
-  const [aberto, abrir] = useState(false);
   const t = useTextos().gestao;
-  return <details id="planejamento" className={"scroll-mt-20 " + classes.cartao} onToggle={e => abrir(e.currentTarget.open)}>
-    <summary data-guia="planejamento" className="cursor-pointer font-semibold">{t.plano}</summary>
-    {aberto && <Projecao />}
-  </details>;
+  const { familia } = useFamiliaAtual();
+  return <main className={classes.pagina}>
+    <h1 data-guia="planejamento" className={classes.tituloDaPagina}>{t.plano}</h1>
+    <Projecao key={familia.id} />
+  </main>;
 }
 function Projecao() {
   const { familia } = useFamiliaAtual();
@@ -28,6 +29,7 @@ function Projecao() {
   if (plano.error) return <p role="alert">{plano.error.message}</p>;
   if (!plano.data) return <p>{textos.geral.carregando}</p>;
   const { meses, aumentos, livreCentavos, parcelasFuturasCentavos } = plano.data;
+  const assinaturas = new Map(plano.data.assinaturas?.map(a => [a.id, a.titulo]));
   const risco = meses.find(m => m.saldo < 0);
   return <div className="grid gap-3 pt-4">
     <DicaDaCaju plano={plano.data} />
@@ -45,10 +47,20 @@ function Projecao() {
     {meses.map(m => <details key={m.mes} id={"plano-" + m.mes} className="scroll-mt-20 border-t border-borda py-2">
       <summary className="cursor-pointer capitalize">{formatarNomeDoMes({ mes:m.mes })} · <strong className={m.saldo < 0 ? classes.valorDeFalta : ""}>{dinheiro(m.saldo)}</strong></summary>
       <dl className="grid gap-2 pt-3 text-sm">
-        {([[t.entradas,m.entradas],[t.despesas,m.despesas],[t.faturas,m.faturas],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
+        {([[t.entradas,m.entradas],[t.despesas,m.despesas],[t.faturas,m.faturas],[t.assinaturas,m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
           .map(([nome,valor]) => <div className="flex justify-between gap-2" key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}
         <div className="flex justify-between gap-2"><dt>{t.comprometido}</dt><dd>{m.comprometimento === null ? t.semRenda : <ValorProtegido>{m.comprometimento}%</ValorProtegido>}</dd></div>
       </dl>
+      <div className="mt-2 grid gap-2 text-sm empty:hidden">
+        {plano.data?.previsoes?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
+          <Link key={p.assinaturaId + p.data} to={"/cartoes/" + p.cartaoId} className="underline">
+            {assinaturas.get(p.assinaturaId)} · previsão para {p.vencimento.split("-").reverse().join("/")} · {dinheiro(p.valorCentavos)}
+          </Link>)}
+        {plano.data?.parcelas?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
+          <Link key={p.compraId + p.numero} to={"/cartoes/" + p.cartaoId} className="underline">
+            {p.titulo || "Compra"} · parcela {p.numero}/{p.total} · {dinheiro(p.valorCentavos)}
+          </Link>)}
+      </div>
     </details>)}
   </div>;
 }

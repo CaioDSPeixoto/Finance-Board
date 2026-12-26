@@ -6027,6 +6027,20 @@ export interface components {
         };
         Operacao: {
             /** @enum {string} */
+            acao: "assinatura";
+            cartaoId: string;
+            titulo: string;
+            /** @example 2026-12-31 */
+            inicio: string;
+            /** @description Valor em centavos */
+            valorCentavos: number;
+            categoriaId: string;
+        } | {
+            /** @enum {string} */
+            acao: "encerrarAssinatura";
+            id: string;
+        } | {
+            /** @enum {string} */
             acao: "resgatar";
             origemId: string;
             destinoId: string;
@@ -6080,9 +6094,38 @@ export interface components {
         Plano: {
             livreCentavos: number;
             parcelasFuturasCentavos: number;
+            previsoes: {
+                assinaturaId: string;
+                cartaoId: string;
+                /** @example 2026-12-31 */
+                data: string;
+                /** @example 2026-12-31 */
+                vencimento: string;
+                valorCentavos: number;
+            }[];
+            assinaturas: {
+                id: string;
+                cartaoId: string;
+                titulo: string;
+                categoriaId: string;
+                valorCentavos: number;
+                /** @example 2026-12-31 */
+                proxima: string;
+            }[];
+            parcelas: {
+                cartaoId: string;
+                compraId: string;
+                titulo: string | null;
+                /** @example 2026-12-31 */
+                vencimento: string;
+                numero: number;
+                total: number;
+                valorCentavos: number;
+            }[];
             meses: {
                 /** @example 2026-12 */
                 mes: string;
+                assinaturas: number;
                 entradas: number;
                 despesas: number;
                 faturas: number;
@@ -6494,6 +6537,10 @@ export interface components {
             lancamentoId?: string;
             /** @example 2026-12 */
             saldoAnteriorMes?: string;
+            /** @example 2026-12 */
+            primeiroFechamento?: string;
+            parcelasPagas?: number;
+            assinaturaId?: string;
             /** @description Valor em centavos */
             abertoEsperadoCentavos?: number;
             titulo?: string | null;

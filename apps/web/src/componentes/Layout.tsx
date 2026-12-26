@@ -18,13 +18,13 @@ import { ValorProtegido } from "./ValorProtegido";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
 const DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS = 1300;
-const ROTAS_DO_MENU = ["/menu", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
+const ROTAS_DO_MENU = ["/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
 const ITENS_DA_NAVEGACAO = [
   { para: "/", icone: "inicio", chaveDoRotulo: "inicio", exato: true, rotasQueAtivam: [] },
   { para: "/lancamentos", icone: "lancamentos", chaveDoRotulo: "lancamentos", exato: false, rotasQueAtivam: [] },
-  { para: "/cartoes", icone: "cartoes", chaveDoRotulo: "cartoes", exato: false, rotasQueAtivam: [] },
+  { para: "/planejamento", icone: "alta", chaveDoRotulo: "planejamento", exato: false, rotasQueAtivam: [] },
   { para: "/menu", icone: "menu", chaveDoRotulo: "menu", exato: false, rotasQueAtivam: ROTAS_DO_MENU },
-] as const satisfies readonly { para: string; icone: NomeDoIcone; chaveDoRotulo: "inicio" | "lancamentos" | "cartoes" | "menu"; exato: boolean; rotasQueAtivam: readonly string[] }[];
+] as const satisfies readonly { para: string; icone: NomeDoIcone; chaveDoRotulo: "inicio" | "lancamentos" | "planejamento" | "menu"; exato: boolean; rotasQueAtivam: readonly string[] }[];
 
 export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string) => void }) {
   const textos = useTextos();
@@ -107,8 +107,8 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
         <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
           <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
-              <span id="cantinho-caju" className="shrink-0 empty:hidden" />
-              <span className="truncate text-sm font-semibold">{familia.nome}</span>
+              <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><img src="/caju-64.png" alt="" className="hidden h-9 w-9 max-md:peer-empty:block" /></span>
+              <span className="truncate text-sm font-semibold md:hidden">{familia.nome}</span>
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {pode(familia, "lancar", "comprar", "fixos") && (
@@ -128,7 +128,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </Link>
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
-            {pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
+            {pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             <Outlet />
           </div>
         </div>
@@ -203,7 +203,7 @@ function ItemDaNavegacao({
   formato: "inferior" | "lateral";
 }) {
   const { pathname } = useLocation();
-  const ativoPorRota = rotasQueAtivam.includes(pathname);
+  const ativoPorRota = rotasQueAtivam.includes(pathname) || (para === "/menu" && pathname.startsWith("/cartoes/"));
   if (formato === "lateral") {
     return (
       <NavLink
