@@ -29,7 +29,7 @@ export function Cartoes() {
   const podeEscrever = pode(familia, "cartoes");
   return (
     <main className={classes.pagina}>
-      <header className="flex items-center justify-between gap-3">
+      <header data-guia="cartoes" className="flex items-center justify-between gap-3">
         <h1 className={classes.tituloDaPagina}>{textos.cartoes.titulo}</h1>
         {podeEscrever && !formularioAberto && (
           <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>

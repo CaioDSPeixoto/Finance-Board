@@ -28,7 +28,7 @@ export default defineConfig(({ command, mode }) => {
           theme_color: CORES_PADRAO.fundo,
           icons: [192, 512].map(n => ({ src: "caju-" + n + ".png", sizes: n + "x" + n, type: "image/png", purpose: "any" })),
         },
-        workbox: { globPatterns: ["**/*.{js,css,html,png,svg}"], navigateFallbackDenylist: [/^\/api\//] },
+        workbox: { globPatterns: ["**/*.{js,css,html,png,svg,woff2}"], navigateFallbackDenylist: [/^\/api\//] },
       }),
     ],
     server: {

@@ -1,3 +1,5 @@
+import { ehPacoteLegado } from "../cifra/criptografia.ts";
+import { consultarComIndice } from "./consultaComIndice.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import type { QuerySnapshot } from "firebase-admin/firestore";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -103,19 +105,25 @@ export async function listarLancamentosPorVencimento({
   fim: string;
 }): Promise<LancamentoDto[]> {
   const colecao = obterBanco().collection(`familias/${familiaId}/lancamentos`);
-  const origens = [ORIGENS_DE_LANCAMENTO.normal, ORIGENS_DE_LANCAMENTO.fixo, ORIGENS_DE_LANCAMENTO.meta];
+  const origens: readonly string[] = [ORIGENS_DE_LANCAMENTO.normal, ORIGENS_DE_LANCAMENTO.fixo, ORIGENS_DE_LANCAMENTO.meta];
   const intervalo = colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim);
   let documentos;
   if (incluirAtrasados) {
     let abertas = pendencias.get(familiaId);
     if (!abertas) {
-      abertas = colecao.where("origem", "in", origens).where("quitado", "==", false).where("excluidoEm", "==", null)
-        .get().finally(() => pendencias.delete(familiaId));
+      const naoQuitadas = colecao.where("quitado", "==", false);
+      abertas = consultarComIndice("pendencias",
+        naoQuitadas.where("origem", "in", origens).where("excluidoEm", "==", null),
+        naoQuitadas,
+      ).finally(() => pendencias.delete(familiaId));
       pendencias.set(familiaId, abertas);
     }
     const [pendentes, pagas] = await Promise.all([abertas, somenteAbertos ? null :
-      intervalo.where("quitado", "==", true).get()]);
-    documentos = [...new Map([...pendentes.docs, ...(pagas?.docs ?? [])].map(doc => [doc.id,doc])).values()];
+      consultarComIndice("quitados", intervalo.where("quitado", "==", true), intervalo)]);
+    const abertasValidas = pendentes.docs.filter(doc =>
+      doc.get("excluidoEm") === null && origens.includes(doc.get("origem")) && doc.get("vencimento") <= fim);
+    const quitadas = pagas?.docs.filter(doc => doc.get("quitado") === true) ?? [];
+    documentos = [...new Map([...abertasValidas, ...quitadas].map(doc => [doc.id, doc])).values()];
   } else documentos = (await intervalo.get()).docs;
   return documentos
     .flatMap(documento => {
@@ -241,11 +249,11 @@ export async function editarLancamento({
       }
 
       const mudancas: DocumentData = {};
-      if (alteracoes.titulo !== undefined) mudancas.titulo = alteracoes.titulo;
+      if (alteracoes.titulo !== undefined && !(alteracoes.titulo === null && ehPacoteLegado(atual.titulo))) mudancas.titulo = alteracoes.titulo;
       if (alteracoes.valorCentavos !== undefined) mudancas.valorCentavos = alteracoes.valorCentavos;
       if (alteracoes.categoriaId !== undefined) mudancas.categoriaId = alteracoes.categoriaId;
       if (alteracoes.contaId !== undefined) mudancas.contaId = alteracoes.contaId;
-      if (alteracoes.observacao !== undefined) mudancas.observacao = alteracoes.observacao;
+      if (alteracoes.observacao !== undefined && !(alteracoes.observacao === null && ehPacoteLegado(atual.observacao))) mudancas.observacao = alteracoes.observacao;
 
       const depois = { ...dados, ...mudancas };
       mudancas.quitado = depois.pagoCentavos >= depois.valorCentavos;
@@ -627,7 +635,7 @@ function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): 
   return {
     id,
     tipo: dados.tipo,
-    titulo: dados.titulo ?? null,
+    titulo: ehPacoteLegado(dados.titulo) ? null : dados.titulo ?? null,
     valorCentavos: dados.valorCentavos,
     vencimento: dados.vencimento,
     competencia: dados.competencia,
@@ -637,7 +645,7 @@ function paraLancamentoDto({ id, dados }: { id: string; dados: DocumentData }): 
     noCreditoCentavos: dados.noCreditoCentavos ?? 0,
     abertoCentavos: dados.valorCentavos - dados.pagoCentavos,
     quitado: dados.quitado,
-    observacao: dados.observacao ?? null,
+    observacao: ehPacoteLegado(dados.observacao) ? null : dados.observacao ?? null,
     fixoId: dados.fixoId ?? null,
     metaId: dados.metaId ?? null,
     valorEstimado: dados.valorEstimado === true,

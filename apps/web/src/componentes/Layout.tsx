@@ -1,3 +1,4 @@
+import { PasseioDaCaju } from "./GuiaDaCaju";
 import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
 import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { DicaDaCaju, RostoDaCaju } from "./Caju";
@@ -81,6 +82,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
 
   return (
     <ProvedorDaFamilia value={{ familia, mostrarAviso: setAviso, escolherFamilia }}>
+      <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
         <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
           <div className="flex items-center gap-3 px-2 pt-2">
@@ -91,7 +93,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </span>
           </div>
           {pode(familia, "lancar", "comprar", "fixos") && (
-            <button type="button" onClick={() => setFolhaAberta(true)} className={`${classes.botaoPrimario} h-12`}>
+            <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className={`${classes.botaoPrimario} h-12`}>
               <Icone nome="mais" />
               {textos.navegacao.novoLancamento}
             </button>
@@ -105,12 +107,12 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
         <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
           <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
-              <img src="/caju-64.png" alt="" className="h-8 w-8 shrink-0 md:hidden" />
+              <span id="cantinho-caju" className="shrink-0 empty:hidden" />
               <span className="truncate text-sm font-semibold">{familia.nome}</span>
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {pode(familia, "lancar", "comprar", "fixos") && (
-                <button type="button" onClick={() => setFolhaAberta(true)} className="flex h-11 items-center gap-1 rounded-full bg-destaque px-3 text-sm font-bold text-texto-sobre-destaque md:hidden">
+                <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className="flex h-11 items-center gap-1 rounded-full bg-destaque px-3 text-sm font-bold text-texto-sobre-destaque md:hidden">
                   <Icone nome="mais" tamanho={18} />
                   {textos.navegacao.lancar}
                 </button>
@@ -126,7 +128,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </Link>
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
-            {pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 md:mx-8"><DicaDaCaju /></div>}
+            {pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             <Outlet />
           </div>
         </div>
@@ -180,6 +182,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
         </nav>
         {folhaAberta && <FolhaDeLancar aoFechar={() => setFolhaAberta(false)} />}
       </div>
+      </PasseioDaCaju>
     </ProvedorDaFamilia>
   );
 }
@@ -208,7 +211,7 @@ function ItemDaNavegacao({
         end={exato}
         aria-current={ativoPorRota ? "page" : undefined}
         className={({ isActive }) =>
-          `flex min-h-11 items-center gap-3 rounded-xl px-3 font-medium ${isActive || ativoPorRota ? "bg-destaque-fundo text-destaque-claro" : "text-texto-suave hover:bg-superficie hover:text-texto"}`
+          `flex min-h-12 items-center gap-3 rounded-2xl px-4 font-extrabold ${isActive || ativoPorRota ? "bg-destaque-fundo text-destaque-claro" : "text-texto-suave hover:bg-superficie hover:text-texto"}`
         }
       >
         <Icone nome={icone} />
@@ -221,7 +224,7 @@ function ItemDaNavegacao({
       to={para}
       end={exato}
       aria-current={ativoPorRota ? "page" : undefined}
-      className={({ isActive }) => `flex flex-1 flex-col items-center gap-1 pb-2 pt-2 text-xs font-medium ${isActive || ativoPorRota ? "text-destaque-claro" : "text-texto-suave"}`}
+      className={({ isActive }) => `flex flex-1 flex-col items-center gap-1 pb-2 pt-2 text-xs font-extrabold ${isActive || ativoPorRota ? "text-destaque-claro" : "text-texto-suave"}`}
     >
       {({ isActive }) => (
         <>

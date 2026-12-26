@@ -1,8 +1,8 @@
-const BASE_DO_BOTAO = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-semibold disabled:opacity-50";
+const BASE_DO_BOTAO = "inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl px-4 font-bold disabled:opacity-50";
 const BASE_DO_CAMPO =
   "rounded-xl border border-borda-do-campo bg-superficie-alta text-texto outline-none placeholder:text-texto-apagado focus:border-destaque focus:ring-2 focus:ring-destaque/40";
-const BASE_DO_CARTAO = "rounded-2xl border border-borda bg-superficie";
-const BASE_DO_TITULO_DA_SECAO = "text-xs font-semibold uppercase tracking-wider text-texto-suave";
+const BASE_DO_CARTAO = "rounded-3xl border border-borda bg-superficie shadow-sm";
+const BASE_DO_TITULO_DA_SECAO = "text-sm font-extrabold tracking-wide text-texto-suave";
 const BASE_DA_ETIQUETA = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold";
 
 export const classes = {
@@ -10,19 +10,19 @@ export const classes = {
   paginaCentralizada: "mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 p-6",
   rotuloDeCampo: "flex flex-col gap-1.5 text-sm font-medium text-texto-suave",
   ajudaDoCampo: "text-xs text-texto-suave",
-  tituloDaPagina: "text-2xl font-bold tracking-tight md:text-3xl",
+  tituloDaPagina: "text-2xl font-black tracking-tight md:text-3xl",
   subtituloDaPagina: "text-sm text-texto-suave",
   tituloDaSecao: `mb-3 ${BASE_DO_TITULO_DA_SECAO}`,
   tituloDaSecaoSemMargem: BASE_DO_TITULO_DA_SECAO,
   textoSuave: "text-sm text-texto-suave",
   textoPequenoSuave: "text-xs text-texto-suave",
-  valorGrande: "text-4xl font-bold tracking-tight tabular-nums",
+  valorGrande: "text-4xl font-extrabold tracking-tight tabular-nums",
   valorMedio: "text-xl font-bold tabular-nums",
   numero: "tabular-nums",
   cartao: `${BASE_DO_CARTAO} p-4`,
   cartaoCompacto: `${BASE_DO_CARTAO} p-3`,
   cartaoFino: `${BASE_DO_CARTAO} p-2`,
-  cartaoDestaque: "rounded-3xl border border-borda bg-linear-to-br from-destaque-fundo to-superficie p-5",
+  cartaoDestaque: "saldo-caju rounded-3xl border border-borda p-5",
   itemDeLista: "rounded-2xl border border-borda bg-superficie",
   listaAgrupada: "divide-y divide-borda overflow-hidden rounded-2xl border border-borda bg-superficie",
   linhaClicavel: "flex w-full items-center gap-3 p-4 text-left hover:bg-superficie-alta/60",

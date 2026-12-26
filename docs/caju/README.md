@@ -41,7 +41,7 @@ Amostras RGB do arquivo original antes da composição sobre o fundo. Os pontos 
 | Sombra do lenço | `#034549` | 653, 1121 |
 | Fecho | `#FFBF06` | 610, 1048 |
 
-Na interface, o tema escuro padrão usa fundo `#091A20`, superfície `#10262D`, texto `#F1FAF8`, destaque menta `#42E3BA` e texto sobre menta `#052521`. O destaque claro do tema escuro é `#79F2D5`. No tema claro, o botão menta usa `#006E59` com texto branco. Alterar o tema ou a cor da conta mantém as cores da personagem.
+A interface usa Nunito variável, distribuída com a licença OFL em apps/web/public/fontes. Títulos e navegação usam pesos fortes. Valores usam algarismos tabulares. O fundo escuro padrão é verde-petróleo #0c211f, a superfície #14312d, o texto creme #fff8ea e o destaque menta #42e3ba. O tema Petróleo usa fundo #0b2223. A opção Caramelo combina #ffac51 com texto #321a0a. No tema claro, o fundo é #fff8ed. As cores da ilustração são fixas. O atalho recolhido combina a Caju com uma lâmpada e preserva uma área de toque de 44 px.
 
 ## Expressões e voz
 
@@ -68,7 +68,7 @@ A [segunda prancha](originais/reacoes-v1.png) complementa as poses anteriores. U
 | Inferior esquerdo | muda | Aporte e continuidade das reservas |
 | Inferior direito | recibo | Lançamento, compra ou conferência registrada |
 
-Em privacidade, omita reações financeiras. O livro pode acompanhar ajuda solicitada pelo usuário. Para o guia, a sequência é livro, recibo, pensando e muda.
+Em privacidade, omita reações financeiras. O livro pode acompanhar ajuda solicitada pelo usuário. O passeio usa o livro nas explicações e a muda no encerramento.
 
 ## Como criar e incorporar outra expressão
 

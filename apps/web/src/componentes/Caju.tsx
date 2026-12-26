@@ -1,10 +1,11 @@
+import { createPortal } from "react-dom";
 import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { useFamiliaAtual } from "../contexto/familia";
 import { pode } from "../api/financeiro";
 import type { components } from "../api/tipos-gerados";
 import { formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Cartao, Meta, Resumo } from "../api/financeiro";
 import { useValoresOcultos } from "../api/usuario";
@@ -144,18 +145,36 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
     if (manual) return false;
     try { return localStorage.getItem(preferencia) !== "sim"; } catch { return true; }
   });
+  const [cantinho, posicionar] = useState<HTMLElement | null>(null);
+  const painel = useRef<HTMLElement>(null);
+  const solicitada = useRef(false);
+  useLayoutEffect(() => {
+    posicionar(document.getElementById("cantinho-caju"));
+    if (!solicitada.current) return;
+    if (aberta) {
+      painel.current?.focus({ preventScroll: true });
+      painel.current?.scrollIntoView({ block: "nearest" });
+    } else document.getElementById("abrir-dica-caju")?.focus({ preventScroll: true });
+  }, [aberta]);
   function alternar() {
+    solicitada.current = !plano;
     mudar(!aberta);
     explicar(false);
     if (manual) return;
     try { localStorage.setItem(preferencia, aberta ? "sim" : "nao"); } catch { /* Apenas nesta tela. */ }
   }
   const acao = dica.acao;
+  if (!aberta && !plano) return cantinho && createPortal(
+    <button id="abrir-dica-caju" type="button" className="atalho-caju" aria-label={t.abrir}
+      title={t.abrir} aria-expanded={false} onClick={alternar}>
+      <img src="/caju-64.png" alt="" className="h-9 w-9" />
+      <Icone nome="ideia" tamanho={18} />
+    </button>, cantinho);
   if (!aberta) return <button type="button" aria-expanded={false} onClick={alternar} className={classes.linkDeAcao + " text-sm"}>
     <img src="/caju-64.png" alt="" className="h-9 w-9" />{plano ? t.revisarPlano : t.abrir}
   </button>;
 
-  return <aside className="caju-dica relative grid w-full grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
+  return <aside ref={painel} tabIndex={-1} className="scroll-my-24 caju-dica relative grid w-full grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
     <button type="button" aria-pressed={ajuda} onClick={() => explicar(!ajuda)}
       className="flex w-20 flex-col items-center rounded-xl text-xs font-semibold text-destaque-claro">
       <ExpressaoDaCaju tipo={dica.tipo} />

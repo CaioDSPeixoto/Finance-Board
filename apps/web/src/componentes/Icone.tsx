@@ -1,4 +1,5 @@
 const CAMINHOS = {
+  ideia: "M9 17h6v-1c0-3 4-3 4-8A7 7 0 0 0 5 8c0 5 4 5 4 8zM10 20h4M11 23h2",
   inicio: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   lancamentos: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
   menu: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",

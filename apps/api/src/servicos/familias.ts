@@ -1,3 +1,4 @@
+import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { permissoesDe } from "./permissoes.ts";
@@ -43,7 +44,7 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
       const temAcesso = carregarChaveDaFamilia({ familiaId, membro: lerDocumento(membro) });
       if (temAcesso) await liberarAcessosPendentes({ familiaId });
       const nome = temAcesso ? (lerDocumento(familia)?.nome as string) : "";
-      return { id: familia.id, nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, acessoPendente: !temAcesso } as FamiliaDto;
+      return { id: familia.id, nome: ehPacoteLegado(nome) ? "Família · nome indisponível" : nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, acessoPendente: !temAcesso } as FamiliaDto;
     }),
   );
   return familias.filter((familia): familia is FamiliaDto => familia !== null);

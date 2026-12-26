@@ -44,7 +44,7 @@ A ilustração caju-expressoes.png reúne quatro poses. A Caju comemora quando u
 
 No modo privado, a Caju evita pistas sobre a situação financeira. As dicas usam apenas dados já carregados nas páginas. Os atalhos de planejamento, vencimentos, metas e cartão levam ao conteúdo correspondente. Abrir o planejamento pelo atalho faz a mesma consulta sob demanda da abertura manual.
 
-No Início, o convite Conhecer o app abre quatro passos opcionais. Concluir, pular ou pressionar Escape dispensa o convite para o usuário naquele navegador. O Menu mantém o Guia da Caju acessível. A animação de comemoração respeita as opções de redução de movimento.
+No Início, o convite Conhecer o app abre o passeio pelas páginas. Concluir, pular ou pressionar Escape dispensa o convite para o usuário naquele navegador. O Menu mantém o Guia da Caju acessível. A animação de comemoração respeita as opções de redução de movimento.
 
 A validação no Edge usou emuladores locais e respostas fictícias do navegador para simular atrasos, previsão negativa, meta alcançada e limite comprometido.
 
@@ -61,9 +61,9 @@ Comece pelo [manual da Caju](caju/README.md) e pelos [pedidos de criação](caju
 | apps/web/src/tema/temas.ts e cores.ts, apps/api/src/dominio/tipos.ts | Paleta e contrato da preferência. Menta é o padrão e escolhas explícitas continuam válidas |
 | apps/web/src/estilos.css | Saudação de 550 ms e comemoração de 600 ms com redução de movimento |
 
-No Início, a prioridade é privacidade, atraso, projeção negativa, vencimento nos próximos sete dias, reserva mensal cumprida, reserva parcial e planejamento. O guia explica saldos, entradas e gastos em relação a transferências, compras e faturas, metas e projeção.
+No Início, a prioridade é privacidade, atraso, projeção negativa, vencimento nos próximos sete dias, reserva mensal cumprida, reserva parcial e planejamento. O roteiro atualizado está descrito em Passeio pelas páginas.
 
-A chave local **caju-recolhida** guarda sim ou nao por navegador. **caju-guia-v1-<uid>** registra a dispensa por usuário no navegador. Ao alterar substancialmente o guia, decida se o novo conteúdo justifica outro convite antes de mudar a versão da chave.
+A chave local **caju-recolhida** guarda sim ou nao por navegador. **caju-guia-v2-<uid>** registra a dispensa por usuário no navegador. Ao alterar substancialmente o guia, decida se o novo conteúdo justifica outro convite antes de mudar a versão da chave.
 
 As primeiras regras de diagnóstico e conquistas estão documentadas abaixo. Ao acrescentar uma dica, defina a prioridade, a ação disponível e a versão neutra para privacidade. Confira a leitura em celular, tema claro, tema escuro e com movimento reduzido.
 
@@ -93,3 +93,11 @@ A API aproveita os lançamentos já lidos para calcular a folga. O campo Meta.ap
 A Caju prioriza objetivos alcançados, depois frequência e próximos marcos de metas ativas. O progresso usa o saldo atual e os patamares de 25%, 50%, 80% e 100%. O valor necessário é arredondado para cima em centavos. A celebração reflete o estado atual e pode reaparecer ao voltar à tela. Não são gravados troféus permanentes ou informações financeiras no navegador. O modo privado remove o painel e as dicas de conquistas.
 
 Publicar a API antes da interface. Sem o novo campo, a interface omite o painel. A renderização estática com dados fictícios cobriu meses alternados, virada de ano, arredondamento, meta atingida e privacidade. Falta conferir a navegação interativa em navegador e a integração com dados de emulador.
+
+## Passeio pelas páginas
+
+O guia abre pelo Menu ou pelo convite no Início. A navegação usa as páginas reais e as consultas normais de cada tela. A Caju destaca privacidade, saldo, Lançar, mês dos lançamentos, cartões, atalhos de contas e metas e planejamento. A etapa de lançamento depende da permissão. O diálogo impede ações acidentais sobre os controles destacados. Voltar e Próximo mudam de etapa. Pular, Escape ou Concluir retornam à origem. O convite tem versão própria por usuário.
+
+A opção antiga de destaque azul passa a se chamar Caramelo. O tema Escuro azulado passa a Petróleo. Os identificadores azul e escuroAzulado continuam no contrato para as preferências já salvas. Nunito Latin variável foi obtida de @fontsource-variable/nunito 6.0.0 e incluída no cache da PWA.
+
+Validação local com API simulada e a preferência azul anterior. Percurso completo no computador, conferência do saldo e Lançar em 360 × 720, retorno de etapa, saída antecipada e reabertura da dica pela lâmpada. O nome Finance Board continua em uso até a escolha da marca.

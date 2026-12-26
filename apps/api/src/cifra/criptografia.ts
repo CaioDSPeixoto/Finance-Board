@@ -29,8 +29,12 @@ const BLOCOS_DO_SCRYPT = 8;
 const PARALELISMO_DO_SCRYPT = 1;
 const MEMORIA_MAXIMA_DO_SCRYPT = 512 * 1024 * 1024;
 
+export function ehPacoteLegado(valor: unknown): boolean {
+  return typeof valor === "string" && /^cfr1\.[A-Za-z0-9_-]{39,}$/.test(valor);
+}
+
 export function ehValorCifrado(valor: unknown): valor is string {
-  return typeof valor === "string" && valor.startsWith(PREFIXO_DO_VALOR_CIFRADO);
+  return typeof valor === "string" && (valor.startsWith(PREFIXO_DO_VALOR_CIFRADO) || ehPacoteLegado(valor));
 }
 
 export function cifrarValor({ chave, valor, contexto }: { chave: Buffer; valor: unknown; contexto: string }): string {

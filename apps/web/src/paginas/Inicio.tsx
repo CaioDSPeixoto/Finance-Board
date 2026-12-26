@@ -24,14 +24,14 @@ export function Inicio() {
     <main className={classes.pagina}>
       <header className="flex items-center justify-between gap-3">
         <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
-        <BotaoDeOcultarValores />
+        <span data-guia="privacidade"><BotaoDeOcultarValores /></span>
       </header>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
       {resumo.data && !resumo.isError && (
         <>
           <div className="grid gap-4 min-[1050px]:grid-cols-2">
-            <Link to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
+            <Link data-guia="saldo" to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
               <span className="flex items-center justify-between gap-3">
                 <span className="flex items-center gap-2 text-sm font-medium text-texto-suave">
                   <Icone nome="carteira" tamanho={18} />
@@ -54,7 +54,7 @@ export function Inicio() {
                 </span>
               </span>
             </Link>
-            <div className="min-[1050px]:order-last min-[1050px]:col-span-2"><DicaDaCaju resumo={resumo.data} /></div>
+            <div className="empty:hidden min-[1050px]:order-last min-[1050px]:col-span-2"><DicaDaCaju resumo={resumo.data} /></div>
             <ResumoDoMes mes={resumo.data.mes} />
           </div>
           <section aria-label={textos.inicio.indicadores} className="grid gap-2 sm:grid-cols-3 md:gap-3">

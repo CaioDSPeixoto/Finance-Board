@@ -1,3 +1,4 @@
+import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { obterHojeNoFuso } from "../dominio/datas.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -53,7 +54,7 @@ export async function listarContasDaFamilia({ familiaId }: { familiaId: string }
       const saldoInicialCentavos = dados.saldoInicialCentavos as number;
       return {
         id: documento.id,
-        nome: dados.nome as string,
+        nome: ehPacoteLegado(dados.nome) ? (documento.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO.nome : "Conta indisponível") : dados.nome as string,
         tipo: dados.tipo as TipoDeConta,
         saldoInicialCentavos,
         saldoCentavos: saldoInicialCentavos + ((dados.efeitosAcumuladosCentavos as number | undefined) ?? 0),

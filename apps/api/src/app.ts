@@ -88,6 +88,8 @@ app.onError((erro, contexto) => {
     JSON.stringify({
       nivel: "erro",
       tipo: erro.name,
+      rota: contexto.req.path.match(/\/(resumo|notificacoes)$/)?.[1],
+      origem: /requires an index|index is currently building/i.test(erro.message) ? "indice_firestore" : undefined,
       codigo: (erro as { code?: string | number }).code ?? null,
     }),
   );

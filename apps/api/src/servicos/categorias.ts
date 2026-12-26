@@ -1,3 +1,4 @@
+import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { obterHojeNoFuso, somarDias } from "../dominio/datas.ts";
 import { ORIGENS_DE_LANCAMENTO, PAPEIS_QUE_LEEM, type TipoDeLancamento } from "../dominio/tipos.ts";
@@ -40,7 +41,7 @@ export async function listarCategorias({ familiaId, uid }: { familiaId: string; 
       const dados = lerDocumento(documento);
       return {
         id: documento.id,
-        nome: dados.nome as string,
+        nome: ehPacoteLegado(dados.nome) ? "Categoria indisponível" : dados.nome as string,
         tipo: dados.tipo as TipoDeLancamento,
         essencial: dados.essencial as boolean,
         sistema: dados.sistema as boolean,
@@ -55,7 +56,7 @@ export async function listarSugestoesDeDescricao({ familiaId, uid }: { familiaId
   const lancamentos = await listarLancamentosRecentesLancadosAMao({ familiaId });
   const sugestoes = new Map<string, SugestaoDeDescricaoDto & { categorias: Map<string, number> }>();
   for (const lancamento of lancamentos) {
-    if (!lancamento.titulo) continue;
+    if (!lancamento.titulo || ehPacoteLegado(lancamento.titulo)) continue;
     const chave = `${lancamento.tipo}|${lancamento.titulo.trim().toLocaleLowerCase("pt-BR")}`;
     const sugestao = sugestoes.get(chave) ?? { titulo: lancamento.titulo.trim(), tipo: lancamento.tipo, categoriaId: lancamento.categoriaId, usos: 0, categorias: new Map() };
     sugestao.usos += 1;
@@ -83,5 +84,5 @@ async function listarLancamentosRecentesLancadosAMao({
   return snapshot.docs
     .map((documento) => lerDocumento(documento))
     .filter((dados) => dados.excluidoEm === null && ORIGENS_LANCADAS_A_MAO.includes(dados.origem) && (dados.parcelaNumero ?? 1) === 1)
-    .map((dados) => ({ titulo: (dados.titulo as string | null) ?? null, tipo: dados.tipo as TipoDeLancamento, categoriaId: dados.categoriaId as string }));
+    .map((dados) => ({ titulo: ehPacoteLegado(dados.titulo) ? null : (dados.titulo as string | null) ?? null, tipo: dados.tipo as TipoDeLancamento, categoriaId: dados.categoriaId as string }));
 }

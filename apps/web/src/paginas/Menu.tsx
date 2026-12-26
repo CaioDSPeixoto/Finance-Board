@@ -24,7 +24,8 @@ export function Menu() {
           {usuario.data?.email && `${textos.formato.separador}${usuario.data.email}`}
         </p>
       </header>
-      <ul className={classes.listaAgrupada}>
+      <GuiaDaCaju />
+      <ul className="menu-caju grid gap-3 sm:grid-cols-2">
         <ItemDoMenu para="/contas" icone="contas" titulo={textos.contas.titulo} descricao={textos.contas.descricaoNoMenu} />
         <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />
         <ItemDoMenu para="/metas" icone="meta" titulo={textos.metas.titulo} descricao={textos.metas.descricaoNoMenu} />
@@ -37,7 +38,6 @@ export function Menu() {
           <li className="rounded-xl border border-destaque bg-destaque-fundo"><span className="block px-4 pt-3 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</span><ul><ItemDoMenu para="/usuarios" icone="familia" titulo={textos.usuariosDoSistema.titulo} descricao={textos.usuariosDoSistema.descricaoNoMenu} /></ul></li>
         )}
       </ul>
-      <GuiaDaCaju />
       {pode(familia,"exportar") && <Exportar key={familia.id} />}
       <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={`${classes.botaoPerigoSuave} h-12 w-full`}>
         <Icone nome="sair" />
@@ -50,10 +50,10 @@ export function Menu() {
 function ItemDoMenu({ para, icone, titulo, descricao }: { para: string; icone: NomeDoIcone; titulo: string; descricao: string }) {
   return (
     <li>
-      <Link to={para} className={classes.linhaClicavel}>
+      <Link data-guia={para.slice(1)} to={para} className={classes.linhaClicavel + " h-full"}>
         <IconeEmCirculo icone={icone} tom="destaque" />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{titulo}</span>
+          <span className="block font-extrabold">{titulo}</span>
           <span className={`block ${classes.textoPequenoSuave}`}>{descricao}</span>
         </span>
         <span className="text-texto-apagado">

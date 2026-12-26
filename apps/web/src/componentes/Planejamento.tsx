@@ -15,7 +15,7 @@ export function Planejamento() {
   const [aberto, abrir] = useState(false);
   const t = useTextos().gestao;
   return <details id="planejamento" className={"scroll-mt-20 " + classes.cartao} onToggle={e => abrir(e.currentTarget.open)}>
-    <summary className="cursor-pointer font-semibold">{t.plano}</summary>
+    <summary data-guia="planejamento" className="cursor-pointer font-semibold">{t.plano}</summary>
     {aberto && <Projecao />}
   </details>;
 }

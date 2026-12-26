@@ -1,3 +1,5 @@
+import { ehPacoteLegado } from "../cifra/criptografia.ts";
+import { consultarComIndice } from "./consultaComIndice.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { ehFaturaAPagar } from "../dominio/cartoes.ts";
 import { obterHojeNoFuso, somarDias } from "../dominio/datas.ts";
@@ -45,7 +47,10 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
     obterBanco().collection("familias/" + familiaId + "/tetos").get(),
   ]);
   const { cartoes, faturas } = painel;
-  const nomesDasCategorias = new Map(categorias.docs.map((categoria) => [categoria.id, lerDocumento(categoria).nome as string]));
+  const nomesDasCategorias = new Map(categorias.docs.map(categoria => {
+    const { nome } = lerDocumento(categoria);
+    return [categoria.id, ehPacoteLegado(nome) ? "Categoria indisponível" : nome as string] as const;
+  }));
   const notificacoesDeAcoes = await listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias });
 
   const notificacoesDeContas = lancamentos
@@ -54,7 +59,7 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
       (lancamento): NotificacaoDto => ({
         id: `${lancamento.vencimento < hoje ? TIPOS_DE_NOTIFICACAO.contaAtrasada : TIPOS_DE_NOTIFICACAO.contaVencendo}:${lancamento.id}:${lancamento.vencimento}`,
         tipo: lancamento.vencimento < hoje ? TIPOS_DE_NOTIFICACAO.contaAtrasada : TIPOS_DE_NOTIFICACAO.contaVencendo,
-        titulo: lancamento.titulo ?? nomesDasCategorias.get(lancamento.categoriaId) ?? "",
+        titulo: (ehPacoteLegado(lancamento.titulo) ? null : lancamento.titulo) ?? nomesDasCategorias.get(lancamento.categoriaId) ?? "",
         valorCentavos: lancamento.abertoCentavos,
         data: lancamento.vencimento,
         lancamentoId: lancamento.id,
@@ -125,8 +130,9 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
 async function listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias }: { familiaId: string; nomesDasCategorias: Map<string, string> }): Promise<NotificacaoDto[]> {
   const banco = obterBanco();
   const desde = Timestamp.fromMillis(Date.now() - DIAS_QUE_O_AVISO_DE_ACAO_FICA * MILISSEGUNDOS_POR_DIA);
-  const historico = await banco.collection(`familias/${familiaId}/historico`).where("acao","in",Object.keys(ACOES_QUE_AVISAM)).where("em", ">=", desde).get();
-  const acoes = historico.docs.filter((registro) => lerDocumento(registro).entidade === ENTIDADES_DO_HISTORICO.lancamento && Object.hasOwn(ACOES_QUE_AVISAM, lerDocumento(registro).acao));
+  const recentes = banco.collection(`familias/${familiaId}/historico`).where("em", ">=", desde);
+  const historico = await consultarComIndice("avisos", recentes.where("acao", "in", Object.keys(ACOES_QUE_AVISAM)), recentes);
+  const acoes = historico.docs.filter((registro) => registro.get("entidade") === ENTIDADES_DO_HISTORICO.lancamento && Object.hasOwn(ACOES_QUE_AVISAM, registro.get("acao")));
   if (acoes.length === 0) return [];
   const lancamentos = await banco.getAll(...acoes.map((registro) => banco.doc(`familias/${familiaId}/lancamentos/${lerDocumento(registro).entidadeId}`)));
   const lancamentoPorId = new Map(lancamentos.map((lancamento) => [lancamento.id, lerDocumento(lancamento)]));
