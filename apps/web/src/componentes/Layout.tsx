@@ -120,6 +120,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
               <SinoDeNotificacoes />
             </div>
           </div>
+          <div id="espaco-dica-caju" className="flow-root scroll-mt-14 empty:hidden" />
           {usuario.data && usuario.data.responsavelDaRecuperacao === null && (
             <Link to="/configuracoes" className={`mx-4 mt-3 flex items-center gap-2 md:mx-8 ${classes.alertaDeAtencao}`}>
               <Icone nome="alerta" tamanho={18} />

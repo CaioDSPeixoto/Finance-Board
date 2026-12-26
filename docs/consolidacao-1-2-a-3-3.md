@@ -32,7 +32,7 @@ A geração exige permissão e senha, verifica a versão e registra a operação
 
 ## 3.1 — Interface
 
-A dica não reabre automaticamente na mesma tela para o mesmo tipo e título durante a sessão da aba. O balão pausa o fechamento por foco ou ponteiro de forma independente. O guia oculta o balão mesmo se fixado. As descrições financeiras das novas listas usam a proteção visual do aplicativo. Ela não substitui controle de acesso.
+As dicas abrem apenas a pedido, abaixo do cabeçalho. O guia oculta o atalho enquanto estiver ativo. As descrições financeiras das novas listas usam a proteção visual do aplicativo. Ela não substitui controle de acesso.
 
 ## 3.2 — Publicação e custo
 

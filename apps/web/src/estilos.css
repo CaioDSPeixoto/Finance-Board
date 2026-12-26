@@ -367,15 +367,13 @@ body {
 .guia-painel progress::-webkit-progress-bar { background: var(--cor-borda); }
 .guia-painel progress::-moz-progress-bar { background: var(--cor-destaque); }
 
-.balao-caju {
-  top: calc(100% + 10px);
-  left: 0;
-  z-index: 30;
-  width: min(24rem, 100vw - 2rem);
-  max-height: calc(100dvh - 11rem);
-  overflow: auto;
-  white-space: normal;
-  box-shadow: 0 12px 36px rgb(0 0 0 / 24%);
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduzir-animacoes) .caju-sinal svg {
+    animation: acender-lampada 900ms ease-in-out 2;
+  }
+}
+@keyframes acender-lampada {
+  50% { transform: scale(1.15); box-shadow: 0 0 10px var(--cor-aviso); }
 }
 
 /* O painel aberto ocupa a largura logo depois da linha do mês selecionado. */

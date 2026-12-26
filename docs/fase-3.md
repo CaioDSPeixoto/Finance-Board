@@ -69,7 +69,7 @@ As primeiras regras de diagnóstico e conquistas estão documentadas abaixo. Ao 
 
 ## Revisão da Caju no planejamento
 
-No Início e em Metas, as dicas aplicáveis ficam disponíveis em sequência. Outra dica avança manualmente e volta à primeira ao fim. O contador só aparece quando há várias mensagens. A ordem inicial prioriza alertas no Início. Ao mudar o conjunto de mensagens, a leitura recomeça pela primeira. Não há troca automática.
+A Caju prioriza uma sugestão por tela. A lâmpada sinaliza novidades por 1,8 segundo, respeitando a frequência e a redução de movimento.
 
 Ao abrir Planejamento, a Caju usa o plano já carregado. A ordem de revisão é a seguinte.
 
@@ -106,7 +106,7 @@ Validação local com API simulada e a preferência azul anterior. Percurso comp
 
 A [consolidação de 1.2 a 3.3](consolidacao-1-2-a-3-3.md) detalha o guia, as assinaturas e a exportação atualizados.
 
-Esta revisão substitui a dica fixa e a preferência de recolhimento do planejamento. No celular a Caju fica à esquerda da família. No computador o nome permanece somente na lateral. O balão fecha após oito segundos, com pausa ao receber foco ou ponteiro. Manter na tela vale para a dica atual. O sino continua no canto direito. Os três indicadores do Início ficam agrupados no celular.
+Esta revisão substitui a dica fixa e a preferência de recolhimento do planejamento. No celular a Caju fica à esquerda da família. No computador o nome permanece somente na lateral. O toque na Caju abre a dica no fluxo da página, abaixo do cabeçalho. O ícone, o X ou Escape recolhem a dica. O guia continua disponível no Menu. O sino continua no canto direito. Os três indicadores do Início ficam agrupados no celular.
 
 Planejar abre uma página de 12 meses pela navegação principal. Menu → Cartões → selecionar cartão → Compras, parcelas e assinaturas permite cadastrar compras e consultar vencimentos. Para um parcelamento em andamento, informe o total ainda devido, as parcelas pagas e as restantes (até 24 restantes e 120 no total). Escolha o mês do próximo fechamento. Marque a inclusão no limite anterior somente se esse saldo já entrou no cadastro do cartão. Isso exige permissão de edição do cartão. A distribuição divide o saldo em parcelas iguais, com os centavos extras nas primeiras.
 

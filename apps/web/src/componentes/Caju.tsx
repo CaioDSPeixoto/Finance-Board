@@ -12,7 +12,7 @@ import { useValoresOcultos } from "../api/usuario";
 import { useTextos } from "../textos";
 import { evolucaoDasMetas } from "./Conquistas";
 import { Icone } from "./Icone";
-import { GuiaDaCaju, useGuiaAtivo } from "./GuiaDaCaju";
+import { useGuiaAtivo } from "./GuiaDaCaju";
 import { ExpressaoDaCaju, type Expressao } from "./ExpressaoDaCaju";
 import { PERCENTUAL_DE_ATENCAO_DO_LIMITE } from "./BarraDeLimite";
 import { classes } from "../tema/classes";
@@ -132,102 +132,95 @@ function irPara(id: string) {
   alvo.scrollIntoView({ block: "start" });
 }
 
-// Apenas a última dica por tela em memória, sem persistir valores financeiros.
-const vistas = new Map<string, string>();
+// Apenas uma sinalização por tela na sessão, sem armazenar o conteúdo financeiro.
+const sinalizadas = new Map<string, string>();
 
 export function DicaDaCaju(contexto: Contexto) {
-  const dicas = useDicas(contexto);
+  const [dica] = useDicas(contexto);
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
   const guiando = useGuiaAtivo();
-  if (guiando || !dicas.length) return null;
+  if (guiando || !dica) return null;
   const tela = familia.id + "/" + pathname;
-  const identificador = modo + "/" + dicas[0]!.tipo + "/" + dicas[0]!.titulo;
-  const manual = vistas.get(tela) === identificador || modo === "manual" || (modo === "contexto" && dicas.every(d => d.tipo === "oi"));
-  return <CartaoDeDicas key={JSON.stringify([modo, familia.id, pathname, dicas])} tela={tela} identificador={identificador} manual={manual} dicas={dicas} convite={!!contexto.resumo} plano={!!contexto.plano} />;
+  const sinal = modo === "manual" || (modo === "contexto" && dica.tipo === "oi")
+    ? "" : modo + "/" + dica.tipo + "/" + dica.titulo;
+  return <DicaNoCabecalho key={tela + sinal} tela={tela} sinal={sinal} dica={dica} />;
 }
 
-function CartaoDeDicas({ dicas, convite, plano, manual, tela, identificador }: { tela: string; identificador: string; manual: boolean; dicas: Dica[]; convite: boolean; plano: boolean }) {
+function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; dica: Dica }) {
   const t = useTextos().caju;
-  const [indice, selecionar] = useState(0);
-  const [ajuda, explicar] = useState(false);
-  const rota = useLocation().pathname.split("/")[1] ?? "";
-  const dica: Dica = ajuda ? { tipo: "livro", titulo: t.ajuda, texto: t.explicacoes[plano ? "plano" : rota] ?? t.geral } : dicas[indice]!;
-  const [fixa, fixar] = useState(false);
-  const [aberta, mudar] = useState(!manual);
-  const [ponteiro, sobre] = useState(false);
-  const [foco, focar] = useState(false);
-  const pausa = ponteiro || foco;
-  useEffect(() => {
-    if (!aberta) { sobre(false); focar(false); return; }
-    if (vistas.size > 80) vistas.clear();
-    vistas.set(tela, identificador);
-  }, [aberta, tela, identificador]);
-  const [cantinho, posicionar] = useState<HTMLElement | null>(null);
-  const painel = useRef<HTMLElement>(null);
+  const [aberta, mudar] = useState(false);
+  const [brilho, destacar] = useState(() => Boolean(sinal) && sinalizadas.get(tela) !== sinal);
+  const [alvos, posicionar] = useState<{ icone: HTMLElement; painel: HTMLElement } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => posicionar(document.getElementById("cantinho-caju")), []);
+  const rota = useLocation().pathname.split("/")[1] ?? "";
+  const ajuda = t.explicacoes[rota === "planejamento" ? "plano" : rota];
+  const acao = dica.acao;
+
+  useLayoutEffect(() => {
+    const icone = document.getElementById("cantinho-caju");
+    const painel = document.getElementById("espaco-dica-caju");
+    if (icone && painel) posicionar({ icone, painel });
+  }, []);
+
   useEffect(() => {
-    if (!aberta || fixa || pausa) return;
-    const timer = window.setTimeout(() => mudar(false), 8000);
+    if (!brilho) return;
+    if (sinalizadas.size >= 80) sinalizadas.clear();
+    sinalizadas.set(tela, sinal);
+    const timer = window.setTimeout(() => destacar(false), 1800);
     return () => window.clearTimeout(timer);
-  }, [aberta, fixa, pausa, indice, ajuda]);
-  useEffect(() => {
-    if (!aberta) return;
+  }, [sinal, tela, brilho]);
+
+  function fechar() {
+    mudar(false);
+    botao.current?.focus({ preventScroll: true });
+  }
+
+  useLayoutEffect(() => {
+    if (!aberta || !alvos) return;
+    alvos.painel.scrollIntoView({ block: "start" });
     function tecla(e: KeyboardEvent) {
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) fechar();
     }
-    function fora(e: PointerEvent) {
-      if (!fixa && !painel.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) { mudar(false); focar(false); }
-    }
     document.addEventListener("keydown", tecla);
-    document.addEventListener("pointerdown", fora);
-    return () => { document.removeEventListener("keydown", tecla); document.removeEventListener("pointerdown", fora); };
-  }, [aberta, fixa]);
-  function fechar() {
-    mudar(false);
-    fixar(false);
-    focar(false);
-    explicar(false);
-    botao.current?.focus({ preventScroll: true });
-  }
-  const acao = dica.acao;
-  if (!cantinho) return null;
-  return createPortal(<>
-    <button ref={botao} id="abrir-dica-caju" type="button" className="atalho-caju" aria-label={aberta ? t.fechar : t.abrir}
-      title={aberta ? t.fechar : t.abrir} aria-expanded={aberta} onClick={() => aberta ? fechar() : mudar(true)}>
-      <img src="/caju-64.png" alt="" className="h-9 w-9" />
-      <Icone nome="ideia" tamanho={18} />
-    </button>
-    {aberta && <aside ref={painel} onPointerEnter={e => { if (e.pointerType === "mouse") sobre(true); }} onPointerLeave={() => sobre(false)}
-      onFocus={() => focar(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) focar(false); }}
-      className="balao-caju caju-dica absolute grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
-    <button type="button" aria-pressed={ajuda} onClick={() => explicar(!ajuda)}
-      className="flex w-20 flex-col items-center rounded-xl text-xs font-semibold text-destaque-claro">
-      <ExpressaoDaCaju tipo={dica.tipo} />
-      <span>{ajuda ? t.voltarDica : t.ajuda}</span>
-    </button>
-    <div aria-live="polite" aria-atomic="true" className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm leading-snug">
-      <strong className="mb-1 block pr-9 text-destaque-claro">{dica.titulo}</strong>
-      <p className="pr-6">{dica.texto}</p>
-    </div>
-    <div className="col-span-2 flex flex-wrap items-center gap-x-2 empty:hidden">
-        {acao && (acao.destino.startsWith("/") ?
-          <Link className={classes.linkDeAcao} to={acao.destino}>{acao.nome}</Link> :
-          <button type="button" className={classes.linkDeAcao} onClick={() => { fechar(); irPara(acao.destino); }}>{acao.nome}</button>)}
-        {!ajuda && dicas.length > 1 && <button type="button" className={classes.linkDeAcao}
-          onClick={() => selecionar((indice + 1) % dicas.length)}>
-          {t.outra} <span className="text-xs tabular-nums" aria-hidden>{indice + 1}/{dicas.length}</span>
-          <span className="sr-only">{t.posicao(indice + 1, dicas.length)}</span>
-        </button>}
-        <button type="button" aria-pressed={fixa} className={classes.linkDeAcao} onClick={() => fixar(!fixa)}>{fixa ? t.soltar : t.fixar}</button>
-        {convite && <GuiaDaCaju convite />}
-    </div>
-    <button type="button" aria-label={t.fechar} aria-expanded={true} onClick={fechar}
-      className="absolute top-0 right-0 grid h-11 w-11 place-items-center rounded-full text-texto-suave hover:bg-superficie-alta">
-      <Icone nome="fechar" tamanho={16} />
-    </button>
-  </aside>}
-  </>, cantinho);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [aberta, alvos]);
+
+  if (!alvos) return null;
+  return <>
+    {createPortal(
+      <button ref={botao} id="abrir-dica-caju" type="button"
+        className={brilho ? "atalho-caju caju-sinal" : "atalho-caju"}
+        aria-label={aberta ? t.fechar : t.abrir} title={aberta ? t.fechar : t.abrir}
+        aria-expanded={aberta} aria-controls={aberta ? "dica-caju" : undefined}
+        onClick={() => {
+          if (aberta) return fechar();
+          destacar(false);
+          mudar(true);
+        }}>
+        <img src="/caju-64.png" alt="" className="h-9 w-9" />
+        <Icone nome="ideia" tamanho={18} />
+      </button>, alvos.icone)}
+    {aberta && createPortal(
+      <aside id="dica-caju" aria-label={t.nome}
+        className="caju-dica mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-borda bg-superficie p-3 md:mx-8">
+        <ExpressaoDaCaju pequena tipo={dica.tipo} />
+        <div className="min-w-0 flex-1 text-sm leading-snug [overflow-wrap:anywhere]">
+          <p aria-live="polite">{dica.texto}</p>
+          {acao && (acao.destino.startsWith("/") ?
+            <Link className={classes.linkDeAcao} to={acao.destino}>{acao.nome}</Link> :
+            <button type="button" className={classes.linkDeAcao}
+              onClick={() => { mudar(false); requestAnimationFrame(() => irPara(acao.destino)); }}>{acao.nome}</button>)}
+          {ajuda && ajuda !== dica.texto && <details>
+            <summary className="cursor-pointer py-3 font-semibold text-destaque-claro">{t.ajuda}</summary>
+            <p>{ajuda}</p>
+          </details>}
+        </div>
+        <button type="button" aria-label={t.fechar} onClick={fechar}
+          className="-mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-texto-suave hover:bg-superficie-alta">
+          <Icone nome="fechar" tamanho={18} />
+        </button>
+      </aside>, alvos.painel)}
+  </>;
 }
