@@ -22,7 +22,7 @@ import type { FamiliaDto } from "./familias.ts";
 import { registrarHistorico } from "./historico.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { ehAdministrador, podeConvidarPessoas, registrarUsuarioConvidado } from "./usuarios.ts";
-export type ConviteDto = { codigo: string; papel: PapelConvidavel; recebeNotificacoes: boolean; expiraEm: string };
+export type ConviteDto = { codigo: string; permissoes: Permissao[]; papel: PapelConvidavel; recebeNotificacoes: boolean; expiraEm: string };
 export type ConviteDoSistemaDto = { codigo: string; podeConvidar: boolean; expiraEm: string };
 export type ConsultaDeConviteDto = {
   tipo: TipoDeConvite;
@@ -49,7 +49,7 @@ export async function gerarConvite({
 }): Promise<ConviteDto> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_GERENCIAM });
   const { codigo, expiraEm } = await gravarConvite({ dados: { tipo: TIPOS_DE_CONVITE.familia, familiaId, papel, permissoes: permissoesDe({ papel, permissoes }), recebeNotificacoes, criadoPor: uid } });
-  return { codigo, papel, recebeNotificacoes, expiraEm };
+  return { codigo, papel, permissoes: permissoesDe({ papel, permissoes }), recebeNotificacoes, expiraEm };
 }
 
 export async function gerarConviteDoSistema({ uid, email, podeConvidar }: { uid: string; email: string; podeConvidar: boolean }): Promise<ConviteDoSistemaDto> {
@@ -296,7 +296,7 @@ function formatarCodigo({ codigo }: { codigo: string }): string {
 }
 
 function paraConviteDto({ codigo, dados }: { codigo: string; dados: DocumentData }): ConviteDto {
-  return { codigo: formatarCodigo({ codigo }), papel: dados.papel, recebeNotificacoes: dados.recebeNotificacoes !== false, expiraEm: (dados.expiraEm as Timestamp).toDate().toISOString() };
+  return { codigo: formatarCodigo({ codigo }), papel: dados.papel, permissoes: permissoesDe(dados), recebeNotificacoes: dados.recebeNotificacoes !== false, expiraEm: (dados.expiraEm as Timestamp).toDate().toISOString() };
 }
 
 function erroDeConviteInvalido(): ErroDeNegocio {

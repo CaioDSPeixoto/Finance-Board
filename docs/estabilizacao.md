@@ -1,5 +1,7 @@
 # Estabilização das fases 1.1 e 2.1
 
+Consulte também a [consolidação de 1.2 a 3.3](consolidacao-1-2-a-3-3.md).
+
 ## Preparação para publicar
 
 1. Confira a configuração de recuperação em [Fase 1](fase-1.md). Um link válido é consumido na verificação do e-mail. Se o dado de recuperação estiver incorreto, solicite outro link. O limite por e-mail é de três solicitações e três tentativas de recuperação por hora.
@@ -9,7 +11,7 @@
 
 ## Onde encontrar
 
-- Início → Planejamento de 12 meses. O valor livre desconta despesas, faturas e metas pendentes até o fim do mês, inclusive atrasadas, sem antecipar receitas. O saldo projetado considera as entradas em aberto. O comprometimento divide despesas por receitas do mês. A variação compara despesas com o mês anterior. A projeção usa apenas registros existentes. A comparação de recorrência considera contas fixas correspondentes em dois meses consecutivos.
+- Planejar → Planejamento de 12 meses. O valor livre desconta despesas, faturas e metas pendentes até o fim do mês, inclusive atrasadas, sem antecipar receitas. O saldo projetado considera as entradas em aberto. O comprometimento divide despesas por receitas do mês. A variação compara despesas com o mês anterior. A projeção inclui assinaturas e estimativas de fixos e metas ainda sem lançamento. A comparação de recorrência considera contas fixas correspondentes em dois meses consecutivos.
 - No mesmo painel, abra Tetos mensais de crédito. O total usa faturas por mês de vencimento. O percentual de alerta começa em 80% e é configurável. Zero no teto desativa o aviso. O teto gera alertas no painel e nas notificações habilitadas, sem impedir uma compra.
 - Contas → Extrato e movimentações. Selecione conta e mês. Transferências comuns podem ser estornadas uma vez por movimento inverso. O resgate sai de uma reserva para uma conta comum até o saldo existente. Ajustes têm justificativa e alteram o saldo diretamente, sem se tornarem receita ou despesa. A exclusão de conta migra referências e saldo na mesma transação. Uma conta grande demais para a transação exigirá tratamento específico.
 - Lançamentos → Histórico. As páginas têm 25 eventos. Filtros de data, membro, operação e conta atuam nas páginas carregadas. Os detalhes mostram campos disponíveis no registro original. Exportações aparecem como operação própria. A lixeira permite restaurar lançamentos avulsos excluídos a partir desta versão. Não restaura parcelas de cartão nem ocorrências controladas por metas ou contas fixas.

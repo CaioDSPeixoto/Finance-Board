@@ -1,5 +1,7 @@
+import { carregarRecorrencias, montarPlano } from "./plano.ts";
+import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
-import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarDias } from "../dominio/datas.ts";
+import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarMeses, somarDias } from "../dominio/datas.ts";
 import { PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
 import { obterBanco } from "../firebase.ts";
 import { ehFaturaAPagar } from "../dominio/cartoes.ts";
@@ -16,6 +18,7 @@ export type ResumoDoMesDto = {
   guardadoCentavos: number;
   entradasCentavos: number;
   recebidoCentavos: number;
+  assinaturasCentavos: number;
   saidasCentavos: number;
   pagoCentavos: number;
   resultadoCentavos: number;
@@ -44,19 +47,23 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
 
   const familia = await obterBanco().doc(`familias/${familiaId}`).get();
   const hoje = obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
+  const indexada = familia.get("indiceFaturas") === 1;
   const fimDaJanela = somarDias({ data: hoje, dias: DIAS_DA_JANELA_DE_VENCIMENTOS });
   const mesAtual = obterMesDaData({ data: hoje });
   const intervaloDoMes = obterIntervaloDoMes({ mes: mesAtual });
   const fimDaConsulta = fimDaJanela > intervaloDoMes.fim ? fimDaJanela : intervaloDoMes.fim;
-  if (PAPEIS_QUE_ESCREVEM.includes(papel)) {
+  const leitor = !PAPEIS_QUE_ESCREVEM.includes(papel);
+  const inicio = leitor ? somarMeses({mes:mesAtual,meses:-3}) + "-01" : intervaloDoMes.inicio;
+  if (!leitor) {
     await completarMesesDosFixos({ familiaId, uid, hoje });
     await completarMesesDasMetas({ familiaId, uid, hoje });
   }
 
-  const [contas, todosOsLancamentos, faturas] = await Promise.all([
+  const [contas, todosOsLancamentos, faturas, recorrencias] = await Promise.all([
     listarContasDaFamilia({ familiaId }),
-    listarLancamentosPorVencimento({ familiaId, inicio: intervaloDoMes.inicio, incluirAtrasados: true, fim: fimDaConsulta }),
-    listarFaturasPorVencimento({ familiaId, inicio: "0001-01-01", fim: fimDaConsulta, hoje }),
+    listarLancamentosPorVencimento({ familiaId, inicio, incluirAtrasados: true, fim: fimDaConsulta }),
+    listarFaturasPorVencimento({ familiaId, comPendencias: indexada, inicio: indexada ? inicio : "0001-01-01", fim: fimDaConsulta, hoje }),
+    lerAssinaturas(familiaId),
   ]);
   const lancamentos = todosOsLancamentos.filter((lancamento) => lancamento.metaId === null);
   const lancamentosDeMetas = todosOsLancamentos.filter((lancamento) => lancamento.metaId !== null);
@@ -74,6 +81,19 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const vencidos = emAberto.filter((lancamento) => lancamento.vencimento < hoje);
   const naJanela = emAberto.filter((lancamento) => lancamento.vencimento >= hoje && lancamento.vencimento <= fimDaJanela);
 
+  const mes = calcularResumoDoMes({ assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias).previsto(mesAtual),
+    mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos: saldoDisponivelCentavos });
+  if (leitor) {
+    // Um leitor pode ser a primeira pessoa a abrir a família no mês.
+    const plano = montarPlano({ mes: mesAtual, contas, itens: todosOsLancamentos, faturas, recorrencias,
+      limites: [], compras: [], ...await carregarRecorrencias(familiaId, mesAtual, todosOsLancamentos) });
+    const atual = plano.meses[0]!;
+    mes.entradasCentavos = atual.entradas;
+    mes.saidasCentavos = atual.despesas;
+    mes.resultadoCentavos = atual.entradas - atual.despesas;
+    mes.paraGuardarCentavos = atual.metas + mes.guardadoCentavos;
+    mes.saldoPrevistoNoFimDoMesCentavos = atual.saldo;
+  }
   return {
     hoje,
     saldoTotalCentavos, saldoReservadoCentavos, saldoDisponivelCentavos,
@@ -86,11 +106,12 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     aReceberNosProximosDiasCentavos: somarEmAberto({ lancamentos: naJanela, tipo: "entrada" }),
     proximosVencimentos: naJanela.slice(0, QUANTIDADE_DE_PROXIMOS_VENCIMENTOS),
     faturasAPagar,
-    mes: calcularResumoDoMes({ mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos: saldoDisponivelCentavos }),
+    mes,
   };
 }
 
 function calcularResumoDoMes({
+  assinaturasCentavos,
   mes,
   intervaloDoMes,
   lancamentos,
@@ -103,6 +124,7 @@ function calcularResumoDoMes({
   lancamentos: LancamentoDto[];
   lancamentosDeMetas: LancamentoDto[];
   faturas: FaturaDto[];
+  assinaturasCentavos: number;
   saldoTotalCentavos: number;
 }): ResumoDoMesDto {
   const { inicio, fim } = intervaloDoMes;
@@ -111,13 +133,13 @@ function calcularResumoDoMes({
   const entradasDoMes = lancamentosDoMes.filter((lancamento) => lancamento.tipo === "entrada");
   const despesasDoMes = lancamentosDoMes.filter((lancamento) => lancamento.tipo === "despesa");
   const entradasCentavos = somarValores({ lancamentos: entradasDoMes });
-  const saidasCentavos =
+  const saidasCentavos = assinaturasCentavos +
     despesasDoMes.reduce((s,l) => s + l.valorCentavos - l.noCreditoCentavos, 0) + faturasDoMes.reduce((total, fatura) => total + fatura.totalCentavos - fatura.roladoCentavos, 0);
 
   const ateOFimDoMes = lancamentos.filter((lancamento) => !lancamento.quitado && lancamento.vencimento <= fim);
   const faturasAteOFimDoMes = faturas.filter((fatura) => fatura.abertoCentavos > 0 && fatura.vencimento <= fim);
   const saldoPrevistoNoFimDoMesCentavos =
-    saldoTotalCentavos +
+    saldoTotalCentavos - assinaturasCentavos +
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "entrada" }) -
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "despesa" }) -
     somarFaturas({ faturas: faturasAteOFimDoMes }) -
@@ -130,7 +152,7 @@ function calcularResumoDoMes({
     guardadoCentavos: metasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos, 0),
     entradasCentavos,
     recebidoCentavos: entradasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos, 0),
-    saidasCentavos,
+    assinaturasCentavos, saidasCentavos,
     pagoCentavos:
       despesasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos - lancamento.noCreditoCentavos, 0) + faturasDoMes.reduce((total, fatura) => total + fatura.pagoCentavos, 0),
     resultadoCentavos: entradasCentavos - saidasCentavos,

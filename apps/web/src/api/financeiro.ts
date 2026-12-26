@@ -527,13 +527,21 @@ export function useEditarLancamento(familiaId: string, id: string) {
 
 export type Operacao = components["schemas"]["Operacao"];
 export function useOperar(familiaId: string) {
+  const cliente = useQueryClient();
   const tentativa = useTentativaDeCriacao();
   const invalidar = useInvalidarFamilia({ familiaId, recursos: ["contas","resumo","lancamentos","metas","lixeira","extrato","plano","notificacoes"] });
   return useMutation({
     mutationFn: (dados: Operacao) => chamarApi<{ id: string }>({
       caminho: "/api/familias/" + familiaId + "/operacoes", metodo: "POST", corpo: dados, chaveDeIdempotencia: tentativa.chave(dados),
     }),
-    onSuccess: () => { tentativa.concluir(); return invalidar(); },
+    onSuccess: (resultado, op) => {
+      tentativa.concluir();
+      if (op.acao === "indexarFaturas") {
+        if (resultado.id === "concluido") return cliente.invalidateQueries({queryKey:["familias"]});
+        return Promise.resolve();
+      }
+      return invalidar();
+    },
   });
 }
 export function usePainel<T extends "plano" | "lixeira" | "extrato">(familiaId: string, tipo: T, enabled: boolean, contaId = "", mes = "") {

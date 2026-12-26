@@ -1,3 +1,4 @@
+import { indicadores } from "./indicadores.ts";
 import { montarPlano } from "./plano.ts";
 import { obterHojeNoFuso } from "../dominio/datas.ts";
 import { CONTA_PADRAO, ID_DA_CONTA_PADRAO } from "../dominio/tipos.ts";
@@ -49,7 +50,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
       const d = lerDocumento(doc);
       if (nome === "transferencias" && !d.data) d.data = d.criadoEm.toDate().toLocaleDateString("sv-SE", { timeZone: familia.fuso });
       const evento = d.em ?? d.criadoEm;
-      const data = d.vencimento ?? (nome === "assinaturas" ? d.inicio : d.data) ?? d.mes ?? d.inicio ??
+      const data = d.vencimento ?? (nome === "conferencias" ? d.mes : null) ?? (nome === "assinaturas" ? d.inicio : d.data) ?? d.mes ?? d.inicio ??
         (evento instanceof Timestamp ? evento.toDate().toLocaleDateString("sv-SE", { timeZone: familia.fuso }) : null);
       const mes = typeof data === "string" ? data.slice(0,7) : null;
       if (mes && !d.excluidoEm) {
@@ -57,6 +58,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
         (grupo[nome] ??= []).push(doc.id);
       }
       if (nome === "contas") d.saldoCentavos = d.saldoInicialCentavos + (d.efeitosAcumuladosCentavos ?? 0);
+      if (nome === "faturas") delete d.consultarAte;
       if (nome === "faturas") d.abertoCentavos = d.totalCentavos - (d.pagoCentavos ?? 0) - (d.roladoCentavos ?? 0);
       return { ...d, id: doc.id };
     });
@@ -73,7 +75,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
     dados.contas.push({ ...CONTA_PADRAO, id: ID_DA_CONTA_PADRAO, saldoCentavos: 0 });
   const nomes = (lista: DocumentData[]) => new Map(lista.map(d => [d.id, d.nome]));
   const referencias = { cartao: nomes(dados.cartoes), conta: nomes(dados.contas), categoria: nomes(dados.categorias),
-    contaDestino: nomes(dados.contas), origem: nomes(dados.contas), destino: nomes(dados.contas) };
+    contaDestino: nomes(dados.contas), contaOrigem: nomes(dados.contas), origem: nomes(dados.contas), destino: nomes(dados.contas) };
   for (const lista of Object.values(dados)) for (const item of lista)
     for (const [campo, mapa] of Object.entries(referencias)) {
       const id = item[campo + "Id"];
@@ -97,11 +99,13 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
       totalRegistradoCentavos: grupo.reduce((s,l) => s + l.valorCentavos,0),
       ultimoVencimento: grupo.at(-1)!.vencimento, lancamentos: grupo.map(l => l.id) };
   });
-  const planejamento = montarPlano(obterHojeNoFuso({ fuso: familia.fuso }).slice(0,7),
-    dados.contas.filter(c => c.ativa), itens, dados.faturas.filter(f => f.totalCentavos > 0)
-      .map(f => ({ ...f, roladoCentavos: f.roladoCentavos ?? 0 })), dados.tetos, parcelas, dados.assinaturas);
+  const planejamento = montarPlano({ mes: obterHojeNoFuso({ fuso: familia.fuso }).slice(0,7),
+    contas: dados.contas.filter(c => c.ativa), itens, faturas: dados.faturas.filter(f => f.totalCentavos > 0)
+      .map(f => ({ ...f, roladoCentavos: f.roladoCentavos ?? 0 })), limites: dados.tetos, compras: parcelas,
+    recorrencias: dados.assinaturas, fixos: dados.fixos, objetivos: dados.metas,
+    excluidos: new Set(dados.lancamentos.filter(l => l.excluidoEm).map(l => l.id)) });
   for (const m of planejamento.meses) meses[m.mes] ??= {};
-  const resultado = serializar({ versaoFormato: 2, compras, planejamento, ...dados,
+  const resultado = serializar({ versaoFormato: 3, indicadores: indicadores(dados, planejamento), compras, planejamento, ...dados,
     familia: { id: familiaId, nome: familia.nome, moeda: familia.moeda, fuso: familia.fuso } }) as DocumentData;
   await banco.runTransaction(async tx => {
     const membro = raiz.collection("membros").doc(uid);

@@ -1,5 +1,6 @@
 import { GuiaDaCaju } from "../componentes/GuiaDaCaju";
-import { useState } from "react";
+import { promptFinanceiro } from "../textos/promptFinanceiro";
+import { useRef, useState } from "react";
 import { chamarApi } from "../api/cliente";
 import { pode } from "../api/financeiro";
 import { Link } from "react-router";
@@ -95,7 +96,46 @@ function Exportar() {
         <input className={classes.campo} name="senha" type="password" autoComplete="current-password" required disabled={ocupado} />
       </label>
       <button className={classes.botaoPrimario} disabled={ocupado}>{textos.baixar}</button>
-      <p role="status">{mensagem}</p>
+      <p role="status" className="empty:hidden">{mensagem}</p>
     </form>
+    <AjudaParaIA />
   </details>;
+}
+
+function AjudaParaIA() {
+  const campo = useRef<HTMLTextAreaElement>(null);
+  const [aberto, mostrar] = useState(false);
+  const [aviso, avisar] = useState("");
+
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(promptFinanceiro);
+      avisar("Prompt copiado.");
+    } catch {
+      mostrar(true);
+      avisar("Selecione e copie o texto abaixo manualmente.");
+      requestAnimationFrame(() => {
+        campo.current?.focus();
+        campo.current?.select();
+      });
+    }
+  }
+
+  return (
+    <section className="mt-5 grid min-w-0 gap-3 border-t border-borda pt-4">
+      <h3 className="font-semibold">Vai usar IA?</h3>
+      <p className="text-sm">Anexe o JSON à conversa e cole o prompt para avaliar gastos, cartões e os próximos 12 meses.</p>
+      <p className={classes.ajudaDoCampo}>Revise os dados da família antes de compartilhar. Este botão copia apenas o texto.</p>
+      <button type="button" className={classes.botaoSecundario} onClick={copiar}>
+        <Icone nome="copiar" tamanho={18} />
+        Copiar prompt
+      </button>
+      <p className="text-sm empty:hidden" role="status">{aviso}</p>
+      <details open={aberto} onToggle={e => mostrar(e.currentTarget.open)}>
+        <summary className="cursor-pointer py-3 text-sm font-semibold">Ver prompt sugerido</summary>
+        <textarea ref={campo} className={classes.campo + " resize-y text-sm"} rows={9}
+          aria-label="Prompt para análise financeira" readOnly value={promptFinanceiro} />
+      </details>
+    </section>
+  );
 }

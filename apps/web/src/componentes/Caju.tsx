@@ -12,7 +12,7 @@ import { useValoresOcultos } from "../api/usuario";
 import { useTextos } from "../textos";
 import { evolucaoDasMetas } from "./Conquistas";
 import { Icone } from "./Icone";
-import { GuiaDaCaju } from "./GuiaDaCaju";
+import { GuiaDaCaju, useGuiaAtivo } from "./GuiaDaCaju";
 import { ExpressaoDaCaju, type Expressao } from "./ExpressaoDaCaju";
 import { PERCENTUAL_DE_ATENCAO_DO_LIMITE } from "./BarraDeLimite";
 import { classes } from "../tema/classes";
@@ -54,6 +54,8 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     if (aumento > 0) dicas.push({ tipo: "pensando", titulo: t.revisarPlano, texto: t.fixas(formatarCentavos(aumento)) });
     if (atual.variacao > 0 && atual.despesas > atual.variacao)
       revisar(atual.mes, t.variacao(formatarCentavos(atual.variacao)));
+    const pendente = plano.assinaturas?.find(a => !a.pausada && a.proxima.slice(0,7) < atual.mes);
+    if (pendente) dicas.push({ tipo: "pensando", titulo: "Cobrança anterior pendente", texto: "Confira se a assinatura foi cobrada ou pule o mês sem cobrança.", acao: { nome: t.verCartao, destino: "/cartoes/" + pendente.cartaoId } });
     if (!dicas.length && plano.meses[1]) revisar(plano.meses[1].mes, t.revisar, "oi");
     return dicas;
   }
@@ -124,17 +126,23 @@ function irPara(id: string) {
   alvo.scrollIntoView({ block: "start" });
 }
 
+// Apenas a última dica por tela em memória, sem persistir valores financeiros.
+const vistas = new Map<string, string>();
+
 export function DicaDaCaju(contexto: Contexto) {
   const dicas = useDicas(contexto);
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
-  if (!dicas.length) return null;
-  const manual = modo === "manual" || (modo === "contexto" && dicas.every(d => d.tipo === "oi"));
-  return <CartaoDeDicas key={JSON.stringify([modo, familia.id, pathname, dicas])} manual={manual} dicas={dicas} convite={!!contexto.resumo} plano={!!contexto.plano} />;
+  const guiando = useGuiaAtivo();
+  if (guiando || !dicas.length) return null;
+  const tela = familia.id + "/" + pathname;
+  const identificador = modo + "/" + dicas[0]!.tipo + "/" + dicas[0]!.titulo;
+  const manual = vistas.get(tela) === identificador || modo === "manual" || (modo === "contexto" && dicas.every(d => d.tipo === "oi"));
+  return <CartaoDeDicas key={JSON.stringify([modo, familia.id, pathname, dicas])} tela={tela} identificador={identificador} manual={manual} dicas={dicas} convite={!!contexto.resumo} plano={!!contexto.plano} />;
 }
 
-function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dicas: Dica[]; convite: boolean; plano: boolean }) {
+function CartaoDeDicas({ dicas, convite, plano, manual, tela, identificador }: { tela: string; identificador: string; manual: boolean; dicas: Dica[]; convite: boolean; plano: boolean }) {
   const t = useTextos().caju;
   const [indice, selecionar] = useState(0);
   const [ajuda, explicar] = useState(false);
@@ -142,7 +150,14 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
   const dica: Dica = ajuda ? { tipo: "livro", titulo: t.ajuda, texto: t.explicacoes[plano ? "plano" : rota] ?? t.geral } : dicas[indice]!;
   const [fixa, fixar] = useState(false);
   const [aberta, mudar] = useState(!manual);
-  const [pausa, pausar] = useState(false);
+  const [ponteiro, sobre] = useState(false);
+  const [foco, focar] = useState(false);
+  const pausa = ponteiro || foco;
+  useEffect(() => {
+    if (!aberta) { sobre(false); focar(false); return; }
+    if (vistas.size > 80) vistas.clear();
+    vistas.set(tela, identificador);
+  }, [aberta, tela, identificador]);
   const [cantinho, posicionar] = useState<HTMLElement | null>(null);
   const painel = useRef<HTMLElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
@@ -158,7 +173,7 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) fechar();
     }
     function fora(e: PointerEvent) {
-      if (!fixa && !painel.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) { mudar(false); pausar(false); }
+      if (!fixa && !painel.current?.contains(e.target as Node) && !botao.current?.contains(e.target as Node)) { mudar(false); focar(false); }
     }
     document.addEventListener("keydown", tecla);
     document.addEventListener("pointerdown", fora);
@@ -167,7 +182,7 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
   function fechar() {
     mudar(false);
     fixar(false);
-    pausar(false);
+    focar(false);
     explicar(false);
     botao.current?.focus({ preventScroll: true });
   }
@@ -179,8 +194,8 @@ function CartaoDeDicas({ dicas, convite, plano, manual }: { manual: boolean; dic
       <img src="/caju-64.png" alt="" className="h-9 w-9" />
       <Icone nome="ideia" tamanho={18} />
     </button>
-    {aberta && <aside ref={painel} onMouseEnter={() => pausar(true)} onMouseLeave={() => pausar(false)}
-      onFocus={() => pausar(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) pausar(false); }}
+    {aberta && <aside ref={painel} onPointerEnter={e => { if (e.pointerType === "mouse") sobre(true); }} onPointerLeave={() => sobre(false)}
+      onFocus={() => focar(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) focar(false); }}
       className="balao-caju caju-dica absolute grid grid-cols-[auto_1fr] items-center gap-x-3 rounded-2xl border border-borda bg-superficie p-3" aria-label={t.nome}>
     <button type="button" aria-pressed={ajuda} onClick={() => explicar(!ajuda)}
       className="flex w-20 flex-col items-center rounded-xl text-xs font-semibold text-destaque-claro">

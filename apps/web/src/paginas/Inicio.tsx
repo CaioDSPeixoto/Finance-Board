@@ -48,7 +48,7 @@ export function Inicio() {
               <span className={classes.textoSuave}>{textos.contas.saldoTotal} <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></span>
               <span className={`mt-auto flex items-center justify-between gap-3 border-t border-borda pt-3 ${classes.textoSuave}`}>
                 <span>{textos.inicio.saldoPrevisto}</span>
-                <span className={`font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
+                <span className={`whitespace-nowrap font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
                   <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
                 </span>
               </span>
@@ -144,6 +144,7 @@ function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
         parte={mes.pagoCentavos}
         detalhe={textos.inicio.pago(formatarCentavos(mes.pagoCentavos))}
       />
+      {mes.assinaturasCentavos > 0 && <p className={classes.textoPequenoSuave}>Saídas incluem <ValorProtegido>{formatarCentavos(mes.assinaturasCentavos)}</ValorProtegido> em assinaturas previstas.</p>}
       {mes.paraGuardarCentavos > 0 && (
         <LinhaDoResumo
           icone="meta"

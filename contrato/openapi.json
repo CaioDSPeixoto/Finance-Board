@@ -171,6 +171,9 @@
           "fuso": {
             "type": "string"
           },
+          "otimizarFaturas": {
+            "type": "boolean"
+          },
           "acessoPendente": {
             "type": "boolean",
             "description": "A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados"
@@ -273,6 +276,20 @@
               "acao": {
                 "type": "string",
                 "enum": [
+                  "indexarFaturas"
+                ]
+              }
+            },
+            "required": [
+              "acao"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
                   "assinatura"
                 ]
               },
@@ -308,6 +325,55 @@
               "inicio",
               "valorCentavos",
               "categoriaId"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
+                  "gerirAssinatura"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "tarefa": {
+                "type": "string",
+                "enum": [
+                  "pausar",
+                  "retomar",
+                  "pular",
+                  "alterar"
+                ]
+              },
+              "proxima": {
+                "type": "string",
+                "example": "2026-12-31"
+              },
+              "esperado": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000000000,
+                "description": "Valor em centavos"
+              },
+              "valorCentavos": {
+                "type": "integer",
+                "minimum": 0,
+                "exclusiveMinimum": true,
+                "maximum": 10000000000,
+                "description": "Valor em centavos"
+              }
+            },
+            "required": [
+              "acao",
+              "id",
+              "tarefa",
+              "proxima",
+              "esperado"
             ]
           },
           {
@@ -596,11 +662,50 @@
           "parcelasFuturasCentavos": {
             "type": "integer"
           },
+          "estimativas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "origem": {
+                  "type": "string"
+                },
+                "referencia": {
+                  "type": "string"
+                },
+                "titulo": {
+                  "type": "string"
+                },
+                "tipo": {
+                  "type": "string"
+                },
+                "vencimento": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "origem",
+                "referencia",
+                "titulo",
+                "tipo",
+                "vencimento",
+                "valorCentavos"
+              ]
+            }
+          },
           "previsoes": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "fechamento": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
                 "assinaturaId": {
                   "type": "string"
                 },
@@ -620,6 +725,7 @@
                 }
               },
               "required": [
+                "fechamento",
                 "assinaturaId",
                 "cartaoId",
                 "data",
@@ -633,6 +739,9 @@
             "items": {
               "type": "object",
               "properties": {
+                "pausada": {
+                  "type": "boolean"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -654,6 +763,7 @@
                 }
               },
               "required": [
+                "pausada",
                 "id",
                 "cartaoId",
                 "titulo",
@@ -663,11 +773,47 @@
               ]
             }
           },
+          "liberacoes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "cartaoId": {
+                  "type": "string"
+                },
+                "fechamento": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
+                "vencimento": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "cartaoId",
+                "fechamento",
+                "vencimento",
+                "valorCentavos"
+              ]
+            }
+          },
           "parcelas": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
+                "aberta": {
+                  "type": "boolean",
+                  "nullable": true
+                },
+                "fechamento": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
                 "cartaoId": {
                   "type": "string"
                 },
@@ -693,6 +839,8 @@
                 }
               },
               "required": [
+                "aberta",
+                "fechamento",
                 "cartaoId",
                 "compraId",
                 "titulo",
@@ -804,8 +952,10 @@
         "required": [
           "livreCentavos",
           "parcelasFuturasCentavos",
+          "estimativas",
           "previsoes",
           "assinaturas",
+          "liberacoes",
           "parcelas",
           "meses",
           "aumentos",
@@ -1233,6 +1383,9 @@
           "recebidoCentavos": {
             "type": "integer"
           },
+          "assinaturasCentavos": {
+            "type": "integer"
+          },
           "saidasCentavos": {
             "type": "integer",
             "description": "Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte"
@@ -1255,6 +1408,7 @@
           "guardadoCentavos",
           "entradasCentavos",
           "recebidoCentavos",
+          "assinaturasCentavos",
           "saidasCentavos",
           "pagoCentavos",
           "resultadoCentavos",
@@ -2829,6 +2983,9 @@
           "mes": {
             "type": "string"
           },
+          "recomendadoCentavos": {
+            "type": "integer"
+          },
           "sugestaoCentavos": {
             "type": "integer",
             "description": "Quanto guardar neste mês"
@@ -2868,6 +3025,7 @@
         },
         "required": [
           "mes",
+          "recomendadoCentavos",
           "sugestaoCentavos",
           "baseCentavos",
           "motivo",

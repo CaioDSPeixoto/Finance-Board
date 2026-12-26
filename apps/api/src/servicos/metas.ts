@@ -1,3 +1,5 @@
+import { listarContasDaFamilia } from "./contas.ts";
+import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
@@ -26,6 +28,7 @@ import { executarEmTransacao } from "./transacoes.ts";
 
 export type PlanoDoMesDto = {
   mes: string;
+  recomendadoCentavos: number;
   sugestaoCentavos: number;
   baseCentavos: number;
   motivo: MotivoDoPlanoDaMeta;
@@ -67,6 +70,7 @@ export type AlteracoesDaMeta = {
 };
 
 type ContextoDeFolga = {
+  caixaLivreCentavos: number;
   folgaDoMesCentavos: number;
   folgasAnterioresCentavos: number[];
   aportesPorMeta: Map<string, Map<string, number>>;
@@ -80,7 +84,7 @@ export async function listarMetas({ familiaId, uid }: { familiaId: string; uid: 
   if (PAPEIS_QUE_ESCREVEM.includes(papel)) await completarMesesDasMetas({ familiaId, uid, hoje });
   const banco = obterBanco();
   const mesAtual = obterMesDaData({ data: hoje });
-  const [metas, contexto] = await Promise.all([banco.collection(`familias/${familiaId}/metas`).get(), montarContextoDeFolga({ familiaId, mesAtual, hoje })]);
+  const [metas, contexto] = await Promise.all([banco.collection(`familias/${familiaId}/metas`).get(), montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa: true })]);
   const resultado = await Promise.all(
     metas.docs.map(async (documento) => {
       const dados = lerDocumento(documento);
@@ -94,7 +98,17 @@ export async function listarMetas({ familiaId, uid }: { familiaId: string; uid: 
       return paraMetaDto({ id: documento.id, dados, guardadoCentavos, mesAtual, contexto, lancamentoId: lancamento?.id ?? null, guardadoNoMesCentavos });
     }),
   );
-  return resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || a.prazoMes.localeCompare(b.prazoMes));
+  const ordenadas = resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || a.prazoMes.localeCompare(b.prazoMes) || a.id.localeCompare(b.id));
+  const jaGuardado = ordenadas.reduce((s,m) => s + (m.plano?.guardadoNoMesCentavos ?? 0),0);
+  let disponivel = Math.max(0, Math.min(contexto.caixaLivreCentavos, contexto.folgaDoMesCentavos - jaGuardado));
+  for (const meta of ordenadas) {
+    if (!meta.plano) continue;
+    const p = meta.plano;
+    const recomendado = p.lancamentoId ? Math.min(disponivel, Math.max(0,p.sugestaoCentavos - p.guardadoNoMesCentavos)) : 0;
+    p.recomendadoCentavos = recomendado;
+    disponivel -= recomendado;
+  }
+  return ordenadas;
 }
 
 export async function criarMeta({
@@ -412,13 +426,16 @@ function planejarMes({
   });
 }
 
-async function montarContextoDeFolga({ familiaId, mesAtual, hoje }: { familiaId: string; mesAtual: string; hoje: string }): Promise<ContextoDeFolga> {
+async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa = false }: { familiaId: string; mesAtual: string; hoje: string; incluirCaixa?: boolean }): Promise<ContextoDeFolga> {
   const primeiroMes = somarMeses({ mes: mesAtual, meses: -MESES_ANTERIORES_DA_MEDIA });
   const inicio = obterIntervaloDoMes({ mes: primeiroMes }).inicio;
   const fim = obterIntervaloDoMes({ mes: mesAtual }).fim;
-  const [lancamentos, faturas] = await Promise.all([
-    listarLancamentosPorVencimento({ familiaId, inicio, fim }),
-    listarFaturasPorVencimento({ familiaId, inicio, fim, hoje }),
+  const indexada = incluirCaixa && (await obterBanco().collection("familias").doc(familiaId).get()).get("indiceFaturas") === 1;
+  const [lancamentos, faturas, recorrencias, contas] = await Promise.all([
+    listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: incluirCaixa }),
+    listarFaturasPorVencimento({ familiaId, inicio: incluirCaixa && !indexada ? "0001-01-01" : inicio, fim, hoje, comPendencias: indexada }),
+    lerAssinaturas(familiaId),
+    incluirCaixa ? listarContasDaFamilia({ familiaId }) : [],
   ]);
   const aportesPorMeta = new Map<string, Map<string, number>>();
   const folgaPorMes = new Map<string, number>();
@@ -441,7 +458,11 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje }: { familiaId:
     const mes = somarMeses({ mes: mesAtual, meses: -indice });
     if (folgaPorMes.has(mes)) folgasAnterioresCentavos.push(folgaPorMes.get(mes) ?? 0);
   }
-  return { aportesPorMeta, folgaDoMesCentavos: folgaPorMes.get(mesAtual) ?? 0, folgasAnterioresCentavos };
+  const estimado = projetarAssinaturas(mesAtual, recorrencias).previsto(mesAtual);
+  const caixaLivreCentavos = contas.reduce((s,c) => s + (c.tipo === "reserva" ? 0 : c.saldoCentavos),0)
+    - lancamentos.reduce((s,l) => s + (!l.metaId && l.tipo === "despesa" ? l.abertoCentavos : 0),0)
+    - faturas.reduce((s,f) => s + Math.max(0,f.abertoCentavos),0) - estimado;
+  return { caixaLivreCentavos, aportesPorMeta, folgaDoMesCentavos: (folgaPorMes.get(mesAtual) ?? 0) - estimado, folgasAnterioresCentavos };
 }
 
 function paraMetaDto({
@@ -488,6 +509,7 @@ function paraMetaDto({
       ativa && !prazoVencido && mesAtual >= dados.primeiroMes
         ? {
             mes: mesAtual,
+            recomendadoCentavos: 0,
             sugestaoCentavos: sugestao.sugestaoCentavos,
             baseCentavos: sugestao.baseCentavos,
             motivo: sugestao.motivo,

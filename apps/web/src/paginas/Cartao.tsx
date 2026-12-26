@@ -184,7 +184,7 @@ function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cart
     <>
       <IconeEmCirculo icone={ehCredito ? "entrada" : item.origem === "jurosDaFatura" ? "alerta" : "saida"} tom={ehCredito ? "sucesso" : item.origem === "jurosDaFatura" ? "perigo" : "neutro"} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{item.titulo ?? rotuloDaOrigem ?? nomeDaCategoria}</span>
+        <span className="block truncate font-medium"><ValorProtegido>{item.titulo ?? rotuloDaOrigem ?? nomeDaCategoria}</ValorProtegido></span>
         <span className={`block ${classes.textoPequenoSuave}`}>
           {formatarDataCurta({ data: item.competencia })}
           {textos.formato.separador}

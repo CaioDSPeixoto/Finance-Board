@@ -63,7 +63,7 @@ Comece pelo [manual da Caju](caju/README.md) e pelos [pedidos de criação](caju
 
 No Início, a prioridade é privacidade, atraso, projeção negativa, vencimento nos próximos sete dias, reserva mensal cumprida, reserva parcial e planejamento. O roteiro atualizado está descrito em Passeio pelas páginas.
 
-A chave local **caju-recolhida** guarda sim ou nao por navegador. **caju-guia-v2-<uid>** registra a dispensa por usuário no navegador. Ao alterar substancialmente o guia, decida se o novo conteúdo justifica outro convite antes de mudar a versão da chave.
+O controle de repetição usa memória da aba, por família e rota. **caju-guia-v2-<uid>** registra a dispensa por usuário no navegador. Ao alterar substancialmente o guia, decida se o novo conteúdo justifica outro convite antes de mudar a versão da chave.
 
 As primeiras regras de diagnóstico e conquistas estão documentadas abaixo. Ao acrescentar uma dica, defina a prioridade, a ação disponível e a versão neutra para privacidade. Confira a leitura em celular, tema claro, tema escuro e com movimento reduzido.
 
@@ -80,7 +80,7 @@ Ao abrir Planejamento, a Caju usa o plano já carregado. A ordem de revisão é 
 5. Soma apenas dos aumentos de despesas fixas comparáveis.
 6. Aumento das despesas incluindo faturas, quando o mês anterior tem despesas registradas.
 
-Sem esses sinais, a Caju convida a revisar o mês seguinte. Abrir mês e Ver tetos expandem o detalhe correspondente. Abrir os tetos pode carregar cartões como na abertura manual. A preferência local caju-plano-recolhida é independente da dica principal. No modo privado, o cartão de revisão desaparece e a mensagem do Início fica neutra. Nenhuma dica altera dados financeiros.
+Sem esses sinais, a Caju convida a revisar o mês seguinte. Abrir mês e Ver tetos expandem o detalhe correspondente. Abrir os tetos pode carregar cartões como na abertura manual. No modo privado, o cartão de revisão desaparece e a mensagem do Início fica neutra. Nenhuma dica altera dados financeiros.
 
 A renderização estática com dados fictícios confirmou a prioridade de atraso, o déficit formatado, a contagem de mensagens e a ocultação. Falta conferir a interação no navegador com teclado e toque, inclusive a volta à primeira dica, o foco no detalhe aberto e a disposição em telas estreitas.
 
@@ -104,12 +104,14 @@ Validação local com API simulada e a preferência azul anterior. Percurso comp
 
 ## Cabeçalho, planejamento e cartão
 
+A [consolidação de 1.2 a 3.3](consolidacao-1-2-a-3-3.md) detalha o guia, as assinaturas e a exportação atualizados.
+
 Esta revisão substitui a dica fixa e a preferência de recolhimento do planejamento. No celular a Caju fica à esquerda da família. No computador o nome permanece somente na lateral. O balão fecha após oito segundos, com pausa ao receber foco ou ponteiro. Manter na tela vale para a dica atual. O sino continua no canto direito. Os três indicadores do Início ficam agrupados no celular.
 
 Planejar abre uma página de 12 meses pela navegação principal. Menu → Cartões → selecionar cartão → Compras, parcelas e assinaturas permite cadastrar compras e consultar vencimentos. Para um parcelamento em andamento, informe o total ainda devido, as parcelas pagas e as restantes (até 24 restantes e 120 no total). Escolha o mês do próximo fechamento. Marque a inclusão no limite anterior somente se esse saldo já entrou no cadastro do cartão. Isso exige permissão de edição do cartão. A distribuição divide o saldo em parcelas iguais, com os centavos extras nas primeiras.
 
 Para uma assinatura, são necessárias as permissões de compra e de criação de fixos. A projeção considera o fechamento e o vencimento. O dia original é preservado após meses curtos. A partir da data prevista, confirme a cobrança no cartão para gerar a compra e avançar um mês. Só a confirmação compromete limite. Encerrar a previsão exige edição de fixos e não cancela o contrato com o fornecedor.
 
-O JSON de exportação v2 inclui as coleções financeiras, o histórico de alterações financeiras disponível, compras agrupadas, índices mensais, assinaturas e o mesmo planejamento da tela. O índice não substitui os registros. As projeções cobrem 12 meses e os lançamentos cadastrados não têm esse corte. Nenhuma parcela anterior ao cadastro é inventada. São exigidas senha e permissão de exportação. O arquivo é legível e deve ser guardado com cuidado. Usuários, convites, membros e chaves ficam de fora.
+O JSON de exportação v3 inclui as coleções financeiras, o histórico de alterações financeiras disponível, compras agrupadas, índices mensais, assinaturas e o mesmo planejamento da tela. O índice não substitui os registros. As projeções cobrem 12 meses e os lançamentos cadastrados não têm esse corte. Nenhuma parcela anterior ao cadastro é inventada. São exigidas senha e permissão de exportação. O arquivo é legível e deve ser guardado com cuidado. Usuários, convites, membros e chaves ficam de fora.
 
 Validação manual com Auth e Firestore locais em projeto demo. Família Casa Caju, despesa Feira de R$ 20, notificações e lançamentos legíveis. Compra de R$ 300 restantes em três parcelas de cinco e assinatura de R$ 25. Após a confirmação, o limite usado foi R$ 325 e a previsão de janeiro permaneceu em R$ 125. Exportação HTTP 200. Conferidos cabeçalho, balão, navegação e detalhe do cartão no navegador local. Produção não verificada nesta revisão.

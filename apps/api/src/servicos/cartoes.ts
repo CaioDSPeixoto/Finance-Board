@@ -1,3 +1,4 @@
+import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
@@ -163,15 +164,17 @@ type DadosDoCartaoGravado = {
 
 export async function listarCartoes({ familiaId, uid }: { familiaId: string; uid: string }): Promise<CartaoDto[]> {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
-  const hoje = await obterHojeDaFamilia({ familiaId });
-  return (await lerCartoesComFaturas({ familiaId, hoje })).cartoes;
+  const familia = await obterBanco().collection("familias").doc(familiaId).get();
+  const hoje = obterHojeNoFuso({ fuso: familia.get("fuso") });
+  return (await lerCartoesComFaturas({ familiaId, hoje, indexada: familia.get("indiceFaturas") === 1 })).cartoes;
 }
 
-export async function lerCartoesComFaturas({ familiaId, hoje }: { familiaId: string; hoje: string }) {
+export async function lerCartoesComFaturas({ familiaId, hoje, indexada }: { familiaId: string; hoje: string; indexada: boolean }) {
   const banco = obterBanco();
+  const colecao = banco.collection("familias/" + familiaId + "/faturas");
   const [cartoes, consulta] = await Promise.all([
     banco.collection(`familias/${familiaId}/cartoes`).where("ativo", "==", true).get(),
-    banco.collection(`familias/${familiaId}/faturas`).get(),
+    (indexada ? colecao.where("consultarAte", ">=", hoje.slice(0,7) + "-01") : colecao).get(),
   ]);
   const grupos = new Map<string, { id: string; dados: DocumentData }[]>();
   for (const doc of consulta.docs) {
@@ -335,6 +338,7 @@ export async function registrarCompra({
     chaveDeIdempotencia,
     pedido: { operacao: "compra", cartaoId, dados },
     acao: async (transacao) => {
+      await exigirDataEfetiva(transacao, familiaId, dados.data);
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const primeiroCiclo = calcularCicloDaCompra({ data: dados.data, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
       const ciclos = valoresDasParcelas.map((_, indice) =>
@@ -351,13 +355,15 @@ export async function registrarCompra({
         const ref = raiz.collection("assinaturas").doc(dados.assinaturaId);
         const atual = lerDocumento(await transacao.get(ref));
         const hoje = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(raiz))?.fuso });
-        if (!atual?.ativa || atual.cartaoId !== cartaoId || atual.proxima !== dados.data ||
+        if (!atual?.ativa || atual.pausada || atual.cartaoId !== cartaoId || atual.proxima !== dados.data ||
             atual.proxima > hoje || atual.valorCentavos !== dados.valorCentavos || atual.titulo !== dados.titulo ||
             atual.categoriaId !== categoriaId) {
           throw new ErroDeNegocio({ status: 409, codigo: "assinatura_alterada", mensagem: "Confira o valor e a próxima data da assinatura." });
         }
         const mes = somarMeses({ mes: dados.data.slice(0, 7), meses: 1 });
         atualizarDocumento(transacao, ref, { proxima: montarDataNoMes({ mes, dia: Number(atual.inicio.slice(8)) }) });
+        registrarHistorico({ transacao, familiaId, uid, entidade: "assinatura", entidadeId: ref.id, acao: "confirmada",
+          antes: null, depois: { compraId, titulo: atual.titulo, valorCentavos: dados.valorCentavos, data: dados.data } });
         vinculo.assinaturaId = ref.id;
       }
       let titulo = dados.titulo;
@@ -482,7 +488,18 @@ export async function excluirCompra({
       const somas = await lerParaSomar({ transacao, referencias: faturas.map((fatura) => fatura.ref) });
       const primeira = lerDocumento(parcelas[0]!)!;
       const raiz = banco.collection("familias").doc(familiaId);
-      if (primeira.saldoAnterior) {
+      if (primeira.assinaturaId) {
+        const ref = raiz.collection("assinaturas").doc(primeira.assinaturaId);
+        const a = lerDocumento(await transacao.get(ref));
+        if (a?.ativa) {
+          const mes = somarMeses({ mes: primeira.competencia.slice(0,7), meses: 1 });
+          if (a.proxima !== montarDataNoMes({ mes, dia: Number(a.inicio.slice(8)) }))
+            throw new ErroDeNegocio({ status: 409, codigo: "assinatura_posterior", mensagem: "Há competências posteriores. Só a última confirmação pode ser desfeita." });
+          atualizarDocumento(transacao, ref, { proxima: primeira.competencia });
+        }
+        registrarHistorico({ transacao, familiaId, uid, entidade: "assinatura", entidadeId: ref.id, acao: "desfeita",
+          antes: { compraId }, depois: { titulo: primeira.titulo, data: primeira.competencia } });
+      } else if (primeira.saldoAnterior) {
         const cartao = await lerCartao({ transacao, familiaId, cartaoId });
         const total = parcelas.reduce((s, p) => s + lerDocumento(p).valorCentavos, 0);
         atualizarDocumento(transacao, raiz.collection("cartoes").doc(cartaoId), { limiteJaUsadoCentavos: cartao.limiteJaUsadoCentavos + total });
@@ -556,6 +573,7 @@ export async function listarFaturasDoMes({ familiaId, uid, mes }: { familiaId: s
 }
 
 export async function listarFaturasPorVencimento({
+  comPendencias,
   familiaId,
   inicio,
   fim,
@@ -565,15 +583,19 @@ export async function listarFaturasPorVencimento({
   inicio: string;
   fim: string;
   hoje: string;
+  comPendencias?: boolean;
 }): Promise<FaturaDto[]> {
   const banco = obterBanco();
+  const colecao = banco.collection("familias/" + familiaId + "/faturas");
   const [faturas, cartoes] = await Promise.all([
-    banco.collection(`familias/${familiaId}/faturas`).where("vencimento", ">=", inicio).where("vencimento", "<=", fim).get(),
+    (comPendencias ? colecao.where("consultarAte", ">=", inicio)
+      : colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim)).get(),
     banco.collection(`familias/${familiaId}/cartoes`).get(),
   ]);
   const identidadesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, lerIdentidadeDoCartao({ dados: lerDocumento(cartao) })]));
   return faturas.docs
     .flatMap((fatura) => {
+      if (fatura.get("vencimento") > fim) return [];
       const cartao = identidadesDosCartoes.get(lerDocumento(fatura).cartaoId);
       if (!cartao || ((lerDocumento(fatura).totalCentavos as number | undefined) ?? 0) <= 0) return [];
       return [paraFaturaDto({ id: fatura.id, dados: lerDocumento(fatura), cartao, hoje })];
@@ -619,6 +641,7 @@ export async function pagarFatura({
     chaveDeIdempotencia,
     pedido: { operacao: "fatura", abertoEsperadoCentavos, cartaoId, mes, valorCentavos, data, contaId, modo, excedenteLiberaLimite },
     acao: async (transacao) => {
+      await exigirDataEfetiva(transacao, familiaId, data);
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const fatura = await transacao.get(faturaRef);
       const dadosDaFatura = lerDocumento(fatura) ?? {};
@@ -784,12 +807,14 @@ export async function estornarPagamentoDaFatura({
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
+      await exigirDataEfetiva(transacao, familiaId, data);
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
       const [fatura, pagamento] = await Promise.all([transacao.get(faturaRef), transacao.get(pagamentoRef)]);
       const dadosDoPagamento = lerDocumento(pagamento);
       if (!pagamento.exists || !dadosDoPagamento || dadosDoPagamento.faturaId !== faturaId || dadosDoPagamento.tipo !== "pagamento") {
         throw new ErroDeNegocio({ codigo: "pagamento_nao_encontrado", mensagem: "Pagamento não encontrado.", status: 404 });
       }
+      conferirEstorno(data, dadosDoPagamento.data);
       if (dadosDoPagamento.estornado === true) {
         throw new ErroDeNegocio({ codigo: "pagamento_ja_estornado", mensagem: "Este pagamento já foi estornado.", status: 409 });
       }

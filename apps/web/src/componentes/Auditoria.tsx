@@ -24,6 +24,7 @@ export function Auditoria() {
   const op = useOperar(familia.id);
   const registros = historico.data?.pages.flat() ?? [];
   const data = new Intl.DateTimeFormat("sv-SE",{timeZone:familia.fuso});
+  const invalido = Boolean(desde && ate && desde > ate);
   const filtrados = registros.filter(h => {
     const dia = data.format(new Date(h.em));
     return (!autor || h.autor === autor) && (!conta || h.contas.includes(conta)) && (!acao || h.acao === acao) &&
@@ -42,8 +43,8 @@ export function Auditoria() {
     <details className={classes.cartao} onToggle={e => abrir(e.currentTarget.open)}>
       <summary className="cursor-pointer font-semibold">{textos.operacoes.historico}</summary>
       <div className="grid gap-2 py-3 sm:grid-cols-2">
-        <label className={classes.rotuloDeCampo}>{t.desde}<input type="date" className={classes.campo} value={desde} onChange={e => inicio(e.target.value)} /></label>
-        <label className={classes.rotuloDeCampo}>{t.ate}<input type="date" className={classes.campo} value={ate} onChange={e => fim(e.target.value)} /></label>
+        <label className={classes.rotuloDeCampo}>{t.desde}<input type="date" className={classes.campo} max={ate || undefined} value={desde} onChange={e => inicio(e.target.value)} /></label>
+        <label className={classes.rotuloDeCampo}>{t.ate}<input type="date" className={classes.campo} min={desde || undefined} value={ate} onChange={e => fim(e.target.value)} /></label>
         <select className={classes.selecao} aria-label={t.membro} value={autor} onChange={e => membro(e.target.value)}>
           <option value="">{t.membro}</option>
           {membros.data?.map(m => <option key={m.uid} value={m.uid}>{m.email}</option>)}
@@ -57,10 +58,15 @@ export function Auditoria() {
           {[...new Set(registros.map(h => h.acao))].filter(a => a !== "exportada").map(a => <option key={a} value={a}>{a.replaceAll("_"," ")}</option>)}
         </select>
       </div>
-      <p className={classes.ajudaDoCampo}>{t.filtros}</p>
+      {invalido && <p role="alert">A data inicial deve ser anterior ou igual à final.</p>}
+      <div className="flex flex-wrap items-center justify-between">
+        {historico.hasNextPage && <p className={classes.ajudaDoCampo}>{t.filtros}</p>}
+        {(autor || conta || acao || desde || ate) && <button type="button" className={classes.linkDeAcao}
+          onClick={() => { membro(""); selecionar(""); filtrar(""); inicio(""); fim(""); }}>Limpar filtros do histórico</button>}
+      </div>
       {historico.isLoading && textos.geral.carregando}
       {historico.error && <p role="alert">{historico.error.message}</p>}
-      {historico.data && !filtrados.length && <p>{textos.operacoes.semHistorico}</p>}
+      {historico.data && !invalido && !filtrados.length && <p>{registros.length ? "Nenhum resultado nos registros carregados." : textos.operacoes.semHistorico}</p>}
       {filtrados.map(h => <details key={h.id} className="border-b border-borda py-3 text-sm">
         <summary>{textos.operacoes.evento(h.entidade,h.acao)} {h.descricao}
           {h.valorCentavos !== null && <ValorProtegido> {formatarCentavos(h.valorCentavos)}</ValorProtegido>}

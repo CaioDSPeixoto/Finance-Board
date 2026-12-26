@@ -44,7 +44,7 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
       const temAcesso = carregarChaveDaFamilia({ familiaId, membro: lerDocumento(membro) });
       if (temAcesso) await liberarAcessosPendentes({ familiaId });
       const nome = temAcesso ? (lerDocumento(familia)?.nome as string) : "";
-      return { id: familia.id, nome: ehPacoteLegado(nome) ? "Família · nome indisponível" : nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, acessoPendente: !temAcesso } as FamiliaDto;
+      return { id: familia.id, nome: ehPacoteLegado(nome) ? "Família · nome indisponível" : nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, otimizarFaturas: abertos.indiceFaturas !== 1, acessoPendente: !temAcesso } as FamiliaDto;
     }),
   );
   return familias.filter((familia): familia is FamiliaDto => familia !== null);
@@ -64,7 +64,7 @@ export async function criarFamilia({
   const chaveDaFamilia = await criarChaveDaFamilia({ familiaId: familiaRef.id, uid });
   const lote = banco.batch();
 
-  gravarDocumento(lote, familiaRef, { nome, donoId: uid, moeda: "BRL", fuso, versao: 0, criadoEm: FieldValue.serverTimestamp() });
+  gravarDocumento(lote, familiaRef, { nome, donoId: uid, moeda: "BRL", fuso, indiceFaturas: 1, versao: 0, criadoEm: FieldValue.serverTimestamp() });
   gravarDocumento(lote, familiaRef.collection("membros").doc(uid), {
     papel: "dono",
     chaveDaFamilia,

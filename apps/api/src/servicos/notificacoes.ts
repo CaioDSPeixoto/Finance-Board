@@ -42,7 +42,7 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
   const limiteDoAviso = somarDias({ data: hoje, dias: DIAS_DE_ANTECEDENCIA_DO_AVISO });
   const [lancamentos, painel, categorias, tetos] = await Promise.all([
     listarLancamentosPorVencimento({ familiaId, inicio: hoje, fim: limiteDoAviso, incluirAtrasados: true, somenteAbertos: true }),
-    lerCartoesComFaturas({ familiaId, hoje }),
+    lerCartoesComFaturas({ familiaId, hoje, indexada: familia.get("indiceFaturas") === 1 }),
     obterBanco().collection(`familias/${familiaId}/categorias`).get(),
     obterBanco().collection("familias/" + familiaId + "/tetos").get(),
   ]);

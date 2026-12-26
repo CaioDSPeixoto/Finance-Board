@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { pode, useCategorias, useOperar, usePainel, useRegistrarCompra, useTentativaDeCriacao, type Cartao } from "../api/financeiro";
+import { useHistorico, pode, useCategorias, useOperar, usePainel, useRegistrarCompra, useTentativaDeCriacao, type Cartao } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { deslocarMes, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
@@ -29,6 +29,9 @@ function Painel({ cartao, abrir }: Props) {
   const operar = useOperar(familiaId);
   const tentativa = useTentativaDeCriacao();
   const ocupado = compra.isPending || operar.isPending;
+  const [historicoId, consultar] = useState("");
+  const historico = useHistorico(familiaId, !!historicoId);
+  const [edicao, editar] = useState({ id: "", valor: 0 });
   const [modo, trocar] = useState("nova");
   const [titulo, nomear] = useState("");
   const [valorCentavos, valorar] = useState(0);
@@ -58,6 +61,7 @@ function Painel({ cartao, abrir }: Props) {
       abrir(destino);
     } });
   }
+  const liberacoes = plano.data?.liberacoes?.filter(f => f.cartaoId === cartaoId) ?? [];
   const lista = plano.data?.parcelas?.filter(p => p.cartaoId === cartaoId) ?? [];
   const grupos = new Map<string, typeof lista>();
   for (const p of lista) grupos.set(p.compraId, [...(grupos.get(p.compraId) ?? []), p]);
@@ -101,26 +105,62 @@ function Painel({ cartao, abrir }: Props) {
     {plano.isPending && <p>Carregando parcelas e assinaturas…</p>}
     {plano.error && <button onClick={() => void plano.refetch()}>Falha ao carregar. Tentar novamente</button>}
     {plano.data && <>
+      {liberacoes.length > 0 && <details>
+        <summary className="cursor-pointer font-semibold">Limite a liberar por fatura</summary>
+        <p className={classes.ajudaDoCampo}>Estimativa se cada fatura for paga integralmente. Não inclui novas compras.</p>
+        {liberacoes.map(f => <button key={f.fechamento} className="block py-2 underline" onClick={() => abrir(f.fechamento)}>
+          {dataBR(f.vencimento)} · <ValorProtegido>{formatarCentavos(f.valorCentavos)}</ValorProtegido>
+        </button>)}
+      </details>}
       <strong>Parcelas desde o mês atual</strong>
       {!lista.length && <p>Nenhuma parcela neste período.</p>}
       {Array.from(grupos, ([id, itens]) => {
         const p = itens[0]!;
-        return <details key={id}><summary className="cursor-pointer">{p.titulo || "Compra"} · {p.numero}/{p.total} até {dataBR(itens[itens.length-1]!.vencimento)}</summary>
-          {itens.map(i => <p key={i.numero}>{i.numero}/{i.total} · {dataBR(i.vencimento)} · <ValorProtegido>{formatarCentavos(i.valorCentavos)}</ValorProtegido></p>)}
+        return <details key={id}><summary className="cursor-pointer"><ValorProtegido>{p.titulo || "Compra"}</ValorProtegido> · {p.numero}/{p.total} até {dataBR(itens[itens.length-1]!.vencimento)}</summary>
+          <p>Total das parcelas exibidas, inclusive quitadas · <ValorProtegido>{formatarCentavos(itens.reduce((s,i) => s+i.valorCentavos,0))}</ValorProtegido></p>
+          {itens.every(i => i.aberta !== null) && <p>Em aberto · <ValorProtegido>{formatarCentavos(itens.reduce((s,i) => s + (i.aberta ? i.valorCentavos : 0),0))}</ValorProtegido></p>}
+          {itens.some(i => i.aberta === null) && <p>Consulte o saldo das faturas para verificar pagamentos parciais ou parcelas fora da projeção.</p>}
+          {itens.map(i => <button className="block py-2 underline" key={i.numero} onClick={() => abrir(i.fechamento)}>{i.numero}/{i.total} · {dataBR(i.vencimento)} · <ValorProtegido>{formatarCentavos(i.valorCentavos)}</ValorProtegido></button>)}
         </details>;
       })}
-      <strong>Assinaturas ativas</strong>
+      <strong>Assinaturas mensais</strong>
       {!assinaturas.length && <p>Nenhuma assinatura ativa.</p>}
-      {assinaturas.map(a => <div key={a.id} className="grid gap-2">
-        <p>{a.titulo} · <ValorProtegido>{formatarCentavos(a.valorCentavos)}</ValorProtegido> · Próxima cobrança em {dataBR(a.proxima)}</p>
-        {comprar && a.proxima <= hoje && <button disabled={ocupado} className={classes.botaoPrimario} onClick={() => registrar({
+      {assinaturas.map(a => {
+        function gerir(tarefa: "pausar" | "retomar" | "pular" | "alterar") {
+          if (tarefa === "pular" && !window.confirm("Pular a cobrança de " + dataBR(a.proxima) + " sem lançar?")) return;
+          operar.mutate({ acao: "gerirAssinatura", tarefa, id: a.id, esperado: a.valorCentavos, proxima: a.proxima,
+            ...(tarefa === "alterar" ? { valorCentavos: edicao.valor } : {}) },
+            { onSuccess: () => editar({ id:"", valor:0 }) });
+        }
+        return <div key={a.id} className="grid gap-2 border-t border-borda pt-3">
+        <p><ValorProtegido>{a.titulo}</ValorProtegido> · <ValorProtegido>{formatarCentavos(a.valorCentavos)}</ValorProtegido> · {a.pausada ? "Pausada" : (a.proxima < hoje ? "Pendente desde " : "Próxima cobrança em ") + dataBR(a.proxima)}</p>
+        {comprar && !a.pausada && a.proxima <= hoje && <button disabled={ocupado} className={classes.botaoPrimario} onClick={() => registrar({
           assinaturaId: a.id, titulo: a.titulo, valorCentavos: a.valorCentavos, categoriaId: a.categoriaId, data: a.proxima, parcelas: 1
         }, fechamento(a.proxima))}>Confirmar cobrança</button>}
+        {pode(familia,"editarFixos") && <fieldset disabled={ocupado} className="grid gap-2">
+          <div className="flex flex-wrap gap-3">
+            <button className={classes.linkDeAcao} onClick={() => gerir(a.pausada ? "retomar" : "pausar")}>{a.pausada ? "Retomar a partir de hoje" : "Pausar"}</button>
+            {!a.pausada && <button className={classes.linkDeAcao} onClick={() => gerir("pular")}>Pular cobrança</button>}
+            <button className={classes.linkDeAcao} onClick={() => editar({ id: edicao.id === a.id ? "" : a.id, valor: a.valorCentavos })}>{edicao.id === a.id ? "Cancelar" : "Alterar valor"}</button>
+          </div>
+          {edicao.id === a.id && <>
+            <label>Novo valor a partir da próxima cobrança<CampoDeValor tamanho="normal" centavos={edicao.valor} aoMudar={valor => editar({id:a.id,valor})} /></label>
+            <button className={classes.botaoPrimario} disabled={!edicao.valor || edicao.valor === a.valorCentavos} onClick={() => gerir("alterar")}>Salvar valor</button>
+          </>}
+        </fieldset>}
+        <button className={classes.linkDeAcao} aria-expanded={historicoId === a.id} onClick={() => consultar(historicoId === a.id ? "" : a.id)}>Histórico da assinatura</button>
+        {historicoId === a.id && <>
+          {historico.isPending && <p>Carregando…</p>}
+          {historico.error && <p role="alert">{historico.error.message}</p>}
+          {historico.data?.pages.flat().filter(h => h.entidade === "assinatura" && h.entidadeId === a.id).map(h =>
+            <p key={h.id}>{new Date(h.em).toLocaleDateString("pt-BR",{timeZone:familia.fuso})} · {h.acao} {h.valorCentavos != null && <ValorProtegido>{formatarCentavos(h.valorCentavos)}</ValorProtegido>}</p>)}
+          {historico.hasNextPage && <button disabled={historico.isFetching} onClick={() => void historico.fetchNextPage()}>Buscar eventos anteriores</button>}
+        </>}
         {pode(familia,"editarFixos") && <button disabled={ocupado} className={classes.botaoSecundario} onClick={() => {
-          if (window.confirm("Encerrar as previsões de " + a.titulo + "? Isso não cancela o serviço no fornecedor."))
+          if (window.confirm("Encerrar as previsões desta assinatura? Isso não cancela o serviço no fornecedor."))
             operar.mutate({ acao: "encerrarAssinatura", id: a.id });
         }}>Encerrar previsão</button>}
-      </div>)}
+      </div>; })}
     </>}
   </div>;
 }

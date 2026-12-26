@@ -1,8 +1,9 @@
+import { consultarFaturaAte } from "./somasNaTransacao.ts";
 import type { z } from "@hono/zod-openapi";
-import { FieldValue, Filter, type DocumentData } from "firebase-admin/firestore";
+import { FieldPath, FieldValue, Filter, type DocumentData } from "firebase-admin/firestore";
 import { atualizarDocumento, gravarDocumento, lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { montarIdDaFatura } from "../dominio/cartoes.ts";
-import { obterHojeNoFuso, obterIntervaloDoMes } from "../dominio/datas.ts";
+import { montarDataNoMes, somarMeses, obterHojeNoFuso, obterIntervaloDoMes } from "../dominio/datas.ts";
 import { CONTA_PADRAO, ID_DA_CONTA_PADRAO, PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
 import { ErroDeNegocio } from "../erros.ts";
 import type { esquemaOperacao } from "../esquemas-financeiro.ts";
@@ -18,8 +19,10 @@ function conflito(mensagem: string): never {
 function saldo(d: DocumentData) { return d.saldoInicialCentavos + (d.efeitosAcumuladosCentavos ?? 0); }
 
 export async function operar(familiaId: string, uid: string, chaveDeIdempotencia: string, op: z.infer<typeof esquemaOperacao>) {
-  await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao:
-    op.acao === "assinatura" ? "fixos" : op.acao === "encerrarAssinatura" ? "editarFixos" : op.acao });
+  if (op.acao === "indexarFaturas") {
+    await exigirPapel({ familiaId, uid, papeisPermitidos: ["dono"] });
+  } else await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao:
+    op.acao === "assinatura" ? "fixos" : (op.acao === "encerrarAssinatura" || op.acao === "gerirAssinatura") ? "editarFixos" : op.acao });
   if (op.acao === "assinatura") {
     await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "comprar" });
     await validarReferencias({ familiaId, tipo: "despesa", categoriaId: op.categoriaId, contaId: null });
@@ -27,7 +30,24 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
   const raiz = obterBanco().collection("familias").doc(familiaId);
   return executarEmTransacao({ familiaId, uid, chaveDeIdempotencia, pedido: { operacao: "operar", op },
     acao: async transacao => {
-      const data = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(raiz))?.fuso });
+      const familia = lerDocumento(await transacao.get(raiz))!;
+      if (op.acao === "indexarFaturas") {
+        if (familia.indiceFaturas === 1) return { id: "concluido" };
+        const consulta = raiz.collection("faturas").orderBy(FieldPath.documentId());
+        const pagina = await transacao.get((familia.cursorFaturas ? consulta.startAfter(familia.cursorFaturas) : consulta).limit(101));
+        for (const doc of pagina.docs.slice(0,100)) {
+          const f = lerDocumento(doc);
+          const consultarAte = consultarFaturaAte(f);
+          if (f.consultarAte !== consultarAte) transacao.update(doc.ref, { consultarAte });
+        }
+        if (pagina.size > 100) {
+          transacao.update(raiz, { cursorFaturas: pagina.docs[99]!.id });
+          return { id: "continuar" };
+        }
+        transacao.update(raiz, { indiceFaturas: 1, cursorFaturas: FieldValue.delete() });
+        return { id: "concluido" };
+      }
+      const data = obterHojeNoFuso({ fuso: familia.fuso });
       const autor = { criadoPor: uid, criadoEm: FieldValue.serverTimestamp(), data };
       function registrar(entidade: string, id: string, depois: DocumentData, antes: DocumentData | null = null) {
         registrarHistorico({ transacao, familiaId, uid, entidade, entidadeId: id, acao: op.acao, antes, depois });
@@ -51,6 +71,42 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
         gravarDocumento(transacao, ref, { ...op, ...autor, ativa: true, proxima: op.inicio,
           diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
         return registrar("assinatura", ref.id, op);
+      }
+      if (op.acao === "gerirAssinatura") {
+        const ref = raiz.collection("assinaturas").doc(op.id);
+        const a = lerDocumento(await transacao.get(ref));
+        if (!a?.ativa || a.proxima !== op.proxima || a.valorCentavos !== op.esperado)
+          conflito("A assinatura mudou. Atualize a página.");
+        const dia = Number(a.inicio.slice(8));
+        const seguinte = (mes: string) => montarDataNoMes({ mes: somarMeses({ mes, meses: 1 }), dia });
+        const mudancas: DocumentData = {};
+        switch (op.tarefa) {
+          case "alterar":
+            if (!op.valorCentavos) conflito("Informe o novo valor mensal.");
+            mudancas.valorCentavos = op.valorCentavos;
+            break;
+          case "pausar":
+            if (a.pausada) conflito("A assinatura já está pausada.");
+            mudancas.pausada = true;
+            break;
+          case "retomar": {
+            if (!a.pausada) conflito("A assinatura não está pausada.");
+            const mes = data.slice(0,7);
+            const candidata = montarDataNoMes({ mes, dia });
+            mudancas.pausada = false;
+            mudancas.proxima = a.proxima >= data ? a.proxima : candidata >= data ? candidata : seguinte(mes);
+            break;
+          }
+          case "pular":
+            if (a.pausada) conflito("Retome a assinatura antes de pular.");
+            mudancas.proxima = seguinte(a.proxima.slice(0,7));
+            break;
+        }
+        atualizarDocumento(transacao, ref, mudancas);
+        registrarHistorico({ transacao, familiaId, uid, entidade: "assinatura", entidadeId: ref.id,
+          acao: op.tarefa, antes: { proxima: a.proxima, valorCentavos: a.valorCentavos, pausada: !!a.pausada },
+          depois: { titulo: a.titulo, ...mudancas } });
+        return { id: ref.id };
       }
       if (op.acao === "encerrarAssinatura") {
         const ref = raiz.collection("assinaturas").doc(op.id);

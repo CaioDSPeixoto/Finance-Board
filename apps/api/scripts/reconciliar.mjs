@@ -107,5 +107,21 @@ for (const m of dados.metas) {
   referencia(m, "contas", m.contaId);
   if (tabelas.contas.get(m.contaId)?.tipo !== "reserva") registrar(m, "Reserva da meta inválida");
 }
+if (dados.versaoFormato >= 3) {
+  const competencias = new Set();
+  const assinaturas = new Map(dados.assinaturas.map(a => [a.id, a]));
+  for (const l of dados.lancamentos) {
+    if (l.excluidoEm || !l.assinaturaId) continue;
+    const chave = l.assinaturaId + "/" + l.competencia.slice(0,7);
+    if (competencias.has(chave)) registrar(l, "Cobrança mensal duplicada");
+    competencias.add(chave);
+    if (assinaturas.get(l.assinaturaId)?.cartaoId !== l.cartaoId) registrar(l, "Assinatura sem cartão correspondente");
+  }
+  for (const p of dados.planejamento.previsoes) {
+    if (competencias.has(p.assinaturaId + "/" + p.data.slice(0,7))) registrar({id:p.assinaturaId}, "Cobrança prevista e confirmada");
+  }
+  conferir(dados.indicadores, "dividaCartoesCentavos", dados.cartoes.reduce((s,c) => s + c.usadoCentavos,0));
+  if (dados.planejamento.meses.length !== 12) registrar({id:"planejamento"}, "Horizonte incompleto");
+}
 console.log(JSON.stringify({ divergencias: problemas.length, problemas }, null, 2));
 if (problemas.length) process.exitCode = 2;

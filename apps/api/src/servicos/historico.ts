@@ -37,7 +37,7 @@ export async function historicoRecente(familiaId: string, uid: string, cursor?: 
   const registros = await (ultimo ? consulta.startAfter(ultimo) : consulta).get();
   function resumo(info: Record<string, unknown> | null) {
     if (!info) return null;
-    const campos = ["titulo","nome","valorCentavos","pagoCentavos","vencimento","papel","contaId","categoriaId","permissoes","recebeNotificacoes","observacao","saldoCentavos","limiteCentavos","jurosCentavos","creditoCentavos","origemId","destinoId","motivo","totalCentavos","diferencaCentavos","mes","cartaoId","alerta","quitado"];
+    const campos = ["proxima","pausada","data","compraId","titulo","nome","valorCentavos","pagoCentavos","vencimento","papel","contaId","categoriaId","permissoes","recebeNotificacoes","observacao","saldoCentavos","limiteCentavos","jurosCentavos","creditoCentavos","origemId","destinoId","motivo","totalCentavos","diferencaCentavos","mes","cartaoId","alerta","quitado"];
     const dados = Object.entries(info).filter(([campo]) => campos.includes(campo));
     return dados.length ? JSON.stringify(Object.fromEntries(dados)) : null;
   }

@@ -6002,6 +6002,7 @@ export interface components {
             papel: "dono" | "editor" | "leitor";
             permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
             fuso: string;
+            otimizarFaturas?: boolean;
             /** @description A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados */
             acessoPendente: boolean;
         };
@@ -6027,6 +6028,9 @@ export interface components {
         };
         Operacao: {
             /** @enum {string} */
+            acao: "indexarFaturas";
+        } | {
+            /** @enum {string} */
             acao: "assinatura";
             cartaoId: string;
             titulo: string;
@@ -6035,6 +6039,18 @@ export interface components {
             /** @description Valor em centavos */
             valorCentavos: number;
             categoriaId: string;
+        } | {
+            /** @enum {string} */
+            acao: "gerirAssinatura";
+            id: string;
+            /** @enum {string} */
+            tarefa: "pausar" | "retomar" | "pular" | "alterar";
+            /** @example 2026-12-31 */
+            proxima: string;
+            /** @description Valor em centavos */
+            esperado: number;
+            /** @description Valor em centavos */
+            valorCentavos?: number;
         } | {
             /** @enum {string} */
             acao: "encerrarAssinatura";
@@ -6094,7 +6110,18 @@ export interface components {
         Plano: {
             livreCentavos: number;
             parcelasFuturasCentavos: number;
+            estimativas: {
+                origem: string;
+                referencia: string;
+                titulo: string;
+                tipo: string;
+                /** @example 2026-12-31 */
+                vencimento: string;
+                valorCentavos: number;
+            }[];
             previsoes: {
+                /** @example 2026-12 */
+                fechamento: string;
                 assinaturaId: string;
                 cartaoId: string;
                 /** @example 2026-12-31 */
@@ -6104,6 +6131,7 @@ export interface components {
                 valorCentavos: number;
             }[];
             assinaturas: {
+                pausada: boolean;
                 id: string;
                 cartaoId: string;
                 titulo: string;
@@ -6112,7 +6140,18 @@ export interface components {
                 /** @example 2026-12-31 */
                 proxima: string;
             }[];
+            liberacoes: {
+                cartaoId: string;
+                /** @example 2026-12 */
+                fechamento: string;
+                /** @example 2026-12-31 */
+                vencimento: string;
+                valorCentavos: number;
+            }[];
             parcelas: {
+                aberta: boolean | null;
+                /** @example 2026-12 */
+                fechamento: string;
                 cartaoId: string;
                 compraId: string;
                 titulo: string | null;
@@ -6249,6 +6288,7 @@ export interface components {
             /** @description Tudo o que entra no mês, recebido ou não */
             entradasCentavos: number;
             recebidoCentavos: number;
+            assinaturasCentavos: number;
             /** @description Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte */
             saidasCentavos: number;
             pagoCentavos: number;
@@ -6623,6 +6663,7 @@ export interface components {
         };
         PlanoDoMes: {
             mes: string;
+            recomendadoCentavos: number;
             /** @description Quanto guardar neste mês */
             sugestaoCentavos: number;
             /** @description O que falta dividido pelos meses que faltam */

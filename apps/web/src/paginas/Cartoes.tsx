@@ -1,5 +1,5 @@
 import { DicaDaCaju } from "../componentes/Caju";
-import { pode } from "../api/financeiro";
+import { pode, useOperar } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useCartoes, useContas, useCriarCartao, type Cartao } from "../api/financeiro";
@@ -62,6 +62,7 @@ export function Cartoes() {
           <ItemDeCartao key={cartao.id} cartao={cartao} />
         ))}
       </ul>
+      {familia.papel === "dono" && familia.otimizarFaturas && <Otimizar key={familia.id} />}
     </main>
   );
 }
@@ -196,4 +197,18 @@ function CampoDeDia({ rotulo, valor, aoMudar }: { rotulo: string; valor: number;
       <input type="number" min={1} max={31} value={valor} onChange={(evento) => aoMudar(Number(evento.target.value))} className={`${classes.campoCompacto} w-16`} />
     </label>
   );
+}
+
+function Otimizar() {
+  const { familia } = useFamiliaAtual();
+  const op = useOperar(familia.id);
+  return <details className={classes.cartao}>
+    <summary className="cursor-pointer">Otimizar consultas de faturas</summary>
+    <p className="py-2 text-sm">Só para o dono. Cada etapa lê até 101 faturas e atualiza o índice de até 100, sem alterar saldos. A consulta anterior fica ativa até a conclusão.</p>
+    {op.error && <p role="alert">{op.error.message}</p>}
+    {op.data?.id === "concluido" ? <p role="status">Otimização concluída.</p> :
+      <button disabled={op.isPending} className={classes.botaoSecundario} onClick={() => op.mutate({acao:"indexarFaturas"})}>
+        {op.isPending ? "Atualizando…" : op.data ? "Continuar otimização" : "Atualizar índice"}
+      </button>}
+  </details>;
 }

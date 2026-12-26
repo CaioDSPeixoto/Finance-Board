@@ -1,3 +1,4 @@
+import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { consultarComIndice } from "./consultaComIndice.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -109,14 +110,15 @@ export async function listarLancamentosPorVencimento({
   const intervalo = colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim);
   let documentos;
   if (incluirAtrasados) {
-    let abertas = pendencias.get(familiaId);
+    const chave = familiaId + "/" + fim;
+    let abertas = pendencias.get(chave);
     if (!abertas) {
       const naoQuitadas = colecao.where("quitado", "==", false);
       abertas = consultarComIndice("pendencias",
-        naoQuitadas.where("origem", "in", origens).where("excluidoEm", "==", null),
-        naoQuitadas,
-      ).finally(() => pendencias.delete(familiaId));
-      pendencias.set(familiaId, abertas);
+        naoQuitadas.where("origem", "in", origens).where("excluidoEm", "==", null).where("vencimento","<=",fim),
+        naoQuitadas.where("vencimento","<=",fim),
+      ).finally(() => pendencias.delete(chave));
+      pendencias.set(chave, abertas);
     }
     const [pendentes, pagas] = await Promise.all([abertas, somenteAbertos ? null :
       consultarComIndice("quitados", intervalo.where("quitado", "==", true), intervalo)]);
@@ -177,6 +179,7 @@ export async function criarLancamento({
     chaveDeIdempotencia,
     pedido: { operacao: "lancamento", dados },
     acao: async (transacao) => {
+      if (dados.pagamentoEm) await exigirDataEfetiva(transacao, familiaId, dados.pagamentoEm);
       if (contaId && !dados.pagamentoEm) await exigirContaAtiva({ familiaId, contaId, transacao });
       if (dados.pagamentoEm) {
         const banco = obterBanco();
@@ -304,6 +307,7 @@ export async function pagarLancamento({
     chaveDeIdempotencia,
     pedido: { operacao: "pagamento", lancamentoId, valorCentavos, valorReal, data, contaId },
     acao: async (transacao) => {
+      await exigirDataEfetiva(transacao, familiaId, data);
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       recusarItemDeCartao({ dados });
       if (valorReal !== undefined && dados.quitado === true) {
@@ -422,6 +426,7 @@ export async function estornarPagamento({
     uid,
     chaveDeIdempotencia: undefined,
     acao: async (transacao) => {
+      await exigirDataEfetiva(transacao, familiaId, data);
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       const pagamento = await transacao.get(pagamentoRef);
       const dadosDoPagamento = lerDocumento(pagamento);
@@ -429,6 +434,7 @@ export async function estornarPagamento({
         throw new ErroDeNegocio({ codigo: "pagamento_nao_encontrado", mensagem: "Pagamento não encontrado.", status: 404 });
       }
       if (dados.noCreditoCentavos || dadosDoPagamento.compraId) throw new ErroDeNegocio({ status: 409, codigo: "estorno_no_cartao", mensagem: "Para desfazer, peça ao dono que exclua a compra na fatura." });
+      conferirEstorno(data, dadosDoPagamento.data);
       if (dadosDoPagamento.estornado === true) {
         throw new ErroDeNegocio({ codigo: "pagamento_ja_estornado", mensagem: "Este pagamento já foi estornado.", status: 409 });
       }

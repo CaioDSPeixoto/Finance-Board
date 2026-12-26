@@ -40,7 +40,7 @@ export function ConfigurarFamilia() {
       </div>
       {ehDono ? <NomeDaFamilia /> : <p className={`${classes.cartao} text-lg font-semibold`}>{familia.nome}</p>}
       <Membros />
-      {ehDono && <Convites />}
+      {ehDono && <Convites key={familia.id} />}
       <ZonaDeSaida />
     </main>
   );
@@ -199,15 +199,68 @@ function OpcoesDoMembro({ membro, aoFechar }: { membro: Membro; aoFechar: () => 
   );
 }
 
+const gruposDeAcesso: { nome: string; itens: Permissao[] }[] = [
+  { nome: "Lançamentos", itens: ["lancar", "editar", "pagar", "estornar", "restaurar"] },
+  { nome: "Contas e transferências", itens: ["contas", "renomear", "transferir", "estornarTransferencia", "ajustar"] },
+  { nome: "Contas fixas", itens: ["fixos", "editarFixos"] },
+  { nome: "Cartões e faturas", itens: ["cartoes", "editarCartoes", "comprar", "conferir", "faturas", "estornarFatura", "tetos"] },
+  { nome: "Metas", itens: ["metas", "editarMetas", "resgatar"] },
+  { nome: "Exportação", itens: ["exportar"] },
+];
+const todas = gruposDeAcesso.flatMap(grupo => grupo.itens);
+const perfis: { nome: string; itens: Permissao[] }[] = [
+  { nome: "Dia a dia", itens: ["lancar", "editar", "comprar"] },
+  { nome: "Pagamentos", itens: ["pagar", "conferir", "faturas"] },
+  { nome: "Planejamento", itens: ["fixos", "editarFixos", "metas", "editarMetas", "tetos"] },
+];
+
 function Permissoes({ valores, mudar }: { valores: Permissao[]; mudar: (p: Permissao[]) => void }) {
   const { permissoes } = useTextos();
-  return <div className="divide-y divide-borda">
-    {(Object.keys(permissoes) as Permissao[]).map(p => (
-      <label key={p} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-        {permissoes[p]}
-        <input type="checkbox" checked={valores.includes(p)} onChange={e => mudar(e.target.checked ? [...valores,p] : valores.filter(v => v !== p))} />
-      </label>
-    ))}
+  const leitura = valores.length === 0;
+  return <div className="grid min-w-0 gap-3">
+    <label className={classes.cartaoFino + " flex min-h-12 items-center gap-3 font-semibold"}>
+      <input type="radio" className="size-5" checked={leitura} onChange={() => mudar([])} />
+      Somente ver
+    </label>
+    <fieldset className="grid min-w-0 gap-2">
+      <legend className="mb-2 font-semibold">Edição e outras ações</legend>
+      <p className={classes.ajudaDoCampo}>Escolha um perfil para substituir a seleção.</p>
+      <div className="flex flex-wrap gap-2 text-sm">
+        {perfis.map(({ nome, itens }) => {
+          const ativo = valores.length === itens.length && itens.every(p => valores.includes(p));
+          return <button key={nome} type="button" aria-pressed={ativo}
+            className={ativo ? classes.botaoPrimario : classes.botaoSecundario}
+            onClick={() => mudar([...itens])}>{nome}</button>;
+        })}
+      </div>
+      <div className="flex flex-wrap items-center justify-between">
+        <button type="button" className={classes.linkDeAcao} disabled={valores.length === todas.length}
+          onClick={() => mudar([...todas])}>Selecionar todas</button>
+        <button type="button" className={classes.linkDeAcao} disabled={leitura}
+          onClick={() => mudar([])}>Remover todas</button>
+      </div>
+      <p role="status" className={classes.textoPequenoSuave}>
+        {valores.length} de {todas.length} permissões
+        {valores.includes("exportar") && " · Inclui exportação de dados"}
+      </p>
+      {!leitura && valores.length <= 5 && <p className={classes.ajudaDoCampo}>{valores.map(p => permissoes[p]).join(" · ")}</p>}
+      <div className="divide-y divide-borda">
+        {gruposDeAcesso.map(({ nome, itens }) => (
+          <details key={nome}>
+            <summary className="cursor-pointer py-3 text-sm font-semibold">
+              {nome} · {itens.filter(p => valores.includes(p)).length}/{itens.length}
+            </summary>
+            {itens.map(p => (
+              <label key={p} className="flex min-h-11 cursor-pointer items-center justify-between gap-3 py-1 text-sm">
+                {permissoes[p]}
+                <input type="checkbox" className="size-5 shrink-0" checked={valores.includes(p)}
+                  onChange={e => mudar(e.target.checked ? [...valores, p] : valores.filter(v => v !== p))} />
+              </label>
+            ))}
+          </details>
+        ))}
+      </div>
+    </fieldset>
   </div>;
 }
 
@@ -225,16 +278,18 @@ function Convites() {
     <section className="flex flex-col gap-3">
       <h2 className={classes.tituloDaSecaoSemMargem}>{textos.familia.convidarAlguem}</h2>
       <p className={classes.textoSuave}>{textos.familia.explicacaoDoConvite}</p>
-      <Permissoes valores={permissoes} mudar={setPermissoes} />
+      <fieldset disabled={gerar.isPending} className="min-w-0">
+        <Permissoes valores={permissoes} mudar={setPermissoes} />
+      </fieldset>
       <label className="flex items-center justify-between gap-3">
         <span>{textos.familia.recebeNotificacoes}</span>
-        <input type="checkbox" checked={recebeNotificacoes} onChange={(evento) => setRecebeNotificacoes(evento.target.checked)} />
+        <input type="checkbox" disabled={gerar.isPending} checked={recebeNotificacoes} onChange={(evento) => setRecebeNotificacoes(evento.target.checked)} />
       </label>
       <button
         type="button"
         disabled={gerar.isPending}
         onClick={() =>
-          gerar.mutate({ permissoes, papel: permissoes.length ? "editor" : "leitor", recebeNotificacoes }, { onSuccess: (convite) => setCodigoNovo(convite.codigo), onError: (erro) => mostrarAviso({ texto: erro.message }) })
+          gerar.mutate({ permissoes, papel: permissoes.length ? "editor" : "leitor", recebeNotificacoes }, { onSuccess: (convite) => { setCodigoNovo(convite.codigo); setPermissoes([]); }, onError: (erro) => mostrarAviso({ texto: erro.message }) })
         }
         className={`${classes.botaoPrimario} h-12`}
       >
@@ -289,7 +344,8 @@ function CartaoDeConvite({ convite, novo }: { convite: Convite; novo: boolean })
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-mono text-lg tracking-widest">{convite.codigo}</span>
         <span className={`text-right ${classes.textoPequenoSuave}`}>
-          {textos.papeis[convite.papel]}
+          {convite.papel === "leitor" ? "Somente ver" : textos.papeis[convite.papel]}
+          {convite.permissoes?.length ? <span className="block">{convite.permissoes.length} permissões{convite.permissoes.includes("exportar") && " · Inclui exportação"}</span> : null}
           {!convite.recebeNotificacoes && <span className="block">{textos.familia.semNotificacoes}</span>}
         </span>
       </div>

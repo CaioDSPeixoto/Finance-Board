@@ -140,16 +140,17 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-medium">{textos.metas.guardarEsteMes}</span>
+        <span className="text-sm font-medium">Alvo deste mês</span>
         <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(plano.sugestaoCentavos)}</ValorProtegido></span>
       </div>
       <p className={classes.textoPequenoSuave}>{textos.metas.motivos[plano.motivo]}</p>
+      {faltaNoMes > 0 && <p className="text-sm">Após as contas pendentes e as metas por prazo, a sugestão adicional é de <ValorProtegido>{formatarCentavos(plano.recomendadoCentavos ?? faltaNoMes)}</ValorProtegido>. Confira o saldo antes de guardar.</p>}
       {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}><ValorProtegido>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</ValorProtegido></p>}
       {podeEscrever && plano.lancamentoId && faltaNoMes > 0 && !guardando && (
         <button
           type="button"
           onClick={() => {
-            setValorCentavos(faltaNoMes);
+            setValorCentavos(plano.recomendadoCentavos ?? faltaNoMes);
             setGuardando(true);
           }}
           className={classes.botaoPrimario}

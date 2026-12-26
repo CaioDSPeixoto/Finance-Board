@@ -8,6 +8,8 @@ import { useTextos } from "../textos";
 import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
 
 const Contexto = createContext({ iniciar: () => {}, visto: false, ativo: false });
+export function useGuiaAtivo() { return useContext(Contexto).ativo; }
+
 type Sessao = { origem: string; indice: number; rolagem: number };
 
 export function PasseioDaCaju({ children }: { children: ReactNode }) {

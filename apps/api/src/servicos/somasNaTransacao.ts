@@ -2,6 +2,12 @@ import { atualizarDocumento, gravarDocumento } from "../cifra/cifraNoFirestore.t
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import type { DocumentData, DocumentReference, DocumentSnapshot, Transaction } from "firebase-admin/firestore";
 
+export function consultarFaturaAte(f: DocumentData): string {
+  if (!f.vencimento || !Number.isSafeInteger(f.totalCentavos)) throw new Error("Fatura incompleta.");
+  const aberto = f.totalCentavos - (f.pagoCentavos ?? 0) - (f.roladoCentavos ?? 0);
+  return aberto > 0 ? "9999-12-31" : f.vencimento;
+}
+
 type SomaPendente = { documento: DocumentSnapshot; deltas: Record<string, number>; dadosSeNaoExistir: DocumentData | null };
 
 export type SomasNaTransacao = {
@@ -31,8 +37,14 @@ export async function lerParaSomar({ transacao, referencias }: { transacao: Tran
         const atuais = lerDocumento(documento) ?? {};
         const totais = Object.fromEntries(Object.entries(deltas).map(([campo, delta]) => [campo, ((atuais[campo] as number | undefined) ?? 0) + delta]));
         if (Object.values(totais).some(total => !Number.isSafeInteger(total))) throw new Error("Soma monetária inválida.");
-        if (documento.exists) atualizarDocumento(transacao, documento.ref, totais);
-        else if (dadosSeNaoExistir) gravarDocumento(transacao, documento.ref, { ...dadosSeNaoExistir, ...totais });
+        // Uma fatura em aberto permanece consultável mesmo após a virada do mês.
+        const campos: DocumentData = { ...totais };
+        if (documento.ref.parent.id === "faturas") {
+          const final = { ...dadosSeNaoExistir, ...atuais, ...totais };
+          campos.consultarAte = consultarFaturaAte(final);
+        }
+        if (documento.exists) atualizarDocumento(transacao, documento.ref, campos);
+        else if (dadosSeNaoExistir) gravarDocumento(transacao, documento.ref, { ...dadosSeNaoExistir, ...campos });
         else throw new Error(`Documento não encontrado para somar: ${documento.ref.path}`);
       }
       pendentes.clear();

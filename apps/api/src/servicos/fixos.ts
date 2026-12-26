@@ -366,7 +366,7 @@ function separarMudancas({ dados, alteracoes }: { dados: DocumentData; alteracoe
   return Object.fromEntries(Object.entries(alteracoes).filter(([campo, valor]) => valor !== undefined && valor !== (dados[campo] ?? null)));
 }
 
-function calcularMesesQueFaltam({ fixo, mesAtual }: { fixo: DocumentData; mesAtual: string }): string[] {
+export function calcularMesesQueFaltam({ fixo, mesAtual }: { fixo: DocumentData; mesAtual: string }): string[] {
   const aPartirDe = fixo.geradoAte ? somarMeses({ mes: fixo.geradoAte, meses: 1 }) : fixo.primeiroMes;
   return calcularMesesDaJanela({ fixo, mesAtual, aPartirDe });
 }
