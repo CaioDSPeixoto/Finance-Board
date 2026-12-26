@@ -6702,9 +6702,9 @@ export interface components {
         };
         Preferencias: {
             /** @enum {string} */
-            tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
+            tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda";
             /** @enum {string} */
-            corDeDestaque: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            corDeDestaque: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa" | "oceano" | "lima";
             /** @enum {string} */
             tamanhoDaFonte: "pequena" | "normal" | "grande" | "muitoGrande";
             ocultarValores: boolean;
@@ -6712,9 +6712,9 @@ export interface components {
         };
         AlteracoesDasPreferencias: {
             /** @enum {string} */
-            tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste";
+            tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda";
             /** @enum {string} */
-            corDeDestaque?: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa";
+            corDeDestaque?: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa" | "oceano" | "lima";
             /** @enum {string} */
             tamanhoDaFonte?: "pequena" | "normal" | "grande" | "muitoGrande";
             ocultarValores?: boolean;

@@ -3133,7 +3133,11 @@
               "escuro",
               "escuroAzulado",
               "claro",
-              "altoContraste"
+              "altoContraste",
+              "natal",
+              "verao",
+              "aurora",
+              "lavanda"
             ]
           },
           "corDeDestaque": {
@@ -3144,7 +3148,9 @@
               "verde",
               "roxo",
               "laranja",
-              "rosa"
+              "rosa",
+              "oceano",
+              "lima"
             ]
           },
           "tamanhoDaFonte": {
@@ -3180,7 +3186,11 @@
               "escuro",
               "escuroAzulado",
               "claro",
-              "altoContraste"
+              "altoContraste",
+              "natal",
+              "verao",
+              "aurora",
+              "lavanda"
             ]
           },
           "corDeDestaque": {
@@ -3191,7 +3201,9 @@
               "verde",
               "roxo",
               "laranja",
-              "rosa"
+              "rosa",
+              "oceano",
+              "lima"
             ]
           },
           "tamanhoDaFonte": {

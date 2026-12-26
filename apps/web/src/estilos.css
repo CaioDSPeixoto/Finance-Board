@@ -390,3 +390,33 @@ body {
   .grade-plano { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .detalhe-plano { order: var(--linha-quatro); }
 }
+
+/* Cada amostra define a própria arte, inclusive quando o tema ativo é sazonal. */
+[data-tema] { --arte-tema: none; --luz-tema: transparent; }
+[data-tema="natal"] { --arte-tema: url("/tema-natal.svg"); --luz-tema: #dec76a1f; }
+[data-tema="verao"] { --arte-tema: url("/tema-verao.svg"); --luz-tema: #f7bc4138; }
+[data-tema="aurora"] { --arte-tema: url("/tema-aurora.svg"); --luz-tema: #8074ff33; }
+[data-tema="lavanda"] { --arte-tema: url("/tema-lavanda.svg"); --luz-tema: #ab76e72b; }
+.amostra-tema {
+  background: var(--arte-tema) right center / auto 100% no-repeat;
+}
+html[data-tema] body {
+  background-image: radial-gradient(ellipse at top right, var(--luz-tema), transparent 65%);
+  background-size: 100% 35rem;
+  background-repeat: no-repeat;
+}
+html[data-tema] #raiz { isolation: isolate; }
+html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-tema="lavanda"]) main {
+  position: relative;
+}
+html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-tema="lavanda"]) main::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: min(42%, 12rem);
+  aspect-ratio: 16 / 9;
+  background: var(--arte-tema) right top / contain no-repeat;
+  opacity: .38;
+  pointer-events: none;
+  z-index: -1;
+}

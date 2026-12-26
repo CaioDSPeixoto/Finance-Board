@@ -56,7 +56,7 @@ function Aparencia({ preferencias }: { preferencias: Preferencias }) {
       <div className={`${classes.cartao} flex flex-col gap-5`}>
         <fieldset className="flex flex-col gap-2">
           <legend className={`mb-2 ${classes.rotuloDeCampo}`}>{textos.configuracoes.tema}</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {TEMAS.map((tema) => {
               const amostra = obterAmostraDoTema({ tema });
               const escolhido = preferencias.tema === tema;
@@ -68,9 +68,9 @@ function Aparencia({ preferencias }: { preferencias: Preferencias }) {
                   onClick={() => salvar.mutate({ tema })}
                   className={`flex flex-col gap-2 rounded-xl border-2 p-2 text-left text-sm font-medium ${escolhido ? "border-destaque" : "border-borda"}`}
                 >
-                  <span className="flex h-12 items-end gap-1 rounded-lg p-2" style={{ backgroundColor: amostra.fundo }}>
-                    <span className="h-6 flex-1 rounded-md" style={{ backgroundColor: amostra.superficie }} />
-                    <span className="h-3 w-6 rounded-sm" style={{ backgroundColor: amostra.texto }} />
+                  <span data-tema={tema} className="amostra-tema flex h-14 items-end gap-1 rounded-lg p-2" style={{ backgroundColor: amostra.fundo }}>
+                    <span className="h-6 w-5 rounded-md" style={{ backgroundColor: amostra.superficie }} />
+                    <span className="h-3 w-3 rounded-sm" style={{ backgroundColor: amostra.texto }} />
                   </span>
                   {textos.configuracoes.temas[tema]}
                 </button>
@@ -79,7 +79,7 @@ function Aparencia({ preferencias }: { preferencias: Preferencias }) {
           </div>
         </fieldset>
         <fieldset className="flex flex-col gap-2">
-          <legend className={`mb-2 ${classes.rotuloDeCampo}`}>{textos.configuracoes.corDeDestaque}</legend>
+          <legend className={`mb-2 ${classes.rotuloDeCampo}`}>{textos.configuracoes.corDeDestaque} · {textos.configuracoes.destaques[preferencias.corDeDestaque]}</legend>
           <div className="flex flex-wrap gap-3">
             {DESTAQUES.map((corDeDestaque) => {
               const escolhida = preferencias.corDeDestaque === corDeDestaque;
@@ -88,6 +88,7 @@ function Aparencia({ preferencias }: { preferencias: Preferencias }) {
                   key={corDeDestaque}
                   type="button"
                   aria-pressed={escolhida}
+                  title={textos.configuracoes.destaques[corDeDestaque]}
                   aria-label={textos.configuracoes.destaques[corDeDestaque]}
                   onClick={() => salvar.mutate({ corDeDestaque })}
                   className={`flex h-12 min-h-[44px] w-12 min-w-[44px] items-center justify-center rounded-full border-2 ${escolhida ? "border-texto" : "border-transparent"}`}
