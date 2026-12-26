@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { DicaDaCaju } from "./Caju";
-import { useState } from "react";
+import { Icone } from "./Icone";
+import { useValoresOcultos } from "../api/usuario";
+import { useState, type CSSProperties } from "react";
 import { pode, useCartoes, useOperar, usePainel } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -26,52 +28,120 @@ function Projecao() {
   const t = textos.gestao;
   const plano = usePainel(familia.id,"plano",true);
   const [tetos, abrir] = useState(false);
+  const [selecionado, selecionar] = useState<string | null>(null);
+  const ocultos = useValoresOcultos();
   if (plano.error) return <p role="alert">{plano.error.message}</p>;
   if (!plano.data) return <p>{textos.geral.carregando}</p>;
   const { meses, aumentos, livreCentavos, parcelasFuturasCentavos } = plano.data;
   const assinaturas = new Map(plano.data.assinaturas?.map(a => [a.id, a.titulo]));
   const risco = meses.find(m => m.saldo < 0);
-  return <div className="grid gap-3 pt-4">
+  const escala = Math.max(1, ...meses.flatMap(m => [m.entradas, m.despesas]));
+  const indice = meses.findIndex(m => m.mes === selecionado);
+  const m = meses[indice];
+  const alertas = plano.data.tetos.filter(l => l.valorCentavos > 0 && l.usado * 100 >= l.valorCentavos * l.alerta);
+  return <div className="grid min-w-0 gap-4">
     <DicaDaCaju plano={plano.data} />
-    <section className={classes.cartao}>
-      <p>{t.livre}</p><strong className={classes.valorGrande}>{dinheiro(livreCentavos)}</strong>
-      <p className="mt-2 text-sm">{t.parcelas} · {dinheiro(parcelasFuturasCentavos)}</p>
+    <section className="rounded-3xl border border-borda bg-linear-to-br from-destaque-fundo to-superficie px-4 pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="flex items-center gap-2 text-sm"><Icone nome="carteira" tamanho={18} />{t.livre}</p>
+          <strong className="text-3xl font-extrabold tracking-tight tabular-nums">{dinheiro(livreCentavos)}</strong>
+        </div>
+        <div className="text-sm"><p>{t.parcelas}</p><strong>{dinheiro(parcelasFuturasCentavos)}</strong></div>
+      </div>
       <details>
         <summary className="cursor-pointer py-3 text-sm font-semibold text-destaque-claro">Como é calculado?</summary>
-        <p className={classes.ajudaDoCampo}>{t.explicacao}</p>
+        <p className={classes.ajudaDoCampo + " pb-4"}>{t.explicacao}</p>
       </details>
     </section>
-    {risco && <p className={classes.situacaoAtencao}>{t.risco} · {formatarNomeDoMes({ mes: risco.mes })} · {dinheiro(risco.saldo)}</p>}
-    {aumentos.map((a,i) => <p key={i}>{t.aumento} · <ValorProtegido>{a.nome}</ValorProtegido> +{dinheiro(a.aumento)}</p>)}
-    {plano.data.tetos.filter(l => l.valorCentavos > 0 && l.usado * 100 >= l.valorCentavos * l.alerta).map(l =>
-      <p key={l.cartaoId ?? "geral"} className={classes.situacaoAtencao}>{t.limite} · {l.cartaoId ? l.nome : t.geral} · {dinheiro(l.usado)} / {dinheiro(l.valorCentavos)}</p>)}
-    <details id="plano-tetos" className="scroll-mt-20" onToggle={e => abrir(e.currentTarget.open)}>
-      <summary className="cursor-pointer py-3 font-semibold">{t.tetos}</summary>
+    {risco && !ocultos && <button type="button" className="flex items-center gap-2 rounded-2xl bg-perigo-fundo p-3 text-left text-sm font-semibold text-perigo"
+      onClick={() => {
+        selecionar(risco.mes);
+        requestAnimationFrame(() => {
+          const alvo = document.getElementById("plano-" + risco.mes);
+          alvo?.focus({ preventScroll: true });
+          alvo?.scrollIntoView({ block: "start" });
+        });
+      }}>
+      <Icone nome="alerta" tamanho={18} />{t.risco} · {formatarNomeDoMes({ mes: risco.mes })} · {dinheiro(risco.saldo)}
+    </button>}
+    <section className="calendario-plano min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-bold"><Icone nome="calendario" tamanho={20} />{t.saldo}</h2>
+        {!ocultos && <div className="flex items-center gap-3 text-xs">
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-sucesso" />{t.entradas}</span>
+          <span className="flex items-center gap-1"><span className="h-2 w-3 rounded-full bg-perigo" />{t.despesas}</span>
+        </div>}
+      </div>
+      <div className="grade-plano">
+        {meses.map((item, i) => {
+          const ativo = selecionado === item.mes;
+          const nome = formatarNomeDoMes({ mes: item.mes });
+          const negativo = !ocultos && item.saldo < 0;
+          return <button key={item.mes} type="button" id={"plano-" + item.mes}
+            style={{ order: i * 2 }} aria-expanded={ativo} aria-controls={ativo ? "detalhe-plano" : undefined}
+            onClick={e => {
+              const botao = e.currentTarget;
+              selecionar(ativo ? null : item.mes);
+              requestAnimationFrame(() => botao.scrollIntoView({ block: ativo ? "nearest" : "start" }));
+            }}
+            className={"min-w-0 scroll-mt-24 rounded-2xl border p-3 text-left transition-colors hover:border-destaque-claro " +
+              (ativo ? "border-destaque-claro bg-destaque-fundo ring-1 ring-destaque-claro" :
+                negativo ? "border-perigo bg-perigo-fundo" : "border-borda bg-superficie")}>
+            <span className="flex items-center justify-between gap-1">
+              <span className="sr-only">{nome}</span>
+              <span aria-hidden="true" className="text-sm font-bold capitalize">{nome.slice(0,3)} <span className="text-xs font-normal text-texto-suave">{item.mes.slice(0,4)}</span></span>
+              <span className={ativo ? "-rotate-90" : "rotate-90"}><Icone nome="seguir" tamanho={14} /></span>
+            </span>
+            <strong className={"my-1 block text-sm tabular-nums tracking-tight [overflow-wrap:anywhere] " + (negativo ? classes.valorDeFalta : "")}>{dinheiro(item.saldo)}</strong>
+            {!ocultos && <span aria-hidden="true" className="mt-2 grid gap-1">
+              <span className="h-1 rounded-full bg-borda"><span className="block h-full rounded-full bg-sucesso" style={{width: 100 * item.entradas / escala + "%"}} /></span>
+              <span className="h-1 rounded-full bg-borda"><span className="block h-full rounded-full bg-perigo" style={{width: 100 * item.despesas / escala + "%"}} /></span>
+            </span>}
+          </button>;
+        })}
+        {m && <section id="detalhe-plano" className={classes.cartao + " detalhe-plano col-span-full min-w-0"}
+          style={{ "--linha-dois": Math.floor(indice / 2) * 4 + 3, "--linha-tres": Math.floor(indice / 3) * 6 + 5,
+            "--linha-quatro": Math.floor(indice / 4) * 8 + 7 } as CSSProperties}>
+          <div className="flex items-center justify-between">
+            <h3 className="font-bold first-letter:uppercase">{formatarNomeDoMes({ mes:m.mes })}</h3>
+            <button type="button" aria-label="Fechar mês" className={classes.botaoDeIcone}
+              onClick={() => { selecionar(null); document.getElementById("plano-" + m.mes)?.focus(); }}>
+              <Icone nome="fechar" tamanho={16} />
+            </button>
+          </div>
+          <dl className="grid gap-2 pt-3 text-sm">
+            {([[t.entradas,m.entradas],[t.despesas,m.despesas],[t.faturas,m.faturas],[t.assinaturas,m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
+              .map(([nome,valor]) => <div className="flex justify-between gap-2" key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}
+            <div className="flex justify-between gap-2"><dt>{t.comprometido}</dt><dd>{m.comprometimento === null ? t.semRenda : <ValorProtegido>{m.comprometimento}%</ValorProtegido>}</dd></div>
+          </dl>
+          <div className="mt-2 grid gap-2 text-sm empty:hidden">
+            {plano.data?.estimativas?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
+              <Link key={p.origem + p.referencia} className="underline" to={p.origem === "meta" ? "/metas" : "/fixos"}>
+                <ValorProtegido>{p.titulo}</ValorProtegido> · previsão de {p.origem === "meta" ? "reserva" : p.tipo} · {dinheiro(p.valorCentavos)}
+              </Link>)}
+            {plano.data?.previsoes?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
+              <Link key={p.assinaturaId + p.data} to={"/cartoes/" + p.cartaoId + "?mes=" + p.fechamento} className="underline">
+                <ValorProtegido>{assinaturas.get(p.assinaturaId)}</ValorProtegido> · previsão para {p.vencimento.split("-").reverse().join("/")} · {dinheiro(p.valorCentavos)}
+              </Link>)}
+            {plano.data?.parcelas?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
+              <Link key={p.compraId + p.numero} to={"/cartoes/" + p.cartaoId + "?mes=" + p.fechamento} className="underline">
+                <ValorProtegido>{p.titulo || "Compra"}</ValorProtegido> · parcela {p.numero}/{p.total} · {dinheiro(p.valorCentavos)}
+              </Link>)}
+          </div>
+          <Link className={classes.linkDeAcao} to={"/lancamentos?mes=" + m.mes}>Ver lançamentos <Icone nome="seguir" tamanho={16} /></Link>
+        </section>}
+      </div>
+    </section>
+    {aumentos.length > 0 && <details className={classes.cartao}>
+      <summary className="cursor-pointer font-semibold">{t.aumento} ({aumentos.length})</summary>
+      {aumentos.map((a,i) => <p className="pt-2" key={i}><ValorProtegido>{a.nome}</ValorProtegido> +{dinheiro(a.aumento)}</p>)}
+    </details>}
+    <details id="plano-tetos" className={classes.cartao + " scroll-mt-20"} onToggle={e => abrir(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">{t.tetos}{alertas.length > 0 && <span className={classes.situacaoAtencao}> · {t.limite} ({alertas.length})</span>}</summary>
+      {alertas.map(l => <p key={l.cartaoId ?? "geral"} className={classes.situacaoAtencao}><ValorProtegido>{l.cartaoId ? l.nome : t.geral}</ValorProtegido> · {dinheiro(l.usado)} / {dinheiro(l.valorCentavos)}</p>)}
       {tetos && <Tetos />}
     </details>
-    <h2 className="font-semibold">Saldo projetado · 12 meses</h2>
-    {meses.map(m => <details key={m.mes} id={"plano-" + m.mes} className="scroll-mt-20 border-t border-borda">
-      <summary className="cursor-pointer py-3 first-letter:uppercase">{formatarNomeDoMes({ mes:m.mes })} · <strong className={m.saldo < 0 ? classes.valorDeFalta : ""}>{dinheiro(m.saldo)}</strong></summary>
-      <dl className="grid gap-2 pt-3 text-sm">
-        {([[t.entradas,m.entradas],[t.despesas,m.despesas],[t.faturas,m.faturas],[t.assinaturas,m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
-          .map(([nome,valor]) => <div className="flex justify-between gap-2" key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}
-        <div className="flex justify-between gap-2"><dt>{t.comprometido}</dt><dd>{m.comprometimento === null ? t.semRenda : <ValorProtegido>{m.comprometimento}%</ValorProtegido>}</dd></div>
-      </dl>
-      <div className="mt-2 grid gap-2 text-sm empty:hidden">
-        {plano.data?.estimativas?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
-          <Link key={p.origem + p.referencia} className="underline" to={p.origem === "meta" ? "/metas" : "/fixos"}>
-            <ValorProtegido>{p.titulo}</ValorProtegido> · previsão de {p.origem === "meta" ? "reserva" : p.tipo} · {dinheiro(p.valorCentavos)}
-          </Link>)}
-        {plano.data?.previsoes?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
-          <Link key={p.assinaturaId + p.data} to={"/cartoes/" + p.cartaoId + "?mes=" + p.fechamento} className="underline">
-            <ValorProtegido>{assinaturas.get(p.assinaturaId)}</ValorProtegido> · previsão para {p.vencimento.split("-").reverse().join("/")} · {dinheiro(p.valorCentavos)}
-          </Link>)}
-        {plano.data?.parcelas?.filter(p => p.vencimento.startsWith(m.mes)).map(p =>
-          <Link key={p.compraId + p.numero} to={"/cartoes/" + p.cartaoId + "?mes=" + p.fechamento} className="underline">
-            <ValorProtegido>{p.titulo || "Compra"}</ValorProtegido> · parcela {p.numero}/{p.total} · {dinheiro(p.valorCentavos)}
-          </Link>)}
-      </div>
-    </details>)}
   </div>;
 }
 

@@ -377,3 +377,16 @@ body {
   white-space: normal;
   box-shadow: 0 12px 36px rgb(0 0 0 / 24%);
 }
+
+/* O painel aberto ocupa a largura logo depois da linha do mês selecionado. */
+.calendario-plano { container-type: inline-size; }
+.grade-plano { display: grid; gap: .625rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.detalhe-plano { order: var(--linha-dois); }
+@container (min-width: 28rem) {
+  .grade-plano { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .detalhe-plano { order: var(--linha-tres); }
+}
+@container (min-width: 38rem) {
+  .grade-plano { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .detalhe-plano { order: var(--linha-quatro); }
+}

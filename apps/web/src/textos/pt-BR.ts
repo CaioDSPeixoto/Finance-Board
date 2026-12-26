@@ -55,7 +55,7 @@ export const ptBR = {
     revisarMes: "Abrir mês",
     revisarTetos: "Ver tetos",
     revisarPlano: "Revisão da Caju",
-    deficit: (mes: string, valor: string) => "Com os registros atuais, faltariam " + valor + " ao fim de " + mes + ". Confira se todas as entradas e contas estão previstas.",
+    deficit: (mes: string, valor: string) => "Podem faltar " + valor + " em " + mes + ".",
     caixa: (valor: string) => "Sem contar o que ainda vai entrar, faltam " + valor + " para cobrir as contas e metas pendentes deste mês. Compare as datas de recebimento e de pagamento.",
     tetoAtingido: "O uso do crédito chegou à faixa de alerta que você definiu. Confira os tetos antes de parcelar outra compra.",
     fixas: (valor: string) => "Entre as contas fixas que subiram desde o mês passado, os aumentos somam " + valor + ". Confira os valores logo abaixo.",

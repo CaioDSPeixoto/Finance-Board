@@ -120,6 +120,12 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
 function irPara(id: string) {
   const alvo = document.getElementById(id);
   if (!alvo) return;
+  if (alvo instanceof HTMLButtonElement && id.startsWith("plano-")) {
+    if (alvo.getAttribute("aria-expanded") !== "true") alvo.click();
+    alvo.focus({ preventScroll: true });
+    alvo.scrollIntoView({ block: "start" });
+    return;
+  }
   if (alvo instanceof HTMLDetailsElement) alvo.open = true;
   alvo.tabIndex = -1;
   alvo.focus({ preventScroll: true });
