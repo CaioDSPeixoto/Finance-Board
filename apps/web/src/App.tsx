@@ -1,3 +1,4 @@
+import { CarregamentoCaju } from "./componentes/CarregamentoCaju";
 import { Planejamento } from "./componentes/Planejamento";
 import { lazy, Suspense } from "react";
 import { useEffect, useState } from "react";
@@ -36,7 +37,7 @@ export function App() {
     aplicarPreferencias({ preferencias: preferencias.data });
     guardarPreferencias({ preferencias: preferencias.data });
   }, [preferencias.data]);
-  if (isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
+  if (isPending) return <CarregamentoCaju modo="inicio" />;
   if (isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.servidorIndisponivel}</p>;
 
   return (
@@ -77,7 +78,7 @@ function PortaDaFamilia() {
     setEscolhida(familiaId);
     navegar("/");
   }
-  if (familias.isPending) return <p className={`p-6 ${classes.textoSuave}`}>{textos.geral.carregando}</p>;
+  if (familias.isPending) return <CarregamentoCaju modo="inicio" />;
   if (familias.isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(familias.error.message)}</p>;
   const familia =
     familias.data.find((item) => item.id === escolhida && !item.acessoPendente) ?? familias.data.find((item) => !item.acessoPendente) ?? familias.data[0];

@@ -138,7 +138,7 @@ function ResumoDoMes({ mes }: { mes: Resumo["mes"] }) {
       />
       <LinhaDoResumo
         icone="saida"
-        tom="aviso"
+        tom="perigo"
         rotulo={textos.inicio.saidas}
         valor={mes.saidasCentavos}
         parte={mes.pagoCentavos}

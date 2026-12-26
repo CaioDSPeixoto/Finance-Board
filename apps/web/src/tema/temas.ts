@@ -99,7 +99,7 @@ const CORES_DOS_TEMAS: Record<TemaDoApp, CoresDoFundo> = {
   ...BASE,
   natal: {
     ...BASE.escuro, fundo: "#08251c", fundoProfundo: "#051b14", superficie: "#123a2a",
-    superficieAlta: "#214d38", borda: "#426448", bordaDoCampo: "#91ab89",
+    superficieAlta: "#214d38", borda: "#385940", bordaDoCampo: "#91ab89",
     texto: "#fff6dc", textoSuave: "#dfd8b5", textoApagado: "#bfcbac",
   },
   verao: {

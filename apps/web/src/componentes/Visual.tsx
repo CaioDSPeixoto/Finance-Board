@@ -1,3 +1,4 @@
+import { CarregamentoCaju } from "./CarregamentoCaju";
 import type { ReactNode } from "react";
 import { useValoresOcultos } from "../api/usuario";
 import { classes } from "../tema/classes";
@@ -15,10 +16,10 @@ const CLASSES_DO_TOM: Record<TomVisual, string> = {
 };
 
 const CLASSES_DA_BARRA: Record<TomVisual, string> = {
-  destaque: "bg-destaque",
+  destaque: "bg-destaque-claro",
   sucesso: "bg-sucesso",
   aviso: "bg-aviso",
-  perigo: "bg-perigo-forte",
+  perigo: "bg-perigo",
   neutro: "bg-texto-suave",
 };
 
@@ -82,9 +83,11 @@ export function EstadoDeErro({ mensagem, aoTentarDeNovo }: { mensagem: string; a
 export function EsqueletoDeLista({ linhas = 3 }: { linhas?: number }) {
   const textos = useTextos();
   return (
-    <div role="status" aria-label={textos.geral.carregando} className="flex flex-col gap-2">
-      {Array.from({ length: linhas }, (_, indice) => (
-        <div key={indice} className="h-16 animate-pulse rounded-2xl bg-superficie" />
+    <div className="flex flex-col gap-2">
+      {linhas === 1 && <span role="status" className="sr-only">{textos.geral.carregando}</span>}
+      {linhas > 1 && <CarregamentoCaju modo="lista" />}
+      {Array.from({ length: Math.max(1, linhas - 1) }, (_, indice) => (
+        <div key={indice} className="caju-esqueleto h-16 rounded-2xl bg-superficie" />
       ))}
     </div>
   );

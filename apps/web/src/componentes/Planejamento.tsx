@@ -1,3 +1,4 @@
+import { CarregamentoCaju } from "./CarregamentoCaju";
 import { Link } from "react-router";
 import { DicaDaCaju } from "./Caju";
 import { Icone } from "./Icone";
@@ -31,7 +32,7 @@ function Projecao() {
   const [selecionado, selecionar] = useState<string | null>(null);
   const ocultos = useValoresOcultos();
   if (plano.error) return <p role="alert">{plano.error.message}</p>;
-  if (!plano.data) return <p>{textos.geral.carregando}</p>;
+  if (!plano.data) return <CarregamentoCaju modo="plano" />;
   const { meses, aumentos, livreCentavos, parcelasFuturasCentavos } = plano.data;
   const assinaturas = new Map(plano.data.assinaturas?.map(a => [a.id, a.titulo]));
   const risco = meses.find(m => m.saldo < 0);
