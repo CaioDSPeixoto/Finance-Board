@@ -20,6 +20,7 @@ export function Planejamento() {
   const { familia } = useFamiliaAtual();
   return <main className={classes.pagina}>
     <h1 data-guia="planejamento" className={classes.tituloDaPagina}>{t.plano}</h1>
+    <div className="flex flex-wrap gap-1"><Link className={classes.linkDeAcao} to="/financas"><Icone nome="grafico" tamanho={18} />Saúde financeira</Link><Link className={classes.botaoSecundario} to="/financas?aba=Simulador">Simular compra</Link></div>
     <Projecao key={familia.id} />
   </main>;
 }

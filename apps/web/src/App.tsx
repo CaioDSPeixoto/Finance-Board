@@ -1,3 +1,4 @@
+import { Financas } from "./paginas/Financas";
 import { CarregamentoCaju } from "./componentes/CarregamentoCaju";
 import { Planejamento } from "./componentes/Planejamento";
 import { lazy, Suspense } from "react";
@@ -48,6 +49,7 @@ export function App() {
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
+        <Route path="/financas" element={<Financas />} />
         <Route path="/planejamento" element={<Planejamento />} />
         <Route path="/cartoes" element={<Cartoes />} />
         <Route path="/cartoes/:cartaoId" element={<Cartao />} />

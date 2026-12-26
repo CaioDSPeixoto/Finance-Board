@@ -143,12 +143,28 @@ await raizDemo.collection("lancamentos").doc("fixo_"+fixo.id+"_"+ultimo).delete(
 await raizDemo.update({indiceFaturas:0});
 cookie = membro;
 await chamar("/operacoes",{acao:"indexarFaturas"},"POST",403);
+const teto = {acao:"orcamento", categoriaId:"mercado",mes,valorCentavos:35000,esperado:0};
+const analise = "/analise?mes="+mes+"&anual=nao";
+await chamar(analise);
+await chamar("/operacoes",teto,"POST",403);
+await chamar("/relatorio",{mes,anual:"sim",senha,formato:"excel"},"POST",403);
 const leitura = await chamar("/plano");
 if ((await chamar("/resumo")).mes.saldoPrevistoNoFimDoMesCentavos !== leitura.meses[0].saldo) throw Error("Saldo do leitor divergente");
 if (!leitura.estimativas.some(x=>x.referencia===fixo.id && x.vencimento.startsWith(ultimo))) throw Error("Janela do leitor incompleta");
 cookie = dono;
 await chamar("/operacoes",{acao:"indexarFaturas"});
+await chamar("/operacoes",teto);
+await chamar("/operacoes",teto,"POST",409);
 const antesInicio = await chamar("/exportacao",{senha});
+if(!antesInicio.orcamentos.some(o=>o.valorCentavos===35000)) throw Error("Orçamento ausente");
+const painel = await chamar(analise);
+if(painel.orcamentos[0]?.valorCentavos!==35000) throw Error("Orçamento incorreto");
+for(const formato of ["excel","pdf"]) {
+  const relatorio = await chamar("/relatorio",{mes,anual:formato==="excel"?"sim":"nao",senha,formato});
+  if(relatorio.mensal[mes]?.despesasCentavos!==antesInicio.indicadores.mensal[mes]?.despesasCentavos) throw Error("Relatório divergente");
+}
+await chamar("/operacoes",{...teto,valorCentavos:0,esperado:35000});
+if((await chamar(analise)).orcamentos.length) throw Error("Orçamento não removido");
 await chamar("/resumo");
 const aposInicio = await chamar("/plano");
 if (leitura.meses.length !== 12 || leitura.meses[11].despesas !== aposInicio.meses[11].despesas ||

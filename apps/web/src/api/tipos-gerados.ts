@@ -753,6 +753,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/analise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    mes: string;
+                    anual: "sim" | "nao";
+                };
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Indicadores por período */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Analise"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/plano": {
         parameters: {
             query?: never;
@@ -1003,6 +1088,100 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/relatorio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @example 2026-12 */
+                        mes: string;
+                        /** @enum {string} */
+                        anual: "sim" | "nao";
+                        senha: string;
+                        /** @enum {string} */
+                        formato: "pdf" | "excel";
+                    };
+                };
+            };
+            responses: {
+                /** @description Relatório autorizado */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Analise"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6087,6 +6266,14 @@ export interface components {
             valorCentavos: number | 0;
         } | {
             /** @enum {string} */
+            acao: "orcamento";
+            /** @example 2026-12 */
+            mes: string;
+            categoriaId: string;
+            valorCentavos: number | 0;
+            esperado: number;
+        } | {
+            /** @enum {string} */
             acao: "tetos";
             cartaoId: string | null;
             valorCentavos: number | 0;
@@ -6107,6 +6294,26 @@ export interface components {
             vencimento: string;
             valorCentavos: number;
         }[];
+        Analise: {
+            ateHoje: {
+                [key: string]: number;
+            };
+            orcamentos: {
+                mes: string;
+                categoriaId: string;
+                valorCentavos: number;
+            }[];
+            mensal: {
+                [key: string]: {
+                    entradasCentavos: number;
+                    despesasCentavos: number;
+                    fluxoRealizadoCentavos: number;
+                    porCategoriaCentavos: {
+                        [key: string]: number;
+                    };
+                };
+            };
+        };
         Plano: {
             livreCentavos: number;
             parcelasFuturasCentavos: number;

@@ -141,3 +141,5 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 ## O que não vai neste repositório
 
 Dados pessoais de quem usa o produto, chaves, arquivos `.env`, relatórios gerados e qualquer exportação de dados reais. O `.gitignore` já bloqueia os padrões comuns (`.env*`, chaves de conta de serviço, `exports/`).
+
+- [Saúde financeira e validação das fases 3.4 a 4.5](docs/fase-4.md)

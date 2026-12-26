@@ -22,7 +22,7 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
   if (op.acao === "indexarFaturas") {
     await exigirPapel({ familiaId, uid, papeisPermitidos: ["dono"] });
   } else await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao:
-    op.acao === "assinatura" ? "fixos" : (op.acao === "encerrarAssinatura" || op.acao === "gerirAssinatura") ? "editarFixos" : op.acao });
+    op.acao === "orcamento" ? "tetos" : op.acao === "assinatura" ? "fixos" : (op.acao === "encerrarAssinatura" || op.acao === "gerirAssinatura") ? "editarFixos" : op.acao });
   if (op.acao === "assinatura") {
     await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "comprar" });
     await validarReferencias({ familiaId, tipo: "despesa", categoriaId: op.categoriaId, contaId: null });
@@ -132,6 +132,18 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
         const dados = { contaId: op.contaId, motivo: op.motivo, saldoCentavos: op.saldoCentavos, efeitoNoSaldoCentavos };
         gravarDocumento(transacao, ref, { ...dados, ...autor });
         return registrar("conta", ref.id, dados, { saldoCentavos: op.esperado });
+      }
+      if (op.acao === "orcamento") {
+        const ref = raiz.collection("orcamentos").doc(op.mes + "_" + op.categoriaId);
+        const [cat, existente] = await transacao.getAll(raiz.collection("categorias").doc(op.categoriaId), ref);
+        const categoria = lerDocumento(cat!);
+        const anterior = lerDocumento(existente!);
+        if (!categoria?.ativa || categoria.tipo !== "despesa") conflito("Selecione uma categoria de despesa ativa.");
+        if ((anterior?.valorCentavos ?? 0) !== op.esperado) conflito("O orçamento mudou. Atualize a página.");
+        const dados = { mes: op.mes, categoriaId: op.categoriaId, valorCentavos: op.valorCentavos };
+        if (op.valorCentavos === 0) transacao.delete(ref);
+        else gravarDocumento(transacao, ref, { ...dados, mesReferencia: op.mes + "-01", ...autor });
+        return registrar("orcamento", ref.id, dados, anterior ? {valorCentavos: anterior.valorCentavos} : null);
       }
       if (op.acao === "conferir" || op.acao === "tetos") {
         if (op.cartaoId && !lerDocumento(await transacao.get(raiz.collection("cartoes").doc(op.cartaoId)))?.ativo) conflito("Cartão indisponível.");

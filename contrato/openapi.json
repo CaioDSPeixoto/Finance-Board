@@ -552,6 +552,53 @@
               "acao": {
                 "type": "string",
                 "enum": [
+                  "orcamento"
+                ]
+              },
+              "mes": {
+                "type": "string",
+                "example": "2026-12"
+              },
+              "categoriaId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "valorCentavos": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "exclusiveMinimum": true,
+                    "maximum": 10000000000,
+                    "description": "Valor em centavos"
+                  },
+                  {
+                    "type": "number",
+                    "enum": [
+                      0
+                    ]
+                  }
+                ]
+              },
+              "esperado": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "acao",
+              "mes",
+              "categoriaId",
+              "valorCentavos",
+              "esperado"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "acao": {
+                "type": "string",
+                "enum": [
                   "tetos"
                 ]
               },
@@ -652,6 +699,73 @@
             "valorCentavos"
           ]
         }
+      },
+      "Analise": {
+        "type": "object",
+        "properties": {
+          "ateHoje": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "orcamentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mes": {
+                  "type": "string"
+                },
+                "categoriaId": {
+                  "type": "string"
+                },
+                "valorCentavos": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "mes",
+                "categoriaId",
+                "valorCentavos"
+              ]
+            }
+          },
+          "mensal": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "entradasCentavos": {
+                  "type": "number"
+                },
+                "despesasCentavos": {
+                  "type": "number"
+                },
+                "fluxoRealizadoCentavos": {
+                  "type": "number"
+                },
+                "porCategoriaCentavos": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "number"
+                  }
+                }
+              },
+              "required": [
+                "entradasCentavos",
+                "despesasCentavos",
+                "fluxoRealizadoCentavos",
+                "porCategoriaCentavos"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ateHoje",
+          "orcamentos",
+          "mensal"
+        ]
       },
       "Plano": {
         "type": "object",
@@ -4099,6 +4213,109 @@
         }
       }
     },
+    "/api/familias/{familiaId}/analise": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "example": "2026-12"
+            },
+            "required": true,
+            "name": "mes",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sim",
+                "nao"
+              ]
+            },
+            "required": true,
+            "name": "anual",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Indicadores por período",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analise"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/familias/{familiaId}/plano": {
       "get": {
         "security": [
@@ -4324,6 +4541,129 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Historico"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/relatorio": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "mes": {
+                    "type": "string",
+                    "example": "2026-12"
+                  },
+                  "anual": {
+                    "type": "string",
+                    "enum": [
+                      "sim",
+                      "nao"
+                    ]
+                  },
+                  "senha": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "formato": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "excel"
+                    ]
+                  }
+                },
+                "required": [
+                  "mes",
+                  "anual",
+                  "senha",
+                  "formato"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Relatório autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Analise"
                 }
               }
             }

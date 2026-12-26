@@ -86,3 +86,7 @@ Em privacidade, omita reações financeiras. O livro pode acompanhar ajuda solic
 | ![Dica inicial](exemplos/fase3.png) | ![Segundo passo](exemplos/passo2.png) | ![Comemoração](exemplos/festa.png) | ![Privacidade](exemplos/priv3.png) |
 
 [Ver o alerta de limite na tela de computador](exemplos/limite.png). As capturas usam dados fictícios. Os tamanhos publicados e os pontos de integração estão registrados em `docs/fase-3.md` no projeto.
+
+## Saúde financeira
+
+A Caju apresenta uma leitura expansível no diagnóstico e uma síntese no relatório. Priorize um dado verificável e a próxima ação. Preserve a navegação livre de balões automáticos. O brilho da lâmpada sinaliza ajuda sob demanda. Respeite o modo de privacidade e a preferência por movimento reduzido. Consulte [as regras financeiras](../fase-4.md).

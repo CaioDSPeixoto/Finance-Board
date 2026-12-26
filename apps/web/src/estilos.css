@@ -473,3 +473,14 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
 @keyframes caju-confere { 25%, 48% { transform: rotate(5deg) translateY(2%); } 35%, 60% { transform: rotate(2deg); } }
 @keyframes caju-cultiva { 50% { transform: rotate(-4deg) translateY(-6%); } }
 @keyframes caju-coluna { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+
+#relatorio-impressao { display: none; }
+@media print {
+  body:has(#relatorio-impressao) > :not(#relatorio-impressao) { display: none !important; }
+  #relatorio-impressao { display: block; background: white; color: black; padding: 1rem; font-size: 10pt; }
+  #relatorio-impressao table { border-collapse: collapse; width: 100%; }
+  #relatorio-impressao caption { padding: 1rem; font-weight: bold; }
+  #relatorio-impressao tr { break-inside: avoid; }
+  #relatorio-impressao td { padding: .4rem; text-align: right; border-bottom: 1px solid #bbb; }
+  #relatorio-impressao td:first-child { text-align: left; }
+}

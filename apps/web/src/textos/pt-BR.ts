@@ -88,6 +88,7 @@ export const ptBR = {
     proximas: "Há pagamentos nos próximos sete dias. Confira as datas.",
     inicio: "Abra o planejamento para ver como as parcelas afetam os próximos meses.",
     dicas: {
+      financas: "Compare o que já está registrado com as projeções antes de assumir uma parcela.",
       lancamentos: "Registre só o valor pago. O restante fica em aberto.",
       cartoes: "Confira a fatura com o banco antes de pagar.",
       metas: "Para usar o valor reservado, resgate em Contas.",
@@ -119,7 +120,7 @@ export const ptBR = {
   },
   operacoes: {
     evento: (entidade: string, acao: string) => {
-      const nomes: Record<string,string> = { assinatura:"Assinatura", exportacao:"Exportação", lancamento:"Lançamento", cartao:"Cartão", transferencia:"Transferência", familia:"Família", fixo:"Conta fixa", membro:"Membro", meta:"Meta", conta:"Conta", compra:"Compra", fatura:"Fatura" };
+      const nomes: Record<string,string> = { orcamento:"Orçamento", assinatura:"Assinatura", exportacao:"Exportação", lancamento:"Lançamento", cartao:"Cartão", transferencia:"Transferência", familia:"Família", fixo:"Conta fixa", membro:"Membro", meta:"Meta", conta:"Conta", compra:"Compra", fatura:"Fatura" };
       return (nomes[entidade] ?? entidade) + " · " + acao.replaceAll("_"," ");
     },
     livre: "Saldo disponível", reservado: "Reservado em metas", transferir: "Transferir entre contas", origem: "De", destino: "Para",
@@ -132,7 +133,7 @@ export const ptBR = {
     instrucoes: "O saldo em aberto será quitado no crédito. O dinheiro sairá da conta ao pagar a fatura.",
   },
   permissoes: {
-    indexarFaturas: "Otimiza consultas de faturas", gerirAssinatura: "Gerencia assinaturas", assinatura: "Cadastra assinaturas", encerrarAssinatura: "Encerra assinaturas", resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos e alertas",
+    orcamento: "Define orçamento", indexarFaturas: "Otimiza consultas de faturas", gerirAssinatura: "Gerencia assinaturas", assinatura: "Cadastra assinaturas", encerrarAssinatura: "Encerra assinaturas", resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos, orçamentos e alertas",
     transferir: "Transfere entre contas",
     "lancar": "Faz lançamentos",
     "editar": "Edita e adia lançamentos",

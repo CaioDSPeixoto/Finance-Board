@@ -479,7 +479,7 @@ function useGuardarMetaNaTela({ familiaId }: { familiaId: string }) {
 function useInvalidarFamilia({ familiaId, recursos }: { familiaId: string; recursos?: string[] }) {
   const clienteDeConsultas = useQueryClient();
   return () => {
-    return clienteDeConsultas.invalidateQueries({ queryKey: ["familia", familiaId], refetchType: "active", predicate: q => (!recursos && !["membros","convites"].includes(String(q.queryKey[2]))) || q.queryKey[2] === "historico" || !!recursos?.includes(String(q.queryKey[2])) });
+    return clienteDeConsultas.invalidateQueries({ queryKey: ["familia", familiaId], refetchType: "active", predicate: q => (!recursos && !["membros","convites"].includes(String(q.queryKey[2]))) || q.queryKey[2] === "historico" || q.queryKey[2] === "analise" || !!recursos?.includes(String(q.queryKey[2])) });
   };
 }
 
@@ -548,4 +548,15 @@ export function usePainel<T extends "plano" | "lixeira" | "extrato">(familiaId: 
   const caminho = tipo === "extrato" ? "contas/" + contaId + "/extrato?mes=" + mes : tipo;
   return useQuery({ queryKey: ["familia", familiaId, tipo, contaId, mes], enabled, staleTime: 60000,
     queryFn: () => chamarApi<components["schemas"][Capitalize<T>]>({ caminho: "/api/familias/" + familiaId + "/" + caminho, metodo: "GET" }) });
+}
+
+export function useAnalise(familiaId: string, mes: string, anual = false) {
+  const periodo = anual ? mes.slice(0,4) + "-01" : mes;
+  return useQuery({
+    queryKey: ["familia", familiaId, "analise", periodo, anual], staleTime: 60000,
+    queryFn: () => chamarApi<components["schemas"]["Analise"]>({
+      caminho: "/api/familias/" + familiaId + "/analise?mes=" + periodo + "&anual=" + (anual ? "sim" : "nao"),
+      metodo: "GET",
+    }),
+  });
 }

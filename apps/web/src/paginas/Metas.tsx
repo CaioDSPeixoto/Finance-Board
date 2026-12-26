@@ -1,3 +1,4 @@
+import { deslocarMes as deslocarPrevisao } from "../utilidades/datas";
 import { Conquistas } from "../componentes/Conquistas";
 import { DicaDaCaju } from "../componentes/Caju";
 import { pode } from "../api/financeiro";
@@ -77,6 +78,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
           {meta.faltaCentavos > 0 && <span className={classes.numero}><ValorProtegido>{textos.metas.faltam(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></span>}
         </div>
       </div>
+      {meta.situacao === "ativa" && <PrevisaoDaMeta meta={meta} />}
       {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}><ValorProtegido>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></p>}
       {meta.situacao === "ativa" && meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
       {podeEscrever && meta.situacao !== "encerrada" && !editando && (
@@ -279,4 +281,21 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
       </div>
     </form>
   );
+}
+
+function PrevisaoDaMeta({meta}:{meta:Meta}) {
+  const {familia}=useFamiliaAtual();
+  const mes = obterHojeNoFuso({fuso:familia.fuso}).slice(0,7);
+  const inicio = deslocarPrevisao({mes,deslocamento:-3});
+  const anteriores = meta.aportesPorVencimento.filter(a=>a.mes>=inicio && a.mes<mes);
+  if(anteriores.length<2 || meta.faltaCentavos<=0) return null;
+  const media = anteriores.reduce((s,a)=>s+a.pagoCentavos,0)/anteriores.length;
+  if(media<=0)return null;
+  const meses = Math.ceil(meta.faltaCentavos/media);
+  if(meses>120)return null;
+  const previsao = deslocarPrevisao({mes,deslocamento:meses});
+  return <details className={classes.textoPequenoSuave}>
+    <summary className="cursor-pointer py-3">Previsão da Caju</summary>
+    <ValorProtegido>Com a média de {formatarCentavos(Math.round(media))} dos {anteriores.length} meses anteriores registrados, você pode concluir em {formatarNomeDoMes({mes:previsao})}. A estimativa começa no próximo mês e pressupõe aportes regulares, sem resgates.</ValorProtegido>
+  </details>;
 }

@@ -1,10 +1,12 @@
+import { analisar } from "../servicos/analise.ts";
+import { consultaAnalise, esquemaAnalise } from "../esquemas-financeiro.ts";
 import { planejar } from "../servicos/plano.ts";
 import { operar, extrato, lixeira } from "../servicos/operacoes.ts";
 import { esquemaOperacao, esquemaExtrato, esquemaLixeira, esquemaConsultaDoMes, esquemaPlano } from "../esquemas-financeiro.ts";
 import { esquemaHistorico, esquemaTransferencia } from "../esquemas-financeiro.ts";
 import { transferir } from "../servicos/contas.ts";
 import { historicoRecente } from "../servicos/historico.ts";
-import { exportar } from "../servicos/exportacao.ts";
+import { exportar, gerarRelatorio } from "../servicos/exportacao.ts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import {
   esquemaCabecalhoDeIdempotencia,
@@ -301,6 +303,11 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     responses: { 200: { description: "Lançamentos restauráveis", content: { "application/json": { schema: esquemaLixeira } } }, ...respostasPadrao },
   }), async c => c.json(await lixeira(c.req.valid("param").familiaId, c.get("usuario").uid), 200))
   .openapi(createRoute({
+    method: "get", path: "/api/familias/{familiaId}/analise", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, query: consultaAnalise },
+    responses: { 200: { description: "Indicadores por período", content: { "application/json": { schema: esquemaAnalise } } }, ...respostasPadrao },
+  }), async c => c.json(await analisar(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("query")), 200))
+  .openapi(createRoute({
     method: "get", path: "/api/familias/{familiaId}/plano", security: seguranca,
     request: { params: esquemaParametrosDaFamilia },
     responses: { 200: { description: "Projeção de doze meses", content: { "application/json": { schema: esquemaPlano } } }, ...respostasPadrao },
@@ -316,6 +323,13 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     request: { params: esquemaParametrosDaFamilia, query: z.object({ cursor: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/).optional() }) },
     responses: { 200: { description: "25 alterações por página", content: { "application/json": { schema: esquemaHistorico } } }, ...respostasPadrao },
   }), async c => c.json(await historicoRecente(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("query").cursor), 200))
+  .openapi(createRoute({
+    method: "post", path: "/api/familias/{familiaId}/relatorio", security: seguranca,
+    request: { params: esquemaParametrosDaFamilia, body: { required: true, content: { "application/json": {
+      schema: consultaAnalise.extend({ senha: z.string().min(1).max(4096), formato: z.enum(["pdf","excel"]) })
+    } } } },
+    responses: { 200: { description: "Relatório autorizado", content: { "application/json": { schema: esquemaAnalise } } }, ...respostasPadrao },
+  }), async c => c.json(await gerarRelatorio(c.req.valid("param").familiaId, c.get("usuario"), c.req.valid("json")), 200))
   .openapi(createRoute({
     method: "post", path: "/api/familias/{familiaId}/exportacao", security: seguranca,
     request: { params: esquemaParametrosDaFamilia, body: { required: true, content: { "application/json": { schema: z.object({ senha: z.string().min(1).max(4096) }) } } } },

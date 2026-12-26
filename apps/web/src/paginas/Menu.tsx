@@ -27,6 +27,7 @@ export function Menu() {
       </header>
       <GuiaDaCaju />
       <ul className="menu-caju grid gap-3 sm:grid-cols-2">
+        <ItemDoMenu para="/financas" icone="grafico" titulo="Minha saúde financeira" descricao="Diagnóstico, simulador, orçamentos e relatórios" />
         <ItemDoMenu para="/cartoes" icone="cartoes" titulo={textos.cartoes.titulo} descricao={textos.gestao.menuCartoes} />
         <ItemDoMenu para="/contas" icone="contas" titulo={textos.contas.titulo} descricao={textos.contas.descricaoNoMenu} />
         <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />

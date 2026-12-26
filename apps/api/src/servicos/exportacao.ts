@@ -1,3 +1,4 @@
+import { analisar } from "./analise.ts";
 import { indicadores } from "./indicadores.ts";
 import { montarPlano } from "./plano.ts";
 import { obterHojeNoFuso } from "../dominio/datas.ts";
@@ -17,8 +18,8 @@ import { exigirPapel } from "./permissoes.ts";
 import { exigirDentroDoLimitePorConta } from "./limiteDeTentativas.ts";
 
 const colecoes = ["contas","categorias","cartoes","faturas","fixos","metas","lancamentos","pagamentos",
-  "transferencias","ajustes","conferencias","tetos","assinaturas","historico"] as const;
-const financeiras = new Set(["cartao","compra","fatura","lancamento","meta","transferencia","assinatura","conta","fixo","categoria","pagamento","ajuste"]);
+  "transferencias","ajustes","conferencias","tetos","orcamentos","assinaturas","historico"] as const;
+const financeiras = new Set(["orcamento","cartao","compra","fatura","lancamento","meta","transferencia","assinatura","conta","fixo","categoria","pagamento","ajuste"]);
 
 function serializar(valor: unknown): unknown {
   if (valor instanceof Timestamp) return valor.toDate().toISOString();
@@ -30,7 +31,7 @@ function serializar(valor: unknown): unknown {
   return valor;
 }
 
-export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senha: string) {
+async function autorizar(familiaId: string, usuario: UsuarioDaSessao, senha: string) {
   const { uid, email } = usuario;
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM, permissao: "exportar" });
   await exigirDentroDoLimitePorConta({ acao: "exportar", conta: uid, maximo: 5, janelaEmMinutos: 15 });
@@ -38,6 +39,11 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
   if ((await obterAutenticacao().verifyIdToken(token)).uid !== uid) {
     throw new ErroDeNegocio({ codigo: "credenciais_invalidas", mensagem: "Senha inválida.", status: 403 });
   }
+}
+
+export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senha: string) {
+  await autorizar(familiaId, usuario, senha);
+  const uid = usuario.uid;
   const banco = obterBanco();
   const raiz = banco.collection("familias").doc(familiaId);
   const familia = lerDocumento(await raiz.get())!;
@@ -50,7 +56,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
       const d = lerDocumento(doc);
       if (nome === "transferencias" && !d.data) d.data = d.criadoEm.toDate().toLocaleDateString("sv-SE", { timeZone: familia.fuso });
       const evento = d.em ?? d.criadoEm;
-      const data = d.vencimento ?? (nome === "conferencias" ? d.mes : null) ?? (nome === "assinaturas" ? d.inicio : d.data) ?? d.mes ?? d.inicio ??
+      const data = (nome === "orcamentos" ? d.mes : null) ?? d.vencimento ?? (nome === "conferencias" ? d.mes : null) ?? (nome === "assinaturas" ? d.inicio : d.data) ?? d.mes ?? d.inicio ??
         (evento instanceof Timestamp ? evento.toDate().toLocaleDateString("sv-SE", { timeZone: familia.fuso }) : null);
       const mes = typeof data === "string" ? data.slice(0,7) : null;
       if (mes && !d.excluidoEm) {
@@ -107,17 +113,33 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
   for (const m of planejamento.meses) meses[m.mes] ??= {};
   const resultado = serializar({ versaoFormato: 3, indicadores: indicadores(dados, planejamento), compras, planejamento, ...dados,
     familia: { id: familiaId, nome: familia.nome, moeda: familia.moeda, fuso: familia.fuso } }) as DocumentData;
-  await banco.runTransaction(async tx => {
-    const membro = raiz.collection("membros").doc(uid);
-    const [atual, acesso] = await tx.getAll(raiz, membro);
-    if (atual?.get("versao") !== familia.versao || !acesso?.exists || acesso.updateTime?.valueOf() !== versoesDosMembros().get(membro.path)) {
-      throw new ErroDeNegocio({ codigo: "exportacao_desatualizada", status: 409, mensagem: "Os dados ou as permissões mudaram. Tente novamente." });
-    }
-    const registro = banco.collection("usuarios").doc(uid).collection("exportacoes").doc();
-    tx.create(registro, { familiaId, em: FieldValue.serverTimestamp(), formato: "json" });
-    registrarHistorico({ transacao: tx, familiaId, uid, entidade: "exportacao", entidadeId: registro.id, acao: "exportada", antes: null, depois: null });
-  });
+  await registrar(familiaId, uid, familia.versao, "json");
   return { geradoEm: new Date().toISOString(), ...resultado,
     orientacao: "Valores em centavos. Meses por vencimento ou data do pagamento, com IDs das coleções. Compras e parcelas estão em lancamentos com compraId e faturaId. Não some compras e faturas em duplicidade. Subtraia noCreditoCentavos do lançamento original para não repetir a parte cobrada na fatura. Transferências entre contas não alteram o patrimônio. Ignore excluídos e considere estornos. Metas são transferências. Inclui meses futuros já registrados. Compras agrupam parcelas ativas. O total registrado exclui parcelas pagas antes do cadastro. Planejamento de 12 meses com previsões mensais de assinaturas já incluídas nas despesas. Confirmações aparecem nas faturas. Histórico e índices não são novos movimentos.",
     meses: Object.fromEntries(Object.entries(meses).sort()) };
+}
+
+export async function gerarRelatorio(familiaId: string, usuario: UsuarioDaSessao,
+  pedido: { senha: string; mes: string; anual: "sim" | "nao"; formato: "pdf" | "excel" }) {
+  await autorizar(familiaId, usuario, pedido.senha);
+  const raiz = obterBanco().collection("familias").doc(familiaId);
+  const versao = (await raiz.get()).get("versao");
+  const dados = await analisar(familiaId, usuario.uid, pedido);
+  await registrar(familiaId, usuario.uid, versao, pedido.formato);
+  return dados;
+}
+
+async function registrar(familiaId: string, uid: string, versao: unknown, formato: string) {
+  const banco = obterBanco();
+  const raiz = banco.collection("familias").doc(familiaId);
+  await banco.runTransaction(async tx => {
+    const membro = raiz.collection("membros").doc(uid);
+    const [atual, acesso] = await tx.getAll(raiz, membro);
+    if (atual?.get("versao") !== versao || !acesso?.exists || acesso.updateTime?.valueOf() !== versoesDosMembros().get(membro.path)) {
+      throw new ErroDeNegocio({ codigo: "exportacao_desatualizada", status: 409, mensagem: "Os dados ou as permissões mudaram. Tente novamente." });
+    }
+    const registro = banco.collection("usuarios").doc(uid).collection("exportacoes").doc();
+    tx.create(registro, { familiaId, em: FieldValue.serverTimestamp(), formato });
+    registrarHistorico({ transacao: tx, familiaId, uid, entidade: "exportacao", entidadeId: registro.id, acao: "exportada", antes: null, depois: null });
+  });
 }

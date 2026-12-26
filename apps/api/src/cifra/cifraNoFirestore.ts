@@ -74,7 +74,7 @@ function decifrarDocumento({ dados, familiaId, caminho }: { dados: DocumentData;
   const chave = campos.some(ehCifradoNoLugarCerto) ? exigirChave({ familiaId }) : undefined;
   const obrigatorios: Record<string, string[]> = {
     assinaturas: ["valorCentavos"], transferencias: ["valorCentavos"], ajustes: ["saldoCentavos", "efeitoNoSaldoCentavos"],
-    tetos: ["valorCentavos"], conferencias: ["totalCentavos", "valorCentavos", "diferencaCentavos"],
+    orcamentos: ["valorCentavos"], tetos: ["valorCentavos"], conferencias: ["totalCentavos", "valorCentavos", "diferencaCentavos"],
     contas: ["saldoInicialCentavos"], lancamentos: ["valorCentavos", "pagoCentavos"],
     pagamentos: ["valorCentavos", "efeitoNoSaldoCentavos"], faturas: ["totalCentavos"],
     cartoes: ["limiteCentavos"], metas: ["valorAlvoCentavos"], fixos: ["valorCentavos"],

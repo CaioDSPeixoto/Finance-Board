@@ -538,6 +538,7 @@ export const esquemaOperacao = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("ajustar"), contaId: esquemaIdentificador, saldoCentavos: z.number().int().min(-VALOR_MAXIMO_EM_CENTAVOS).max(VALOR_MAXIMO_EM_CENTAVOS), esperado: z.number().int(), motivo: z.string().trim().min(4).max(200) }),
   z.object({ acao: z.literal("restaurar"), id: esquemaIdentificador }),
   z.object({ acao: z.literal("conferir"), cartaoId: esquemaIdentificador, mes: esquemaMes, esperado: z.number().int(), valorCentavos: esquemaCentavos.or(z.literal(0)) }),
+  z.object({ acao: z.literal("orcamento"), mes: esquemaMes, categoriaId: esquemaIdentificador, valorCentavos: esquemaCentavos.or(z.literal(0)), esperado: z.number().int().nonnegative() }),
   z.object({ acao: z.literal("tetos"), cartaoId: esquemaIdentificador.nullable(), valorCentavos: esquemaCentavos.or(z.literal(0)), alerta: z.number().int().min(1).max(100) }),
 ]).openapi("Operacao");
 export const esquemaExtrato = z.array(z.object({ id: z.string(), data: z.string(), tipo: z.string(), valorCentavos: z.number().int(), descricao: z.string(), reversivel: z.boolean() })).openapi("Extrato");
@@ -554,3 +555,13 @@ export const esquemaPlano = z.object({
   aumentos: z.array(z.object({ nome: z.string(), aumento: z.number().int() })),
   tetos: z.array(z.object({ nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
 }).openapi("Plano");
+
+export const consultaAnalise = z.object({ mes: esquemaMes, anual: z.enum(["sim","nao"]) });
+export const esquemaAnalise = z.object({
+  ateHoje: z.record(z.string(),z.number()),
+  orcamentos: z.array(z.object({ mes: z.string(), categoriaId: z.string(), valorCentavos: z.number() })),
+  mensal: z.record(z.string(), z.object({
+    entradasCentavos: z.number(), despesasCentavos: z.number(), fluxoRealizadoCentavos: z.number(),
+    porCategoriaCentavos: z.record(z.string(), z.number()),
+  })),
+}).openapi("Analise");

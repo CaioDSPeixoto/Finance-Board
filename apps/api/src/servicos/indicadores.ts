@@ -6,8 +6,7 @@ type Periodo = {
   porCategoriaCentavos: Record<string, number>;
 };
 
-export function indicadores(dados: Record<"contas" | "cartoes" | "faturas" | "pagamentos" |
-  "ajustes" | "lancamentos" | "assinaturas", DocumentData[]>, plano: ReturnType<typeof montarPlano>) {
+export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagamentos" | "ajustes", DocumentData[]>) {
   const mensal: Record<string, Periodo> = Object.create(null);
   const anual: Record<string, Periodo> = Object.create(null);
   function acumular(data: string, aplicar: (p: Periodo) => void) {
@@ -28,13 +27,19 @@ export function indicadores(dados: Record<"contas" | "cartoes" | "faturas" | "pa
       p.porCategoriaCentavos[id] = (p.porCategoriaCentavos[id] ?? 0) + valor;
     });
   }
-  const liberacao = dados.faturas.filter(f => f.abertoCentavos > 0).map(f => ({
-    cartaoId: f.cartaoId, faturaId: f.id, vencimento: f.vencimento, sePagaIntegralmenteCentavos: f.abertoCentavos,
-  })).sort((a,b) => a.vencimento.localeCompare(b.vencimento));
   for (const f of dados.faturas)
     acumular(f.vencimento, p => { p.despesasCentavos += f.totalCentavos - (f.roladoCentavos ?? 0); });
   for (const d of [...dados.pagamentos, ...dados.ajustes])
     acumular(d.data, p => { p.fluxoRealizadoCentavos += d.contaDestinoId ? 0 : d.efeitoNoSaldoCentavos ?? 0; });
+  return { mensal, anual };
+}
+
+export function indicadores(dados: Record<"contas" | "cartoes" | "faturas" | "pagamentos" |
+  "ajustes" | "lancamentos" | "assinaturas", DocumentData[]>, plano: ReturnType<typeof montarPlano>) {
+  const { mensal, anual } = resumirPeriodos(dados);
+  const liberacao = dados.faturas.filter(f => f.abertoCentavos > 0).map(f => ({
+    cartaoId: f.cartaoId, faturaId: f.id, vencimento: f.vencimento, sePagaIntegralmenteCentavos: f.abertoCentavos,
+  })).sort((a,b) => a.vencimento.localeCompare(b.vencimento));
   const saldoContasCentavos = dados.contas.reduce((s,c) => s + (c.ativa ? c.saldoCentavos : 0),0);
   const dividaCartoesCentavos = dados.cartoes.reduce((s,c) => s + c.usadoCentavos,0);
   const custoMensalCentavos = dados.assinaturas.reduce((s,a) => s + (a.ativa && !a.pausada ? a.valorCentavos : 0),0);
