@@ -1,3 +1,4 @@
+import { useValoresOcultos } from "../api/usuario";
 import { useState } from "react";
 import type { Cartao } from "../api/financeiro";
 import { classes } from "../tema/classes";
@@ -24,6 +25,8 @@ export function Simulador({ plano, hoje, cartoes }: { plano: Plano; hoje: string
   const [id, escolher] = useState(cartoes[0]?.id ?? "");
   const [espera, adiar] = useState(1);
   const [opcao, selecionar] = useState(0);
+  const privado = useValoresOcultos();
+  if (privado) return <p>Mostre os valores para simular uma compra.</p>;
   const cartao = cartoes.find(c=>c.id===id);
   const mes = hoje.slice(0,7);
   function ciclo(atraso: number) {
@@ -38,6 +41,14 @@ export function Simulador({ plano, hoje, cartoes }: { plano: Plano; hoje: string
     { titulo:"Adiar para " + nomeMes(mover(mes,espera)), ...simular(plano,valor,cartao?vezes:1,ciclo(espera)) },
   ];
   const ativo = cenarios[opcao] ?? cenarios[0]!;
+  const parcelas = cartao ? vezes : 1;
+  const faltaHoje = valor > (cartao ? cartao.disponivelCentavos : plano.livreCentavos);
+  const alternativa = valor>0 && valor>=parcelas ? Array.from({length:12},(_,i)=>i).find(i=>{
+    const inicio = ciclo(i);
+    if (inicio+parcelas>plano.meses.length || (!i && cartao && valor>cartao.disponivelCentavos)) return false;
+    if (!cartao && !i && valor>plano.livreCentavos) return false;
+    return simular(plano,valor,parcelas,inicio).negativos===0;
+  }) : undefined;
   const risco = ativo.meses.find(m=>m.depois<0);
   return <>
     <section className={classes.cartao + " grid gap-3"}>
@@ -62,6 +73,14 @@ export function Simulador({ plano, hoje, cartoes }: { plano: Plano; hoje: string
       <p className={classes.ajudaDoCampo}>Mesmo preço nos cenários. Adiamento no mesmo dia do mês, com o cartão escolhido ou à vista. Nenhuma compra será registrada.</p>
     </section>
     {valor > 0 && cartao && vezes > valor ? <p role="alert">Use pelo menos um centavo por parcela.</p> : valor > 0 && <>
+      <section className={classes.cartao+" grid gap-2"} aria-live="polite">
+        <b>{cartao ? "Com "+cartao.nome : "À vista"} · {parcelas}x de {moeda(Math.ceil(valor/parcelas))}{valor%parcelas!==0?" na primeira parcela (ajuste de centavos nas demais)":""}</b>
+        {faltaHoje && <p className={classes.valorDeFalta}>{cartao?"Limite insuficiente para a compra hoje.":"O dinheiro livre hoje não cobre a compra após reservar os compromissos do mês. A projeção mensal inclui receitas ainda não recebidas."}</p>}
+        <p>{alternativa===undefined ? "Não encontrei uma data que atenda aos critérios e inclua todos os débitos em 12 meses." :
+          "Primeira opção com fechamentos não negativos: "+nomeMes(mover(mes,alternativa))+". Último débito em "+nomeMes(mover(mes,ciclo(alternativa)+parcelas-1))+"."}</p>
+        {alternativa!==undefined && alternativa>0 && <button className={classes.botaoSecundario} onClick={()=>{adiar(alternativa);selecionar(cartao?2:1)}}>Comparar esse adiamento</button>}
+        <small>Confira o caixa entre vencimentos e o limite na data da compra.</small>
+      </section>
       <p className={classes.textoPequenoSuave}>Meses no negativo sem a compra: {plano.meses.filter(m=>m.saldo<0).length}. Selecione um cenário para comparar.</p>
       <div className="grid gap-2">
         {cenarios.map((c,i)=><button key={c.titulo} type="button" aria-pressed={ativo===c} onClick={()=>selecionar(i)}
@@ -73,8 +92,7 @@ export function Simulador({ plano, hoje, cartoes }: { plano: Plano; hoje: string
         </button>)}
       </div>
       {cartao && <p className={valor>cartao.disponivelCentavos?classes.valorDeFalta:""}>
-        Limite hoje {moeda(cartao.disponivelCentavos)} → {moeda(cartao.disponivelCentavos-valor)}
-        {valor>cartao.disponivelCentavos && " · Limite insuficiente hoje"}. O limite futuro depende das faturas pagas.
+        Limite hoje {moeda(cartao.disponivelCentavos)} → {moeda(cartao.disponivelCentavos-valor)}. O limite futuro depende das faturas pagas.
       </p>}
       <aside className={classes.cartao+" flex items-center gap-3"}>
         <ExpressaoDaCaju tipo={risco?"preocupada":"pensando"}/>

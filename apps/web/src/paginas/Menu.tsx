@@ -43,8 +43,8 @@ export function Menu() {
   const extras: Item[] = [
     { para:"/conquistas", icone:"trofeu", titulo:"Conquistas da Caju", descricao:"Veja as missões e os selos da família." },
   ];
-  if (pode(familia,"lancar") && pode(familia,"pagar")) extras.unshift({
-    para:"/importar", icone:"contas", titulo:"Importar extrato", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco conciliar" });
+  if (pode(familia,"comprar") || (pode(familia,"lancar") && pode(familia,"pagar"))) extras.unshift({
+    para:"/importar", icone:"contas", titulo:"Importar extrato ou fatura", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco cartão conciliar CSV OFX" });
   const ajustes: Item[] = [
     { para:"/familia", icone:"familia", titulo:textos.familia.titulo, descricao:textos.familia.descricaoNoMenu, termos:"permissões convidar trocar" },
     { para:"/configuracoes", icone:"configuracoes", titulo:textos.configuracoes.titulo, descricao:"Senha, notificações, aparência e privacidade.", termos:"tema cores letra push segurança" },

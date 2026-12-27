@@ -6779,6 +6779,10 @@ export interface components {
             }[];
         };
         Analise: {
+            regularidade: {
+                vencidas: number;
+                pendentes: number;
+            };
             ateHoje: {
                 [key: string]: number;
             };

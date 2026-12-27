@@ -346,12 +346,15 @@ const inicial = await chamar("/cartoes",{nome:"Fatura local",titular:"Casa",emis
 const rotaInicial = "/cartoes/"+inicial.id;
 const existente = {data,parcelas:1,saldoAnteriorMes:prazoMes,saldoFaturaEsperadoCentavos:0,valorCentavos:15000,titulo:"Saldo da fatura"};
 await chamar(rotaInicial+"/compras",existente);
-const complemento = {data,parcelas:1,primeiroFechamento:prazoMes,saldoFaturaEsperadoCentavos:15000,valorCentavos:3500,titulo:"Saldo da fatura"};
+const [ofxCartao] = lerExtrato("<CCSTMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>"+data.replaceAll("-","")+"<TRNAMT>-35.00<FITID>local-9<MEMO>Compra local</STMTTRN></BANKTRANLIST></CCSTMTRS>","ofx",true);
+const complemento = {data:ofxCartao.data,parcelas:1,primeiroFechamento:prazoMes,saldoFaturaEsperadoCentavos:15000,valorCentavos:Math.abs(ofxCartao.valor),titulo:ofxCartao.titulo};
 const chaveComplemento = crypto.randomUUID();
 await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
 await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
 await chamar(rotaInicial+"/compras",complemento,"POST",409);
-const futura = (await chamar(rotaInicial+"/faturas/"+prazoMes)).fatura;
+const {fatura:futura,itens:itensOfx} = await chamar(rotaInicial+"/faturas/"+prazoMes);
+if (itensOfx.filter(i=>i.titulo===ofxCartao.titulo && i.competencia===data && i.valorCentavos===3500).length!==1)
+  throw Error("Compra OFX ausente ou repetida na fatura");
 const vencimentoFuturo = futura.vencimento.slice(0,7);
 const noMes = (await chamar("/faturas?mes="+vencimentoFuturo)).faturas.filter(f=>f.cartaoId===inicial.id);
 const atualizado = (await chamar("/cartoes")).cartoes.find(c=>c.id===inicial.id);
@@ -368,6 +371,9 @@ for (let i=0;i<9;i++) {
   const item = await chamar("/lancamentos",{titulo:"Hoje "+i,tipo:"despesa",valorCentavos:100,vencimento:data});
   idsHoje.push(item.id);
 }
+const regularidade = (await chamar(analise)).regularidade;
+if (!regularidade || regularidade.pendentes<1 || regularidade.vencidas<regularidade.pendentes)
+  throw Error("Regularidade não reconheceu o vencimento parcial");
 const janelaLocal = await chamar("/resumo");
 if (!idsHoje.every(id=>janelaLocal.proximosVencimentos.some(l=>l.id===id)) ||
     !janelaLocal.despesasVencidas.some(l=>l.id===atrasoLocal.id && l.abertoCentavos===1000))

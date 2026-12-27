@@ -32,6 +32,7 @@ export function Radar({plano,dados,nomes,familiaId}: Dados) {
       ? [{id,total,media,excesso:total-media}] : [];
   }).sort((a,b)=>b.excesso-a.excesso);
   return <>
+    <Riscos plano={plano}/>
     <section className={classes.cartao}>
       <h2 className={classes.tituloDaSecao}>Fôlego nos próximos 12 meses</h2>
       <label className="block my-3 text-sm">Queda na renda a partir do próximo mês · {queda}%
@@ -120,5 +121,30 @@ function Economia({plano,altas,nomes}:{plano:Plano; altas:{id:string;excesso:num
       <p aria-live="polite">Economia de {moeda(valor)} em um mês. Se repetir por um ano, {moeda(valor*12)}.</p>
       <Link className={classes.linkDeAcao} to={!alvo && mensal?"/cartoes":"?aba=Orçamentos"}>{!alvo && mensal?"Revisar cartões":"Planejar limites"}</Link>
     </> : <p>Registre despesas para simular uma redução.</p>}
+  </section>;
+}
+
+function Riscos({plano}:{plano:Plano}) {
+  const avisos:string[] = [];
+  const negativo = plano.meses.find(m=>m.saldo<0);
+  if (negativo) avisos.push("Primeiro fechamento negativo em "+nomeMes(negativo.mes)+". Confira a previsão de renda.");
+  const concentrado = plano.meses.find(m=>m.entradas>0 && m.faturas>=m.entradas*.4);
+  if (concentrado) avisos.push("Faturas consomem pelo menos 40% da renda em "+nomeMes(concentrado.mes)+". Revise novas compras.");
+  const grupos = new Map<string,Set<string>>();
+  for (const p of plano.parcelas) {
+    if (p.aberta!==true) continue;
+    const mes = p.vencimento.slice(0,7);
+    const ids = grupos.get(mes) ?? new Set<string>();
+    ids.add(p.compraId);
+    grupos.set(mes,ids);
+  }
+  const pico = [...grupos].sort((a,b)=>b[1].size-a[1].size)[0];
+  if (pico && pico[1].size>=3) avisos.push(pico[1].size+" compras parceladas em aberto coincidem em "+nomeMes(pico[0])+". Confira quando terminam.");
+  return <section className={classes.cartao+" grid gap-2 text-sm"}>
+    <h2 className={classes.tituloDaSecao}>Sinais de atenção</h2>
+    {avisos.map(texto=><p key={texto}>{texto}</p>)}
+    {plano.aumentos.map((a,i)=><p key={i}>{a.nome} subiu {moeda(a.aumento)} desde o mês passado.</p>)}
+    {!avisos.length && !plano.aumentos.length && <p>Nenhum sinal pelos critérios avaliados nos registros disponíveis.</p>}
+    <Link to="/" className={classes.linkDeAcao}>Conferir caixa até o salário no Início</Link>
   </section>;
 }

@@ -18,5 +18,13 @@ export async function analisar(familiaId: string, uid: string, consulta: { mes: 
   });
   const ateHoje = parciais.mensal[hoje.slice(0,7)]?.porCategoriaCentavos ?? {};
   const orcamentos = limites.map(l=>({mes: String(l.mes), categoriaId: String(l.categoriaId), valorCentavos: Number(l.valorCentavos)}));
-  return { mensal, ateHoje, orcamentos };
+  const vencidas = [
+    ...lancamentos.filter(l=>!l.excluidoEm && !l.metaId && !l.cartaoId && l.tipo==="despesa" && l.valorCentavos>(l.noCreditoCentavos??0)),
+    ...faturas.filter(f=>f.totalCentavos>0),
+  ].filter(l=>l.vencimento<hoje && typeof l.pagoCentavos==="number");
+  const regularidade = {
+    vencidas: vencidas.length,
+    pendentes: vencidas.filter(l=>l.pagoCentavos! < ("totalCentavos" in l ? l.totalCentavos : l.valorCentavos)).length,
+  };
+  return { mensal, ateHoje, orcamentos, regularidade };
 }

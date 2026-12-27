@@ -564,6 +564,7 @@ export const esquemaPlano = z.object({
 
 export const consultaAnalise = z.object({ mes: esquemaMes, anual: z.enum(["sim","nao"]) });
 export const esquemaAnalise = z.object({
+  regularidade: z.object({ vencidas:z.number().int(), pendentes:z.number().int() }),
   ateHoje: z.record(z.string(),z.number()),
   orcamentos: z.array(z.object({ mes: z.string(), categoriaId: z.string(), valorCentavos: z.number() })),
   mensal: z.record(z.string(), z.object({

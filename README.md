@@ -180,3 +180,5 @@ Na validação local, o fluxo com CSV colado em 360 e 1280 px marcou Mercado par
 - [Navegação e primeiros passos](docs/navegacao.md)
 
 - [Fase 7 — Auditoria, navegação, primeiros passos e Início](docs/fase-7.md)
+- [Fase 8 — Saúde financeira e fechamento mensal](docs/fase-8.md)
+- [Fase 9 — Importação de extratos e faturas](docs/fase-9.md)

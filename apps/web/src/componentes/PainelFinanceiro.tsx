@@ -29,6 +29,7 @@ export function Diagnostico({ dados, plano, contas, divida, nomes }: {
   dados: Analise; plano: Plano; contas: Conta[]; divida: number; nomes: Map<string,string>;
 }) {
   const [reserva, escolher] = useState("");
+  const oculto = useValoresOcultos();
   const saldo = contas.reduce((s,c)=>s+c.saldoCentavos,0);
   const emergencia = contas.find(c=>c.id===reserva);
   const atual = plano.meses[0]!;
@@ -39,7 +40,26 @@ export function Diagnostico({ dados, plano, contas, divida, nomes }: {
   const categorias = Object.entries(dados.mensal[mes]?.porCategoriaCentavos ?? {}).sort((a,b) => b[1]-a[1]);
   const diferenca = atual.entradas - atual.despesas;
   const anterior = dados.mensal[anteriores[1]!];
+  const fundo = emergencia?.saldoCentavos ?? contas.reduce((s,c)=>s+(c.tipo==="reserva"?c.saldoCentavos:0),0);
+  const reg = dados.regularidade;
+  const pontos = (fracao:number)=>Math.round(20*Math.max(0,Math.min(1,fracao)));
+  const criterios: [string,number|null,string][] = [
+    ["Renda livre", atual.entradas>0?pontos(diferenca/atual.entradas):null,"Parcela das entradas que sobra após as despesas previstas."],
+    ["Sobra anterior", anterior && anterior.entradasCentavos>0?pontos(1-anterior.despesasCentavos/anterior.entradasCentavos):null,"Fração das entradas que sobrou no mês passado, por vencimento."],
+    ["Crédito", atual.entradas>0?pontos(1-divida/atual.entradas):null,"Cada 5% da renda comprometidos com crédito usado reduzem um ponto."],
+    ["Reserva", media>0?pontos(fundo/(3*media)):null,"Confira a conta de emergência abaixo. A referência é três meses de despesas."],
+    ["Regularização", reg?.vencidas?pontos(1-reg.pendentes/reg.vencidas):null,"Fração quitada dos vencimentos passados neste mês e nos dois anteriores. Inclui quitações tardias."],
+  ];
+  const avaliados = criterios.filter(([,v])=>v!==null);
+  const nota = Math.round(5*avaliados.reduce((s,[,v])=>s+(v??0),0)/Math.max(1,avaliados.length));
   return <>
+    {!oculto && <details className={classes.cartao}>
+      <summary className="cursor-pointer font-bold">Saúde financeira · {avaliados.length>=3 && atual.entradas>0 ? nota+"/100" : "Histórico insuficiente"}</summary>
+      <p className={classes.ajudaDoCampo}>Indicador educativo com pesos iguais. {avaliados.length} de 5 critérios disponíveis. Exige renda e pelo menos três critérios. A reserva considera as contas de reserva ou a seleção abaixo.</p>
+      {criterios.map(([nome,v,dica])=><div className="border-t border-borda py-2 text-sm" key={nome}>
+        <b>{nome} · {v===null?"Sem base":v+"/20"}</b>{v!==null && <progress aria-label={nome} className="block w-full h-2 my-1" max={20} value={v}/>}<p>{dica}</p>
+      </div>)}
+    </details>}
     <section className={classes.cartao}>
       <h2 className={classes.tituloDaSecao}>Posição líquida hoje</h2>
       <strong className="text-3xl">{moeda(saldo-divida)}</strong>

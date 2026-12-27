@@ -865,6 +865,21 @@
       "Analise": {
         "type": "object",
         "properties": {
+          "regularidade": {
+            "type": "object",
+            "properties": {
+              "vencidas": {
+                "type": "integer"
+              },
+              "pendentes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "vencidas",
+              "pendentes"
+            ]
+          },
           "ateHoje": {
             "type": "object",
             "additionalProperties": {
@@ -924,6 +939,7 @@
           }
         },
         "required": [
+          "regularidade",
           "ateHoje",
           "orcamentos",
           "mensal"

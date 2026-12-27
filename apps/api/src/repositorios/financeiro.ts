@@ -36,9 +36,9 @@ export type Movimento = {
 };
 
 export type Periodos = {
-  lancamentos: { vencimento: string; tipo: string; valorCentavos: number; noCreditoCentavos?: number;
+  lancamentos: { pagoCentavos?: number; vencimento: string; tipo: string; valorCentavos: number; noCreditoCentavos?: number;
     origem?: string; categoriaId?: string; excluidoEm?: unknown; metaId?: string; cartaoId?: string }[];
-  faturas: { vencimento: string; totalCentavos: number; roladoCentavos?: number }[];
+  faturas: { pagoCentavos?: number; vencimento: string; totalCentavos: number; roladoCentavos?: number }[];
   pagamentos: Fluxo[]; ajustes: Fluxo[];
 };
 type Fluxo = { data: string; contaDestinoId?: string; efeitoNoSaldoCentavos?: number };

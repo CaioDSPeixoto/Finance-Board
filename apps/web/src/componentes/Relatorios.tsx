@@ -1,3 +1,5 @@
+import { useValoresOcultos } from "../api/usuario";
+import { useContas, useCartoes, useMetas } from "../api/financeiro";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { useState } from "react";
 import { chamarApi } from "../api/cliente";
@@ -38,7 +40,8 @@ function consolidar(dados: Analise, mes: string, anual: boolean, nomes: Map<stri
 
 export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}) {
   const {familia}=useFamiliaAtual();
-  const [mes,mudar]=useState(atual);
+  const [mes,mudar]=useState(mover(atual,-1));
+  const privado = useValoresOcultos();
   const [anual,alternar]=useState(false);
   const [ocupado,processar]=useState(false);
   const [aviso,informar]=useState("");
@@ -55,6 +58,7 @@ export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}
   const melhor = [...fechados].sort((a,b)=>b.sobra-a.sobra)[0];
   const positivos = fechados.filter(m=>m.sobra>0);
   return <>
+    <button disabled={ocupado} className={classes.botaoSecundario} onClick={()=>{alternar(false);mudar(mover(atual,-1));informar("")}}>Fechamento do mês passado</button>
     <fieldset disabled={ocupado} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
       <select aria-label="Período" className={classes.selecao} value={anual?"ano":"mes"} onChange={e=>{alternar(e.target.value==="ano");informar("")}}>
         <option value="mes">Mensal</option><option value="ano">Anual</option>
@@ -77,6 +81,7 @@ export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}
           {resultado.gastos[0] && resultado.gastos[0].valor>0 && <> Maior gasto em {resultado.gastos[0].nome} ({formatarCentavos(resultado.gastos[0].valor)}).</>}
         </>}</ValorProtegido>
       </aside>
+      {!privado && !anual && mes<atual && dados.mensal[mes] && <Fechamento dados={dados} mes={mes} familiaId={familia.id} />}
       {anual && <section className={classes.cartao}>
         <h2 className={classes.tituloDaSecao}>Seu ano com a Caju</h2>
         {!melhor ? <p>A retrospectiva começa com o primeiro mês encerrado com entradas ou despesas.</p> :
@@ -124,4 +129,61 @@ export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}
       </form>}
     </>}
   </>;
+}
+
+function Fechamento({dados,mes,familiaId}:{dados:Analise;mes:string;familiaId:string}) {
+  const periodo = dados.mensal[mes]!;
+  const antes = dados.mensal[mover(mes,-1)];
+  const [aberto,abrir] = useState(false);
+  const saldo = periodo.entradasCentavos-periodo.despesasCentavos;
+  const evolucao: [string,number][] = [];
+  let acumulado = 0;
+  for (const periodo of [mover(mes,-2),mover(mes,-1),mes]) {
+    const registro = dados.mensal[periodo];
+    if (!registro) continue;
+    acumulado += registro.fluxoRealizadoCentavos;
+    evolucao.push([nomeMes(periodo),acumulado]);
+  }
+  const variacao = antes ? periodo.despesasCentavos-antes.despesasCentavos : null;
+  return <section className={classes.cartao+" grid gap-3"}>
+    <h2 className={classes.tituloDaSecao}>Fechamento de {nomeMes(mes)}</h2>
+    {antes ? <Barras valores={[
+      ["Sobra anterior",antes.entradasCentavos-antes.despesasCentavos],
+      ["Sobra do mês",saldo],
+      ["Despesas anteriores",antes.despesasCentavos],
+      ["Despesas do mês",periodo.despesasCentavos],
+    ]}/> : <p>Sem registros no mês anterior para comparar.</p>}
+    <p className="text-sm">{saldo<0 ? <>Para equilibrar um mês igual, seriam necessários mais {moeda(-saldo)} em entradas ou cortes.</> :
+      variacao!==null && variacao>0 ? <>As despesas subiram {moeda(variacao)}. Compare as categorias antes de definir os próximos limites.</> :
+      periodo.fluxoRealizadoCentavos<0 ? "O caixa diminuiu. Confira pagamentos de meses anteriores." :
+      "Confira os próximos vencimentos antes de reservar a sobra para metas."}</p>
+    {evolucao.length>1 && <details>
+      <summary className="cursor-pointer font-semibold">Evolução acumulada em contas</summary>
+      <p className={classes.ajudaDoCampo}>Mudança desde o início do período exibido, sem saldo inicial. Considera pagamentos, recebimentos e ajustes registrados.</p>
+      <Barras valores={evolucao}/>
+    </details>}
+    <details onToggle={e=>abrir(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-semibold">Patrimônio financeiro e metas de hoje</summary>
+      {aberto && <Posicao familiaId={familiaId}/>}
+    </details>
+  </section>;
+}
+
+function Posicao({familiaId}:{familiaId:string}) {
+  const contas = useContas({familiaId});
+  const cartoes = useCartoes({familiaId});
+  const metas = useMetas({familiaId});
+  const erro = [contas,cartoes,metas].find(q=>q.error);
+  if (erro) return <button onClick={()=>void erro.refetch()}>Falha ao carregar. Tentar novamente</button>;
+  if (!contas.data || !cartoes.data || !metas.data) return <p>Carregando…</p>;
+  const liquido = contas.data.reduce((s,c)=>s+c.saldoCentavos,0)-cartoes.data.reduce((s,c)=>s+c.usadoCentavos,0);
+  return <div className="grid gap-2 pt-3 text-sm">
+    <b>Contas menos crédito usado hoje · {moeda(liquido)}</b>
+    <p>Sem bens ou dívidas externas. As reservas já estão nas contas.</p>
+    {!metas.data.length && <p>Nenhuma meta cadastrada.</p>}
+    {metas.data.map(m=><div key={m.id}>
+      <span>{m.nome} · {moeda(m.guardadoCentavos)} de {moeda(m.valorAlvoCentavos)}</span>
+      <progress className="block w-full" aria-label={m.nome} max={m.valorAlvoCentavos} value={m.guardadoCentavos}/>
+    </div>)}
+  </div>;
 }

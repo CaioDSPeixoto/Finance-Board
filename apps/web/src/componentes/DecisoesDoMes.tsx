@@ -27,6 +27,12 @@ export function DecisoesDoMes({ resumo }: { resumo:Resumo }) {
   const pronto = dados && dados.compromissos && atual?.mes===mes;
   const despesas = pronto ? dados.compromissos.reduce((s,i)=>s+(i.data<=(data || fim)?i.valorCentavos:0),0) : 0;
   const livre = resumo.saldoDisponivelCentavos - despesas;
+  let caixa = resumo.saldoDisponivelCentavos;
+  const falta = dados?.compromissos?.slice().sort((a,b)=>a.data.localeCompare(b.data)).find(i=>{
+    if (i.data>(data||fim)) return false;
+    caixa -= i.valorCentavos;
+    return caixa<0;
+  });
   const anterior = dados?.despesasAnterioresCentavos;
   const diferenca = anterior!=null && atual ? atual.despesas-anterior : null;
   return <details open={aberto} onToggle={e=>abrir(e.currentTarget.open)} className={classes.cartao}>
@@ -42,6 +48,7 @@ export function DecisoesDoMes({ resumo }: { resumo:Resumo }) {
         {!valido ? <p role="alert">Escolha uma data de hoje até o fim dos 12 meses do planejamento.</p> :
           <div role="status" className="grid gap-2 rounded-2xl bg-destaque-fundo p-4">
             <p>{data ? "Até a data escolhida" : "Até o fim deste mês"} · {valor(despesas)} em compromissos</p>
+            {livre<0 && <p role="status">{resumo.saldoDisponivelCentavos<0?"O saldo já está negativo.":falta && falta.data<=resumo.hoje?"Os compromissos até hoje já superam o saldo.":falta?"O saldo fica insuficiente em "+falta.data.split("-").reverse().join("/")+".":""}</p>}
             <strong className={"text-lg "+(livre<0?classes.valorDeFalta:"")}>{livre<0?"Faltam ":"Sobram "}{valor(Math.abs(livre))}</strong>
             <p className={classes.textoPequenoSuave}>Saldo disponível menos atrasos, despesas, faturas, assinaturas previstas e aportes até esse dia, inclusive. Sem contar novas entradas.</p>
           </div>}

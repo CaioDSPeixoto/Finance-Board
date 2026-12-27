@@ -1,3 +1,5 @@
+import { saldoOfxCartao } from "../utilidades/conciliarFatura";
+import { ImportarFatura } from "../componentes/ImportarFatura";
 import { conciliar } from "../utilidades/conciliacao";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
@@ -15,13 +17,18 @@ type Linha = Movimento & { chave:string };
 export function Importar() {
   const {familia} = useFamiliaAtual();
   const privado = useValoresOcultos();
-  if (!pode(familia,"lancar") || !pode(familia,"pagar")) return <p>É preciso poder lançar e pagar.</p>;
+  const banco = pode(familia,"lancar") && pode(familia,"pagar");
+  const credito = pode(familia,"comprar");
+  const [modo,alternar] = useState(false);
+  const cartao = credito && (!banco || modo);
+  if (!credito && !banco) return <p>Sem permissão para importar.</p>;
   if (privado) return <p>Mostre os valores para conferir o extrato.</p>;
-  return <Arquivo key={familia.id} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
+  return <Arquivo key={familia.id+cartao} cartao={cartao} alternar={credito && banco ? alternar : undefined} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
 }
 
-function Arquivo({familiaId,hoje}:{familiaId:string;hoje:string}) {
-  const contas = useContas({familiaId});
+function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;cartao:boolean;alternar?: (c:boolean)=>void}) {
+  const contas = useContas({familiaId,enabled:!cartao});
+  const [saldoOfx,definirSaldo] = useState<number|null>(null);
   const [csv,editar] = useState("");
   const [arquivo,identificar] = useState("");
   const [conta,escolher] = useState("");
@@ -43,7 +50,8 @@ function Arquivo({familiaId,hoje}:{familiaId:string;hoje:string}) {
       let texto:string;
       try { texto = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
       catch { texto = new TextDecoder("windows-1252").decode(bytes); }
-      const itens = lerExtrato(texto,/\.ofx$/i.test(f.name)?"ofx":"csv");
+      const itens = lerExtrato(texto,/\.ofx$/i.test(f.name)?"ofx":"csv",cartao);
+      definirSaldo(cartao && /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null);
       identificar(f.name);
       editar("");
       carregar(itens.map(m=>({...m,chave:crypto.randomUUID()})));
@@ -52,16 +60,19 @@ function Arquivo({familiaId,hoje}:{familiaId:string;hoje:string}) {
     finally { bloquear(false); }
   }
   return <main className={classes.pagina}>
-    <h1 className={classes.tituloDaPagina}>Importar extrato</h1>
+    <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
-      <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
+      {alternar && <label>Tipo de arquivo<select className={classes.selecao+" w-full"} value={cartao?"cartao":"conta"} onChange={e=>alternar(e.target.value==="cartao")}>
+        <option value="conta">Extrato bancário</option><option value="cartao">Fatura de cartão</option>
+      </select></label>}
+      {!cartao && <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
         <option value="">Escolha sua conta</option>
         {contas.data?.filter(c=>c.tipo!=="reserva").map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
-      </select></label>
-      {contas.error && <button onClick={()=>void contas.refetch()}>Tentar carregar contas novamente</button>}
-      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" accept=".csv,.ofx" disabled={!banco}
+      </select></label>}
+      {!cartao && contas.error && <button onClick={()=>void contas.refetch()}>Tentar carregar contas novamente</button>}
+      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" accept=".csv,.ofx" disabled={!cartao && !banco}
         onChange={e=>{const arquivo=e.target.files?.[0]; e.target.value=""; if(arquivo)void abrir(arquivo)}}/></label>
-      {banco && <details className="text-sm">
+      {(cartao || banco) && <details className="text-sm">
         <summary className="cursor-pointer py-1">Colar CSV</summary>
         <label>Dados com cabeçalho<textarea className={classes.campo+" min-h-28"} value={csv}
           placeholder="Data;Descrição;Valor" maxLength={1048576} onChange={e=>editar(e.target.value)}/></label>
@@ -70,15 +81,16 @@ function Arquivo({familiaId,hoje}:{familiaId:string;hoje:string}) {
       </details>}
       {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} movimentos</p>}
       <details className="text-sm"><summary>Como preparar o arquivo?</summary>
-        <p>OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas. Até 500 movimentos e 1 MB.</p>
+        <p>{cartao?"OFX de um cartão em reais ou CSV com Data, Descrição e Valor. Escolha o sinal das compras no CSV.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Até 500 movimentos e 1 MB.</p>
         <pre className="whitespace-pre-wrap">{"Data;Descrição;Valor\n10/01/2026;Mercado;-32,90"}</pre>
         <p>O arquivo fica no aparelho. Somente os movimentos confirmados são enviados.</p>
       </details>
-      {meses.length>1 && <label>Mês para revisar<select className={classes.selecao} value={mes} onChange={e=>mudar(e.target.value)}>
+      {!cartao && meses.length>1 && <label>Mês para revisar<select className={classes.selecao} value={mes} onChange={e=>mudar(e.target.value)}>
         {meses.map(m=><option key={m}>{m}</option>)}
       </select></label>}
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
+    {cartao && linhas.length>0 && <ImportarFatura saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
     {linhas.length>0 && banco && <Revisao key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
       mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}

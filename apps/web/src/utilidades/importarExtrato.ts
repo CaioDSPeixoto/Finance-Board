@@ -8,7 +8,7 @@ function dataISO(valor:string) {
 }
 
 function centavos(texto:string) {
-  const valor = texto.replace(/^R\$\s*/,"");
+  const valor = texto.replace(/^R\$\s*/,"").replace(/^([+-])[ \u00a0]+(?=\d)/,"$1");
   if (!/^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(valor) &&
       !/^[+-]?\d+\.\d{1,2}$/.test(valor)) throw Error("Valor inválido.");
   if (/^[+-]?\d{1,3}\.\d{3}$/.test(valor)) throw Error("Separador ambíguo. Use duas casas decimais.");
@@ -55,10 +55,14 @@ function csv(texto:string) {
   });
 }
 
-function ofx(texto:string) {
-  if ((texto.match(/<STMTRS>/gi)?.length ?? 0)!==1 || /<CCSTMTRS>|<INVSTMTRS>|<!DOCTYPE/i.test(texto) ||
+function ofx(texto:string, cartao:boolean) {
+  const bancos = texto.match(/<STMTRS>/gi)?.length ?? 0;
+  const cartoes = texto.match(/<CCSTMTRS>/gi)?.length ?? 0;
+  if (cartoes!==Number(cartao) || bancos!==Number(!cartao))
+    throw Error(cartao?"Use o OFX de um único cartão.":"Use o OFX de uma única conta.");
+  if (/<INVSTMTRS>|<!DOCTYPE/i.test(texto) ||
       !/<CURDEF>\s*BRL\s*(?:<|$)/i.test(texto))
-    throw Error("Use um extrato bancário OFX de uma única conta em reais.");
+    throw Error("Use um OFX em reais sem investimentos ou declarações externas.");
   const partes = texto.split(/<STMTTRN>/i).slice(1);
   return partes.map(parte=>{
     const bloco = parte.split(/<\/STMTTRN>|<\/BANKTRANLIST>/i)[0]!;
@@ -72,8 +76,8 @@ function ofx(texto:string) {
   });
 }
 
-export function lerExtrato(texto:string, formato:string):Movimento[] {
-  const itens = formato==="ofx" ? ofx(texto) : csv(texto);
+export function lerExtrato(texto:string, formato:string, cartao=false):Movimento[] {
+  const itens = formato==="ofx" ? ofx(texto,cartao) : csv(texto);
   if (!itens.length || itens.length>500) throw Error("Selecione um arquivo com 1 a 500 movimentos.");
   if (itens.some(m=>!m.titulo || m.titulo.length>120 || /[\x00-\x1f]/.test(m.titulo)))
     throw Error("Use descrições de 1 a 120 caracteres, sem quebras de linha.");
