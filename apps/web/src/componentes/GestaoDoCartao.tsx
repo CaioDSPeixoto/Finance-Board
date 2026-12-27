@@ -8,20 +8,20 @@ import { CampoDeValor } from "./CampoDeValor";
 import { ValorProtegido } from "./ValorProtegido";
 import { Parcelas } from "./AcoesDoLancamento";
 
-type Props = { cartao: Cartao; abrir: (mes: string) => void };
+type Props = { parcelasIniciais?: boolean; cartao: Cartao; abrir: (mes: string) => void };
 
 export function GestaoDoCartao(props: Props) {
   const { familia } = useFamiliaAtual();
   const podeComprar = pode(familia, "comprar");
   const fixos = pode(familia, "fixos");
-  const [aberto, mudar] = useState(false);
-  return <details className="mt-3" onToggle={e => { if (e.currentTarget.open) mudar(true); }}>
+  const [aberto, mudar] = useState(!!props.parcelasIniciais);
+  return <details className="mt-3" open={props.parcelasIniciais} onToggle={e => { if (e.currentTarget.open) mudar(true); }}>
     <summary className="cursor-pointer py-2 font-bold">{podeComprar ? (fixos ? "Registrar compra, parcelas ou assinatura" : "Registrar compra ou parcelas") : "Parcelas e assinaturas"}</summary>
     {aberto && <Painel {...props} />}
   </details>;
 }
 
-function Painel({ cartao, abrir }: Props) {
+function Painel({ cartao, abrir, parcelasIniciais }: Props) {
   const { familia, mostrarAviso } = useFamiliaAtual();
   const familiaId = familia.id;
   const cartaoId = cartao.id;
@@ -35,7 +35,7 @@ function Painel({ cartao, abrir }: Props) {
   const [historicoId, consultar] = useState("");
   const historico = useHistorico(familiaId, !!historicoId);
   const [edicao, editar] = useState({ id: "", valor: 0 });
-  const [modo, trocar] = useState("nova");
+  const [modo, trocar] = useState(parcelasIniciais ? "anterior" : "nova");
   const [titulo, nomear] = useState("");
   const [valorCentavos, valorar] = useState(0);
   const [categoriaId, escolher] = useState("");

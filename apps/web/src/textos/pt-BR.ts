@@ -26,7 +26,7 @@ export const ptBR = {
       fixos: "Uma conta fixa gera lançamentos mensais. Confira o vencimento e, quando o valor for estimado, confirme a quantia ao pagar.",
       familia: "Cada família tem contas e registros próprios. As permissões definem quais ações cada pessoa pode executar.",
       configuracoes: "Escolha quando quer ver dicas, ajuste o tema e reduza animações. A frequência da Caju vale neste navegador.",
-      menu: "Busque uma tarefa, como pagar fatura. Em Por onde começar, veja os três primeiros passos.",
+      menu: "Busque uma tarefa, como pagar fatura. Use Configurar com a Caju para retomar os primeiros passos.",
       convidar: "Um convite permite entrar na família. Compartilhe o código em particular e confira as permissões concedidas.",
       usuarios: "Esta área é administrativa. Os demais membros usam as permissões definidas em Família.",
     } as Record<string, string>,

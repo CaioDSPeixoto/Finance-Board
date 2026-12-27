@@ -186,7 +186,7 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
   );
 }
 
-function FormularioDeMeta({ aoTerminar }: { aoTerminar: () => void }) {
+export function FormularioDeMeta({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
@@ -201,7 +201,7 @@ function FormularioDeMeta({ aoTerminar }: { aoTerminar: () => void }) {
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criar.mutate({ nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoTerminar });
+    criar.mutate({ nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (

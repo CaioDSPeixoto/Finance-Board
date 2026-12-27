@@ -46,7 +46,7 @@ export function Fixos() {
           !formularioAberto && (
             <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
               <Icone nome="mais" tamanho={18} />
-              Novo fixo
+              Novo mensal
             </button>
           )
         }
@@ -80,7 +80,7 @@ export function Fixos() {
             podeEscrever && (
               <button type="button" onClick={() => setFormularioAberto(true)} className={classes.botaoPrimario}>
                 <Icone nome="mais" tamanho={18} />
-                Novo fixo
+                Novo mensal
               </button>
             )
           }
@@ -269,7 +269,7 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
   );
 }
 
-function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
+export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, tipoInicial }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void; tipoInicial?: "entrada" | "despesa" }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
@@ -277,7 +277,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
   const criar = useCriarFixo({ familiaId: familia.id });
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const chaveDaCriacao = useRef<{ assinatura: string; chave: string } | null>(null);
-  const [tipo, setTipo] = useState<"despesa" | "entrada">("despesa");
+  const [tipo, setTipo] = useState<"despesa" | "entrada">(tipoInicial ?? "despesa");
   const [titulo, setTitulo] = useState("");
   const [valorCentavos, setValorCentavos] = useState(0);
   const [valorEstimado, setValorEstimado] = useState(false);
@@ -301,12 +301,12 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
     };
     const assinatura = JSON.stringify(dados);
     if (chaveDaCriacao.current?.assinatura !== assinatura) chaveDaCriacao.current = { assinatura, chave: crypto.randomUUID() };
-    criar.mutate({ dados, chaveDeIdempotencia: chaveDaCriacao.current.chave }, { onSuccess: aoTerminar });
+    criar.mutate({ dados, chaveDeIdempotencia: chaveDaCriacao.current.chave }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
-      <div className={classes.segmentado}>
+      {!tipoInicial && <div className={classes.segmentado}>
         {(["despesa", "entrada"] as const).map((opcao) => (
           <button
             key={opcao}
@@ -321,7 +321,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
             {opcao === "despesa" ? textos.geral.gasto : textos.geral.entrada}
           </button>
         ))}
-      </div>
+      </div>}
       <label className={classes.rotuloDeCampo}>
         {textos.fixos.nome}
         <input
@@ -358,7 +358,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
           {textos.fixos.venceTodoDia}
           <input
             type="number"
-            min={1}
+            required min={1}
             max={31}
             value={dia}
             onChange={(evento) => setDia(Number(evento.target.value))}
@@ -368,7 +368,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
         <label className="flex items-center gap-2">
           {textos.fixos.aPartirDe}
           <input
-            type="month"
+            type="month" required
             placeholder={textos.fixos.formatoDoMes}
             value={primeiroMes}
             onChange={(evento) => setPrimeiroMes(evento.target.value)}
@@ -383,7 +383,7 @@ function FormularioDeFixo({ aoTerminar }: { aoTerminar: () => void }) {
           disabled={criar.isPending || !titulo.trim() || valorCentavos <= 0 || dia < 1 || dia > 31 || !PADRAO_DE_MES.test(primeiroMes)}
           className={`${classes.botaoPrimario} flex-1`}
         >
-          {criar.isPending ? textos.geral.salvando : textos.geral.salvar}
+          {criar.isPending ? textos.geral.salvando : tipo === "entrada" ? "Criar renda mensal" : "Criar gasto mensal"}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
           {textos.geral.cancelar}

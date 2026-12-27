@@ -29,7 +29,7 @@ export function Cartoes() {
   const podeEscrever = pode(familia, "cartoes");
   return (
     <main className={classes.pagina}>
-      <header data-guia="cartoes" className="flex items-center justify-between gap-3">
+      <header data-guia="cartoes" className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={classes.tituloDaPagina}>{textos.cartoes.titulo}</h1>
         {podeEscrever && !formularioAberto && (
           <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
@@ -105,7 +105,7 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
   );
 }
 
-function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
+export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
@@ -137,7 +137,7 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
         diaDeVencimento,
         contaId: contaId || undefined,
       },
-      { onSuccess: aoTerminar },
+      { onSuccess: aoSalvarComSucesso },
     );
   }
 
@@ -163,11 +163,11 @@ function FormularioDeCartao({ aoTerminar }: { aoTerminar: () => void }) {
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.limite}
-        <CampoDeValor centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
+        <CampoDeValor rotulo={textos.cartoes.limite} centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.disponivelHoje}
-        <CampoDeValor centavos={disponivelCentavos} aoMudar={setDisponivelInformado} tamanho="normal" />
+        <CampoDeValor rotulo={textos.cartoes.disponivelHoje} centavos={disponivelCentavos} aoMudar={setDisponivelInformado} tamanho="normal" />
       </label>
       <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.cartoes.explicacaoDoDisponivelHoje}</p>
       {disponivelCentavos > limiteCentavos && <EstadoDeErro mensagem={textos.cartoes.disponivelAcimaDoLimite} />}

@@ -48,6 +48,7 @@ export function App() {
       <Route path="/recuperar" element={usuario ? <Navigate to="/" replace /> : <RecuperarConta />} />
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
+        <Route path="/comecar" element={<Comecar />} />
         <Route path="/importar" element={<Importar />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
         <Route path="/financas" element={<Financas />} />
@@ -77,10 +78,10 @@ function PortaDaFamilia() {
   const navegar = useNavigate();
   const [escolhida, setEscolhida] = useState(()=>new URLSearchParams(location.search).get("avisos")==="1" ? localStorage.getItem("familiaPush") ?? lerFamiliaEscolhida() : lerFamiliaEscolhida());
   const [criandoFamilia, setCriandoFamilia] = useState(false);
-  function escolherFamilia(familiaId: string) {
+  function escolherFamilia(familiaId: string, destino = "/") {
     guardarFamiliaEscolhida({ familiaId });
     setEscolhida(familiaId);
-    navegar("/");
+    navegar(destino);
   }
   if (familias.isPending) return <CarregamentoCaju modo="inicio" />;
   if (familias.isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(familias.error.message)}</p>;
@@ -91,7 +92,7 @@ function PortaDaFamilia() {
       <CriarFamilia
         aoCriar={(criada) => {
           setCriandoFamilia(false);
-          escolherFamilia(criada.id);
+          escolherFamilia(criada.id, "/comecar");
         }}
       />
     );
@@ -109,3 +110,5 @@ const Contas = lazy(() => import("./paginas/Contas").then(m => ({ default: m.Con
 const Importar = lazy(() => import("./paginas/Importar").then(m => ({default:m.Importar})));
 
 const Jornada = lazy(() => import("./paginas/Jornada").then(m=>({default:m.Jornada})));
+
+const Comecar = lazy(() => import("./paginas/Comecar"));

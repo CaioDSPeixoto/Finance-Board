@@ -97,7 +97,7 @@ export function Cartao() {
         <div className="flex flex-col gap-3">
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
-          <GestaoDoCartao key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />
+          <GestaoDoCartao parcelasIniciais={parametros.get("modo")==="parcelas"} key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />
         </div>
       )}
       <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>

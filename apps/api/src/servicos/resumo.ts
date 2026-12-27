@@ -3,7 +3,6 @@ import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarMeses, somarDias } from "../dominio/datas.ts";
 import { PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
 import { consultas } from "../repositorios/index.ts";
-import { ehFaturaAPagar } from "../dominio/cartoes.ts";
 import { listarFaturasPorVencimento, type FaturaDto } from "./cartoes.ts";
 import { listarContasDaFamilia, type ContaDto } from "./contas.ts";
 import { completarMesesDosFixos } from "./fixos.ts";
@@ -33,13 +32,13 @@ export type ResumoDto = {
   vencidos: { quantidade: number; totalCentavos: number };
   aPagarNosProximosDiasCentavos: number;
   aReceberNosProximosDiasCentavos: number;
+  despesasVencidas: LancamentoDto[];
   proximosVencimentos: LancamentoDto[];
   faturasAPagar: FaturaDto[];
   mes: ResumoDoMesDto;
 };
 
 const DIAS_DA_JANELA_DE_VENCIMENTOS = 7;
-const QUANTIDADE_DE_PROXIMOS_VENCIMENTOS = 8;
 
 export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ResumoDto> {
   const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
@@ -70,7 +69,7 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const saldoReservadoCentavos = contas.filter(c => c.tipo === "reserva").reduce((total, c) => total + c.saldoCentavos, 0);
   const saldoDisponivelCentavos = saldoTotalCentavos - saldoReservadoCentavos;
   const faturasAPagar = faturas.filter(
-    (fatura) => fatura.vencimento <= fimDaJanela && ehFaturaAPagar({ abertoCentavos: fatura.abertoCentavos, fechamento: fatura.fechamento, hoje }),
+    (fatura) => fatura.vencimento <= fimDaJanela && fatura.abertoCentavos > 0,
   );
   const faturasVencidas = faturasAPagar.filter((fatura) => fatura.vencimento < hoje);
   const faturasNaJanela = faturasAPagar.filter((fatura) => fatura.vencimento >= hoje);
@@ -102,7 +101,8 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     },
     aPagarNosProximosDiasCentavos: somarEmAberto({ lancamentos: naJanela, tipo: "despesa" }) + somarFaturas({ faturas: faturasNaJanela }),
     aReceberNosProximosDiasCentavos: somarEmAberto({ lancamentos: naJanela, tipo: "entrada" }),
-    proximosVencimentos: naJanela.slice(0, QUANTIDADE_DE_PROXIMOS_VENCIMENTOS),
+    despesasVencidas: vencidos.filter(l => l.tipo === "despesa"),
+    proximosVencimentos: naJanela,
     faturasAPagar,
     mes,
   };
@@ -141,7 +141,7 @@ function calcularResumoDoMes({
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "entrada" }) -
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "despesa" }) -
     somarFaturas({ faturas: faturasAteOFimDoMes }) -
-    lancamentosDeMetas.reduce((s, l) => s + (l.vencimento <= fim ? l.abertoCentavos : 0), 0);
+    lancamentosDeMetas.reduce((s, l) => s + (l.vencimento >= inicio && l.vencimento <= fim ? l.abertoCentavos : 0), 0);
 
   const metasDoMes = lancamentosDeMetas.filter((lancamento) => lancamento.vencimento >= inicio && lancamento.vencimento <= fim);
   return {

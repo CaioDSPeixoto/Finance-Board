@@ -932,6 +932,29 @@
       "Plano": {
         "type": "object",
         "properties": {
+          "compromissos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "data",
+                "valorCentavos"
+              ]
+            }
+          },
+          "despesasAnterioresCentavos": {
+            "type": "integer",
+            "nullable": true
+          },
           "livreCentavos": {
             "type": "integer"
           },
@@ -1136,6 +1159,9 @@
                   "type": "string",
                   "example": "2026-12"
                 },
+                "comprometidoCentavos": {
+                  "type": "integer"
+                },
                 "assinaturas": {
                   "type": "integer"
                 },
@@ -1164,6 +1190,7 @@
               },
               "required": [
                 "mes",
+                "comprometidoCentavos",
                 "assinaturas",
                 "entradas",
                 "despesas",
@@ -1226,6 +1253,8 @@
           }
         },
         "required": [
+          "compromissos",
+          "despesasAnterioresCentavos",
           "livreCentavos",
           "parcelasFuturasCentavos",
           "estimativas",
@@ -1413,6 +1442,12 @@
           "aReceberNosProximosDiasCentavos": {
             "type": "integer"
           },
+          "despesasVencidas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lancamento"
+            }
+          },
           "proximosVencimentos": {
             "type": "array",
             "items": {
@@ -1438,6 +1473,7 @@
           "vencidos",
           "aPagarNosProximosDiasCentavos",
           "aReceberNosProximosDiasCentavos",
+          "despesasVencidas",
           "proximosVencimentos",
           "faturasAPagar",
           "mes"

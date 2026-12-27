@@ -122,7 +122,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
 
   async function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    if (!podeSalvar) return;
+    if (!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo) return;
     setErro(null);
     try {
       if (noCartao) {
@@ -200,7 +200,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
       ? { rotulo: textos.folha.ontem, data: somarDias({ data: hoje, dias: -1 }) }
       : { rotulo: textos.folha.amanha, data: somarDias({ data: hoje, dias: 1 }) },
   ];
-  const rotuloDoSalvar = ocupado ? textos.geral.salvando : textos.geral.salvar;
+  const rotuloDoSalvar = ocupado ? textos.geral.salvando : noCartao ? textos.compra :
+    repeteTodoMes ? (tipo === "entrada" ? "Criar renda mensal" : "Criar gasto mensal") :
+    tipo === "entrada" ? (jaPago ? "Registrar recebimento" : "Salvar entrada a receber") :
+    jaPago ? "Registrar gasto pago" : "Salvar gasto a pagar";
 
   return (
     <dialog
@@ -390,9 +393,11 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
             {erro}
           </p>
         )}
+        {faltaNomeDoFixo && <p role="status" className={classes.textoSuave}>Dê um nome ao lançamento mensal.</p>}
+        {!podeSalvar && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
         <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={`${classes.botaoPrimario} h-14 text-base`}>
           <Icone nome="confirmar" />
-          {noCartao ? textos.compra : rotuloDoSalvar}
+          {rotuloDoSalvar}
         </button>
       </form>
     </dialog>

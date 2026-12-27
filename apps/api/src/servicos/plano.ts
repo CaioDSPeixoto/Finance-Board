@@ -83,6 +83,14 @@ export function montarPlano({ mes, contas, itens: existentes, faturas, limites, 
     folgas.set(m, (folgas.get(m) ?? 0) - f.totalCentavos + f.roladoCentavos);
   }
   const faltas = new Map(objetivos.map(g => [g.id, g.valorAlvoCentavos - (contas.find(c => c.id === g.contaId)?.saldoCentavos ?? 0)]));
+  // A mesma base do saldo projetado, sem deduzir duas vezes as parcelas da fatura.
+  const porDia = new Map<string, number>();
+  function comprometer(data: string, valor: number) {
+    if (valor > 0) porDia.set(data, (porDia.get(data) ?? 0) + valor);
+  }
+  for (const l of itens) if (l.tipo !== "entrada") comprometer(l.vencimento,l.abertoCentavos);
+  for (const f of faturas) comprometer(f.vencimento,f.abertoCentavos);
+  for (const a of previsoes) comprometer(a.vencimento,a.valorCentavos);
   const meses = Array.from({ length: 12 }, (_,i) => {
     const m = periodo(i);
     const inclui = (data: string) => data.startsWith(m) || (i === 0 && data < m);
@@ -117,6 +125,7 @@ export function montarPlano({ mes, contas, itens: existentes, faturas, limites, 
         folgaDoMesCentavos: folga, folgasAnterioresCentavos: anteriores });
       if (!sugestaoCentavos) continue;
       metas += sugestaoCentavos;
+      comprometer(obterIntervaloDoMes({ mes: m }).fim,sugestaoCentavos);
       faltas.set(g.id, falta - sugestaoCentavos);
       estimativas.push({ origem: "meta", referencia: g.id, titulo: ehPacoteLegado(g.nome) ? "Meta" : g.nome,
         tipo: "despesa", vencimento: obterIntervaloDoMes({ mes: m }).fim, valorCentavos: sugestaoCentavos });
@@ -125,7 +134,7 @@ export function montarPlano({ mes, contas, itens: existentes, faturas, limites, 
     saldo += receber - pagar - metas;
     const cartoes = totalFaturas(m);
     const despesas = custos(m) + cartoes + estimado;
-    return { mes: m, assinaturas: estimado, entradas, despesas, faturas: cartoes, metas, saldo,
+    return { mes: m, assinaturas: estimado, entradas, despesas, faturas: cartoes, metas, saldo, comprometidoCentavos: pagar + metas,
       variacao: despesas - custos(periodo(i-1)) - totalFaturas(periodo(i-1)) - previsto(periodo(i-1)),
       comprometimento: entradas ? Math.round(100 * despesas / entradas) : null };
   });
@@ -152,6 +161,11 @@ export function montarPlano({ mes, contas, itens: existentes, faturas, limites, 
     .map(p => ({ aberta: aberta(p.faturaId), fechamento: String(p.faturaId).slice(-7), cartaoId: p.cartaoId as string, compraId: p.compraId as string, titulo: ehPacoteLegado(p.titulo) ? null : p.titulo ?? null,
       vencimento: p.vencimento as string, numero: Number(p.parcelaNumero), total: Number(p.parcelaTotal), valorCentavos: Number(p.valorCentavos) }))
     .sort((a,b) => a.vencimento.localeCompare(b.vencimento));
-  const parcelasFuturasCentavos = parcelas.reduce((s,p) => s + (p.vencimento.slice(0,7) > mes ? p.valorCentavos : 0),0);
-  return { liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
+  const parcelasFuturasCentavos = parcelas.reduce((s,p) => s + (p.aberta !== false && p.vencimento.slice(0,7) > mes ? p.valorCentavos : 0),0);
+  const compromissos = Array.from(porDia, ([data, valorCentavos])=>({data, valorCentavos}))
+    .sort((a,b)=>a.data.localeCompare(b.data));
+  const anterior = periodo(-1);
+  const despesasAnterioresCentavos = itens.some(l=>!l.metaId && l.vencimento.startsWith(anterior)) ||
+    faturas.some(f=>f.vencimento.startsWith(anterior)) ? custos(anterior) + totalFaturas(anterior) : null;
+  return { compromissos, despesasAnterioresCentavos, liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
 }

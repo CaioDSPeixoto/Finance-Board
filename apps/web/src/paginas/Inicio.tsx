@@ -1,17 +1,18 @@
+import { DecisoesDoMes } from "../componentes/DecisoesDoMes";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Link } from "react-router";
-import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
+import { useCategorias, useResumo, type Resumo, type Categoria } from "../api/financeiro";
 import { useValoresOcultos, usePreferencias, useSalvarPreferencias } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { ValorProtegido } from "../componentes/ValorProtegido";
-import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo, Secao, type TomVisual } from "../componentes/Visual";
+import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, IconeEmCirculo, type TomVisual } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { formatarNomeDoMes } from "../utilidades/datas";
+import { formatarDataCurta, formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
@@ -35,72 +36,81 @@ export function Inicio() {
             !resumo.data.mes.entradasCentavos && !resumo.data.mes.saidasCentavos &&
             !resumo.data.proximosVencimentos.length && !resumo.data.faturasAPagar.length &&
             <PrimeirosPassos key={familia.id} inicio />}
-          <div className="grid gap-4 min-[1050px]:grid-cols-2">
-            <Link data-guia="saldo" to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
-              <span className="flex items-center justify-between gap-3">
-                <span className="flex items-center gap-2 text-sm font-medium text-texto-suave">
-                  <Icone nome="carteira" tamanho={18} />
-                  {textos.operacoes.livre}
-                </span>
-                <span className="flex items-center gap-1 text-sm font-medium text-destaque-claro">
-                  {textos.inicio.verContas}
-                  <Icone nome="seguir" tamanho={16} />
-                </span>
+          <section className={classes.cartaoDestaque+" grid gap-4 [overflow-wrap:anywhere]"}>
+            <Link data-guia="saldo" to="/contas" className="grid gap-1">
+              <span className="flex items-center justify-between gap-2 text-sm font-bold">
+                {textos.operacoes.livre}
+                <span className="flex items-center text-destaque-claro">{textos.inicio.verContas}<Icone nome="seguir" tamanho={16}/></span>
               </span>
-              <span className={`block ${classes.valorGrande} ${resumo.data.saldoDisponivelCentavos < 0 ? classes.valorDeFalta : ""}`}>
+              <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(resumo.data.saldoDisponivelCentavos<0?classes.valorDeFalta:"")}>
                 <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
-              </span>
-              <span className={classes.textoSuave}>{textos.operacoes.reservado} <ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></span>
-              <span className={classes.textoSuave}>{textos.contas.saldoTotal} <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></span>
-              <span className={`mt-auto flex items-center justify-between gap-3 border-t border-borda pt-3 ${classes.textoSuave}`}>
-                <span>{textos.inicio.saldoPrevisto}</span>
-                <span className={`whitespace-nowrap font-semibold tabular-nums ${resumo.data.mes.saldoPrevistoNoFimDoMesCentavos < 0 ? classes.valorDeFalta : "text-texto"}`}>
-                  <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
-                </span>
-              </span>
+              </strong>
             </Link>
-            <div className="empty:hidden min-[1050px]:order-last min-[1050px]:col-span-2"><DicaDaCaju resumo={resumo.data} /></div>
-            <ResumoDoMes mes={resumo.data.mes} />
-          </div>
-          <section aria-label={textos.inicio.indicadores} className="grid gap-1 rounded-2xl max-sm:border max-sm:border-borda max-sm:bg-superficie max-sm:p-3 sm:grid-cols-3 md:gap-3">
-            <Indicador
-              icone="alerta"
-              rotulo={textos.inicio.vencidos}
-              valor={formatarCentavos(resumo.data.vencidos.totalCentavos)}
-              detalhe={textos.inicio.quantidadeDeContas(resumo.data.vencidos.quantidade)}
-              tom={resumo.data.vencidos.quantidade > 0 ? "perigo" : "neutro"}
-            />
-            <Indicador icone="saida" rotulo={textos.inicio.aPagarEm7Dias} valor={formatarCentavos(resumo.data.aPagarNosProximosDiasCentavos)} tom="aviso" />
-            <Indicador icone="entrada" rotulo={textos.inicio.aReceberEm7Dias} valor={formatarCentavos(resumo.data.aReceberNosProximosDiasCentavos)} tom="sucesso" />
-          </section>
-          <div id="vencimentos" className="scroll-mt-20">
-          <Secao
-            titulo={textos.inicio.proximosVencimentos}
-            acao={
-              <Link to="/lancamentos" className={`${classes.linkDeAcao} -mt-3`}>
-                {textos.inicio.verTodos}
+            <div className="grid grid-cols-2 gap-3 border-t border-borda pt-3 text-sm">
+              <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
+                <strong><ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></strong>
               </Link>
-            }
-          >
-            {resumo.data.proximosVencimentos.length === 0 && resumo.data.faturasAPagar.length === 0 ? (
-              <EstadoVazio icone="confirmar" titulo={textos.inicio.nadaVencendo} texto={textos.inicio.nadaVencendoDetalhe} />
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {resumo.data.faturasAPagar.map((fatura) => (
-                  <LinhaDeFatura key={fatura.id} fatura={fatura} />
-                ))}
-                {resumo.data.proximosVencimentos.map((lancamento) => (
-                  <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
-                ))}
-              </ul>
-            )}
-          </Secao>
-          </div>
+              <Link to="/planejamento"><span className={"block "+classes.textoPequenoSuave}>Previsão no fim do mês</span>
+                <strong className={resumo.data.mes.saldoPrevistoNoFimDoMesCentavos<0 ? classes.valorDeFalta : ""}>
+                  <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
+                </strong>
+              </Link>
+            </div>
+            <p className={classes.textoPequenoSuave}>Total com reservas · <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></p>
+          </section>
+          <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
+          {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
+          {!ocultos && <DecisoesDoMes key={familia.id+resumo.data.hoje} resumo={resumo.data}/>}
+          <ResumoDoMes mes={resumo.data.mes}/>
+          <div className="empty:hidden"><DicaDaCaju resumo={resumo.data} /></div>
         </>
       )}
       <Link to="/planejamento" className={classes.botaoSecundario}><Icone nome="alta" />{textos.gestao.plano}</Link>
     </main>
   );
+}
+
+function Agenda({ resumo, categorias }: { resumo: Resumo; categorias: Categoria[] }) {
+  const itens = [
+    ...[...(resumo.despesasVencidas ?? []), ...resumo.proximosVencimentos].map(l=>({
+      data:l.vencimento, pagar:l.tipo==="despesa"?l.abertoCentavos:0,
+      linha:<LinhaDeLancamento key={l.id} lancamento={l} categorias={categorias}/>
+    })),
+    ...resumo.faturasAPagar.map(f=>({
+      data:f.vencimento, pagar:f.abertoCentavos,
+      linha:<LinhaDeFatura key={"f"+f.id} fatura={f}/>
+    })),
+  ].sort((a,b)=>a.data.localeCompare(b.data)||b.pagar-a.pagar);
+  const atrasos = itens.filter(i=>i.data<resumo.hoje);
+  const hoje = itens.filter(i=>i.data===resumo.hoje);
+  const depois = itens.filter(i=>i.data>resumo.hoje);
+  const pagarHoje = hoje.reduce((s,i)=>s+i.pagar,0);
+  const lista = (grupo:typeof itens) => <ul className="mt-2 grid gap-2">{grupo.map(i=>i.linha)}</ul>;
+  return <section id="vencimentos" className="grid scroll-mt-20 gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="text-lg font-extrabold">Hoje · {formatarDataCurta({data:resumo.hoje})}</h2>
+      <Link to="/lancamentos" className={classes.linkDeAcao}>Ver lançamentos <Icone nome="seguir" tamanho={16}/></Link>
+    </div>
+    {atrasos.length>0 && <details className="rounded-2xl border border-perigo/40 bg-perigo-fundo p-3">
+      <summary className="cursor-pointer font-bold text-perigo">Em atraso ({atrasos.length}) · <ValorProtegido>{formatarCentavos(resumo.vencidos.totalCentavos)}</ValorProtegido></summary>
+      {lista(atrasos)}
+    </details>}
+    {hoje.length ? <div>
+      <p className={classes.textoSuave}>A pagar hoje · <ValorProtegido>{formatarCentavos(pagarHoje)}</ValorProtegido></p>
+      {lista(hoje.slice(0,3))}
+      {hoje.length>3 && <details><summary className="mt-2 cursor-pointer py-2 text-sm font-bold text-destaque-claro">Ver mais {hoje.length-3} de hoje</summary>{lista(hoje.slice(3))}</details>}
+    </div> : <p className={classes.textoSuave}>Nenhum vencimento registrado para hoje.</p>}
+    <details className={classes.cartaoCompacto}>
+      <summary className="cursor-pointer text-sm font-bold">Hoje e próximos 7 dias
+        <span className="mt-2 grid grid-cols-2 gap-2 [overflow-wrap:anywhere]">
+          <span><span className={"block font-normal "+classes.textoPequenoSuave}>A pagar</span><ValorProtegido>{formatarCentavos(resumo.aPagarNosProximosDiasCentavos)}</ValorProtegido></span>
+          <span className="text-sucesso"><span className={"block font-normal "+classes.textoPequenoSuave}>A receber</span><ValorProtegido>{formatarCentavos(resumo.aReceberNosProximosDiasCentavos)}</ValorProtegido></span>
+        </span>
+      </summary>
+      <p className={"mt-3 "+classes.textoPequenoSuave}>{depois.length?"A partir de amanhã":"Sem outros vencimentos nos próximos sete dias."}</p>
+      {lista(depois)}
+    </details>
+  </section>;
 }
 
 function BotaoDeOcultarValores() {
@@ -196,18 +206,5 @@ function LinhaDoResumo({
         <span className={classes.textoPequenoSuave}><ValorProtegido>{detalhe}</ValorProtegido></span>
       </span>
     </span>
-  );
-}
-
-function Indicador({ icone, rotulo, valor, detalhe, tom }: { icone: NomeDoIcone; rotulo: string; valor: string; detalhe?: string; tom: TomVisual }) {
-  return (
-    <div className={`${classes.cartaoCompacto} max-sm:border-0 max-sm:p-0 max-sm:shadow-none max-sm:[&>span]:hidden flex min-w-0 items-center gap-3 sm:flex-col sm:items-start sm:gap-2 ${tom === "perigo" ? "border-perigo/50" : ""}`}>
-      <IconeEmCirculo icone={icone} tom={tom} tamanho="pequeno" />
-      <div className="flex min-w-0 flex-1 items-baseline justify-between gap-2 sm:flex-col sm:items-start sm:gap-1">
-        <p className="text-sm leading-tight text-texto-suave sm:text-xs">{rotulo}</p>
-        <p className="min-w-0 break-words text-right font-bold tabular-nums sm:text-left"><ValorProtegido>{valor}</ValorProtegido></p>
-        {detalhe && <p className={`${classes.textoPequenoSuave} hidden sm:block`}>{detalhe}</p>}
-      </div>
-    </div>
   );
 }

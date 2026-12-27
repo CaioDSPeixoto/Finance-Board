@@ -4,11 +4,7 @@ A barra principal mantém Início, Lançamentos, Planejar e Menu. Os três prime
 
 ## Como começar
 
-1. Conferir a conta padrão ou criar uma conta com o saldo inicial.
-2. Registrar o próximo movimento sem repetir valores já incluídos no saldo. Quem não pode lançar recebe um link para consulta.
-3. Abrir Planejar e revisar a previsão mensal.
-
-O Início usa o resumo já carregado como sinal de pouco movimento. Os passos aparecem com valores visíveis, apenas a conta padrão, sem entradas ou saídas no mês e sem próximos vencimentos nem faturas a pagar. Isso pode incluir uma família antiga em mês vazio. A dispensa é local por usuário e família. O Menu sempre permite rever as instruções. O Guia da Caju oferece um passeio separado.
+Ao criar uma família, a Caju oferece até sete etapas opcionais de configuração. Comece pelo saldo atual, depois renda, despesas mensais, cartões, faturas abertas, parcelas e metas. Evite repetir valores já incluídos no saldo. O Menu permite retomar pelo botão Configurar com a Caju. O Guia da Caju continua como passeio separado. Veja [fase 7](fase-7.md).
 
 ## Critérios do Menu
 

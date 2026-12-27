@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Auditoria } from "../componentes/Auditoria";
 import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
@@ -21,21 +21,25 @@ export function Lancamentos() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
-  const [parametros] = useSearchParams();
+  const [parametros, atualizar] = useSearchParams();
   const mesDoEndereco = parametros.get("mes");
   const mesValidoDoEndereco = mesDoEndereco && PADRAO_DE_MES.test(mesDoEndereco) ? mesDoEndereco : null;
-  const [mes, setMes] = useState(mesValidoDoEndereco ?? mesAtual);
-  useEffect(() => {
-    if (mesValidoDoEndereco) setMes(mesValidoDoEndereco);
-  }, [mesValidoDoEndereco]);
+  const mes = mesValidoDoEndereco ?? mesAtual;
+  const tipo = ["entrada","despesa","fatura"].find(t=>t===parametros.get("tipo")) ?? "";
+  const situacao = ["aberto","quitado"].find(t=>t===parametros.get("situacao")) ?? "";
+  function filtrar(campos: Record<string, string>) {
+    const novos = new URLSearchParams(parametros);
+    for (const [campo,valor] of Object.entries(campos)) {
+      if (valor) novos.set(campo,valor);
+      else novos.delete(campo);
+    }
+    atualizar(novos, {replace:true});
+  }
+  const setMes = (mes: string) => filtrar({mes});
   const lancamentos = useLancamentos({ familiaId: familia.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
   const [busca, pesquisar] = useState("");
-  const tipoDoEndereco = parametros.get("tipo") === "fatura" ? "fatura" : "";
-  const [tipo, mudarTipo] = useState(tipoDoEndereco);
-  useEffect(() => mudarTipo(tipoDoEndereco), [tipoDoEndereco]);
-  const [situacao, mudarSituacao] = useState("");
   const termo = normalizar(busca);
   const filtrando = Boolean(termo || tipo || situacao);
   const aceita = (quitado: boolean) => !situacao || quitado === (situacao === "quitado");
@@ -44,8 +48,8 @@ export function Lancamentos() {
     (!tipo || l.tipo === tipo) && aceita(l.quitado) &&
     normalizar([l.titulo, l.observacao, nomes.get(l.categoriaId ?? "")].join(" ")).includes(termo));
   const contasDoCartao = (faturas.data ?? []).filter(f =>
-    (!tipo || tipo === "fatura") && aceita(f.situacao === "paga") &&
-    normalizar(textos.cartoes.faturaDe(f.cartaoNome)).includes(termo));
+    (!tipo || tipo === "fatura") && aceita(f.abertoCentavos <= 0) &&
+    normalizar(textos.cartoes.faturaDe(f.cartaoNome) + " cartao").includes(termo));
   const total = filtrados.length + contasDoCartao.length;
   const emAberto = filtrados.filter((lancamento) => !lancamento.quitado);
   const quitados = filtrados.filter((lancamento) => lancamento.quitado);
@@ -71,20 +75,20 @@ export function Lancamentos() {
         </div>
       </header>
       <div className="grid gap-2 grid-cols-2">
-        <input type="search" className={classes.campo + " col-span-2"} aria-label={textos.operacoes.pesquisar} placeholder="Buscar no mês" value={busca} onChange={e => pesquisar(e.target.value)} />
-        <select className={classes.selecao} aria-label="Tipo" value={tipo} onChange={e => mudarTipo(e.target.value)}>
-          <option value="">Tipo</option><option value="despesa">{textos.geral.gasto}</option><option value="entrada">{textos.geral.entrada}</option>
+        <input type="search" className={classes.campo + " col-span-2"} aria-label={textos.operacoes.pesquisar} placeholder="Descrição, categoria ou cartão" value={busca} onChange={e => pesquisar(e.target.value)} />
+        <select className={classes.selecao} aria-label="Tipo" value={tipo} onChange={e => filtrar({tipo:e.target.value})}>
+          <option value="">Todos os tipos</option><option value="despesa">{textos.geral.gasto}</option><option value="entrada">{textos.geral.entrada}</option>
           <option value="fatura">{textos.lancamentos.faturas}</option>
         </select>
-        <select className={classes.selecao} aria-label="Situação" value={situacao} onChange={e => mudarSituacao(e.target.value)}>
-          <option value="">Situação</option>
+        <select className={classes.selecao} aria-label="Situação" value={situacao} onChange={e => filtrar({situacao:e.target.value})}>
+          <option value="">Todas</option>
           <option value="aberto">Em aberto</option>
           <option value="quitado">Quitados</option>
         </select>
         {filtrando && <div className="col-span-2 flex items-center justify-between gap-2 text-sm">
           <span role="status">{lancamentos.isSuccess && faturas.isSuccess && (!termo || categorias.isSuccess) &&
             (total === 0 ? "Nenhum resultado" : total === 1 ? "1 resultado" : total + " resultados")}</span>
-          <button type="button" className={classes.linkDeAcao} onClick={() => { pesquisar(""); mudarTipo(""); mudarSituacao(""); }}>Limpar filtros</button>
+          <button type="button" className={classes.linkDeAcao} onClick={() => { pesquisar(""); filtrar({tipo:"",situacao:""}); }}>Limpar filtros</button>
         </div>}
       </div>
       {faturas.isPending && <EsqueletoDeLista linhas={1} />}
@@ -99,7 +103,6 @@ export function Lancamentos() {
           </ul>
         </Secao>
       )}
-      <Auditoria key={familia.id} />
       {lancamentos.isPending && <EsqueletoDeLista linhas={4} />}
       {lancamentos.isError && (
         <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(lancamentos.error.message)} aoTentarDeNovo={() => void lancamentos.refetch()} />
@@ -130,6 +133,7 @@ export function Lancamentos() {
           </Secao>}
         </>
       )}
+      <Auditoria key={familia.id} />
     </main>
   );
 }

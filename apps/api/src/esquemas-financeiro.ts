@@ -516,6 +516,7 @@ export const esquemaResumo = z
     vencidos: z.object({ quantidade: z.number().int(), totalCentavos: z.number().int() }),
     aPagarNosProximosDiasCentavos: z.number().int(),
     aReceberNosProximosDiasCentavos: z.number().int(),
+    despesasVencidas: z.array(esquemaLancamento),
     proximosVencimentos: z.array(esquemaLancamento),
     faturasAPagar: z.array(esquemaFatura),
     mes: esquemaResumoDoMes,
@@ -548,13 +549,15 @@ export const esquemaExtrato = z.array(z.object({ id: z.string(), data: z.string(
 export const esquemaLixeira = z.array(z.object({ id: z.string(), titulo: z.string(), vencimento: esquemaData, valorCentavos: z.number().int() })).openapi("Lixeira");
 
 export const esquemaPlano = z.object({
+  compromissos: z.array(z.object({ data: esquemaData, valorCentavos: z.number().int() })),
+  despesasAnterioresCentavos: z.number().int().nullable(),
   livreCentavos: z.number().int(), parcelasFuturasCentavos: z.number().int(),
   estimativas: z.array(z.object({ origem: z.string(), referencia: z.string(), titulo: z.string(), tipo: z.string(), vencimento: esquemaData, valorCentavos: z.number().int() })),
   previsoes: z.array(z.object({ fechamento: esquemaMes, assinaturaId: z.string(), cartaoId: z.string(), data: esquemaData, vencimento: esquemaData, valorCentavos: z.number().int() })),
   assinaturas: z.array(z.object({ pausada: z.boolean(), id: z.string(), cartaoId: z.string(), titulo: z.string(), categoriaId: z.string(), valorCentavos: z.number().int(), proxima: esquemaData })),
   liberacoes: z.array(z.object({ cartaoId: z.string(), fechamento: esquemaMes, vencimento: esquemaData, valorCentavos: z.number().int() })),
   parcelas: z.array(z.object({ aberta: z.boolean().nullable(), fechamento: esquemaMes, cartaoId: z.string(), compraId: z.string(), titulo: z.string().nullable(), vencimento: esquemaData, numero: z.number(), total: z.number(), valorCentavos: z.number() })),
-  meses: z.array(z.object({ mes: esquemaMes, assinaturas: z.number().int(), entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
+  meses: z.array(z.object({ mes: esquemaMes, comprometidoCentavos: z.number().int(), assinaturas: z.number().int(), entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
   aumentos: z.array(z.object({ nome: z.string(), aumento: z.number().int() })),
   tetos: z.array(z.object({ nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
 }).openapi("Plano");

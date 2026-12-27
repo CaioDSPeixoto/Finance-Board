@@ -6799,6 +6799,12 @@ export interface components {
             };
         };
         Plano: {
+            compromissos: {
+                /** @example 2026-12-31 */
+                data: string;
+                valorCentavos: number;
+            }[];
+            despesasAnterioresCentavos: number | null;
             livreCentavos: number;
             parcelasFuturasCentavos: number;
             estimativas: {
@@ -6855,6 +6861,7 @@ export interface components {
             meses: {
                 /** @example 2026-12 */
                 mes: string;
+                comprometidoCentavos: number;
                 assinaturas: number;
                 entradas: number;
                 despesas: number;
@@ -6919,6 +6926,7 @@ export interface components {
             };
             aPagarNosProximosDiasCentavos: number;
             aReceberNosProximosDiasCentavos: number;
+            despesasVencidas: components["schemas"]["Lancamento"][];
             proximosVencimentos: components["schemas"]["Lancamento"][];
             faturasAPagar: components["schemas"]["Fatura"][];
             mes: components["schemas"]["ResumoDoMes"];

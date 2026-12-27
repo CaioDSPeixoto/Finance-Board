@@ -47,7 +47,8 @@ export function useCriarFamilia() {
   const clienteDeConsultas = useQueryClient();
   return useMutation({
     mutationFn: (dados: DadosDaFamilia) => chamarApi<Familia>({ caminho: "/api/familias", metodo: "POST", corpo: dados }),
-    onSuccess: () => {
+    onSuccess: criada => {
+      clienteDeConsultas.setQueryData<Familia[]>(["familias"], anteriores => [...(anteriores ?? []).filter(f=>f.id!==criada.id), criada]);
       void clienteDeConsultas.invalidateQueries({ queryKey: ["familias"] });
     },
   });

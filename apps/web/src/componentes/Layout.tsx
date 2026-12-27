@@ -18,7 +18,7 @@ import { ValorProtegido } from "./ValorProtegido";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
 const DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS = 1300;
-const ROTAS_DO_MENU = ["/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
+const ROTAS_DO_MENU = ["/comecar", "/financas", "/conquistas", "/importar", "/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
 const ITENS_DA_NAVEGACAO = [
   { para: "/", icone: "inicio", chaveDoRotulo: "inicio", exato: true, rotasQueAtivam: [] },
   { para: "/lancamentos", icone: "lancamentos", chaveDoRotulo: "lancamentos", exato: false, rotasQueAtivam: [] },
@@ -26,7 +26,7 @@ const ITENS_DA_NAVEGACAO = [
   { para: "/menu", icone: "menu", chaveDoRotulo: "menu", exato: false, rotasQueAtivam: ROTAS_DO_MENU },
 ] as const satisfies readonly { para: string; icone: NomeDoIcone; chaveDoRotulo: "inicio" | "lancamentos" | "planejamento" | "menu"; exato: boolean; rotasQueAtivam: readonly string[] }[];
 
-export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string) => void }) {
+export function Layout({ familia, escolherFamilia }: { familia: Familia; escolherFamilia: (familiaId: string, destino?: "/comecar") => void }) {
   const textos = useTextos();
   const modoCaju = useFrequenciaDaCaju();
   const privado = useValoresOcultos();
@@ -123,7 +123,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </div>
           </div>
           <div id="espaco-dica-caju" className="flow-root scroll-mt-14 empty:hidden" />
-          {usuario.data && usuario.data.responsavelDaRecuperacao === null && (
+          {pathname !== "/comecar" && usuario.data && usuario.data.responsavelDaRecuperacao === null && (
             <Link to="/configuracoes" className={`mx-4 mt-3 flex items-center gap-2 md:mx-8 ${classes.alertaDeAtencao}`}>
               <Icone nome="alerta" tamanho={18} />
               <span className="flex-1">{textos.recuperacao.lembrete}</span>
@@ -131,7 +131,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </Link>
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
-            {pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
+            {pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             <Outlet />
           </div>
         </div>

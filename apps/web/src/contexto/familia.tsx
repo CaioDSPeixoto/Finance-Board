@@ -7,7 +7,7 @@ type ContextoDaFamilia = {
   familia: Familia;
   abrirLancamento: () => void;
   mostrarAviso: (aviso: Aviso) => void;
-  escolherFamilia: (familiaId: string) => void;
+  escolherFamilia: (familiaId: string, destino?: "/comecar") => void;
 };
 
 const Contexto = createContext<ContextoDaFamilia | null>(null);

@@ -23,7 +23,7 @@ export function Familia() {
     return (
       <CriarFamilia
         aoCriar={(criada) => {
-          escolherFamilia(criada.id);
+          escolherFamilia(criada.id, "/comecar");
           setCriandoNova(false);
           mostrarAviso({ texto: textos.familia.familiaCriada(criada.nome) });
         }}

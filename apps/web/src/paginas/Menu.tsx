@@ -51,6 +51,7 @@ export function Menu() {
   ];
   if (usuario.data?.podeConvidar) ajustes.push({ para:"/convidar", icone:"convite", titulo:textos.convidarPessoas.titulo, descricao:textos.convidarPessoas.descricaoNoMenu });
   const atalhos: Item[] = [
+    { para:"/comecar", icone:"ideia", titulo:"Configuração guiada", descricao:"Organize sua família com a Caju.", termos:"cadastro inicial começar" },
     { para:"/", icone:"inicio", titulo:"Início", descricao:"Confira o saldo e os próximos vencimentos.", termos:"vencidos resumo" },
     { para:"/lancamentos", icone:"lancamentos", titulo:"Lançamentos", descricao:"Veja entradas, gastos e pagamentos do mês.", termos:"ver pagar receber lixeira histórico despesas" },
     { para:"/planejamento", icone:"calendario", titulo:"Planejar", descricao:"Veja parcelas e saldos previstos para os próximos meses.", termos:"calendário ver parcelas futuro planejamento" },

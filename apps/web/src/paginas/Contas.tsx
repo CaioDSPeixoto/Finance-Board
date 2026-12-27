@@ -155,7 +155,7 @@ function LinhaDaConta({ conta, contas, podeEscrever }: { conta: Conta; contas: C
   );
 }
 
-function FormularioDeConta({ aoTerminar }: { aoTerminar: () => void }) {
+export function FormularioDeConta({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const criarConta = useCriarConta({ familiaId: familia.id });
@@ -165,7 +165,7 @@ function FormularioDeConta({ aoTerminar }: { aoTerminar: () => void }) {
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criarConta.mutate({ nome: nome.trim(), tipo, saldoInicialCentavos }, { onSuccess: aoTerminar });
+    criarConta.mutate({ nome: nome.trim(), tipo, saldoInicialCentavos }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (

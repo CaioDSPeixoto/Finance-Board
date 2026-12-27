@@ -358,6 +358,30 @@ const atualizado = (await chamar("/cartoes")).cartoes.find(c=>c.id===inicial.id)
 if (prazoMes===vencimentoFuturo || noMes.length!==1 || noMes[0].abertoCentavos!==18500 ||
     atualizado.limiteJaUsadoCentavos!==0 || atualizado.usadoCentavos!==18500)
   throw Error("Divergência de vencimento ou limite na fatura existente");
+// Janela completa, inclusive o nono item e uma despesa vencida parcialmente paga.
+const { somarDias } = await import("../src/dominio/datas.ts");
+const ontemLocal = somarDias({data,dias:-1});
+const atrasoLocal = await chamar("/lancamentos",{titulo:"Atraso",tipo:"despesa",valorCentavos:1500,vencimento:ontemLocal});
+await chamar("/lancamentos/"+atrasoLocal.id+"/pagamentos",{valorCentavos:500,data,contaId:conta.id});
+const idsHoje = [];
+for (let i=0;i<9;i++) {
+  const item = await chamar("/lancamentos",{titulo:"Hoje "+i,tipo:"despesa",valorCentavos:100,vencimento:data});
+  idsHoje.push(item.id);
+}
+const janelaLocal = await chamar("/resumo");
+if (!idsHoje.every(id=>janelaLocal.proximosVencimentos.some(l=>l.id===id)) ||
+    !janelaLocal.despesasVencidas.some(l=>l.id===atrasoLocal.id && l.abertoCentavos===1000))
+  throw Error("Janela incompleta ou atraso com saldo incorreto");
+const planoLocal = await chamar("/plano");
+if (janelaLocal.mes.saldoPrevistoNoFimDoMesCentavos !== planoLocal.meses[0].saldo)
+  throw Error("Projeção divergente após pagamentos");
+const pendenteMes = planoLocal.compromissos.filter(i=>i.data.slice(0,7)<=mes).reduce((s,i)=>s+i.valorCentavos,0);
+if (pendenteMes!==planoLocal.meses[0].comprometidoCentavos ||
+    janelaLocal.saldoDisponivelCentavos-pendenteMes!==planoLocal.livreCentavos ||
+    planoLocal.meses.slice(1).some(m=>m.comprometidoCentavos!==planoLocal.compromissos
+      .filter(i=>i.data.startsWith(m.mes)).reduce((s,i)=>s+i.valorCentavos,0)))
+  throw Error("Compromissos diários e mensais divergentes");
+console.log("7.1: vencimentos, baixa parcial e projeção conferidos");
 base = "/api";
 await chamar("/eu/recuperacao",{senhaAtual:senha,nome:nomeDoResponsavel,responsavel:"mae"});
 await chamar("/auth/solicitar-recuperacao",{email});
