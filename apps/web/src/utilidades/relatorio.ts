@@ -6,7 +6,7 @@ export type Tabela = { titulo: string; linhas: (string | number)[][] };
 // Campos livres são sempre texto literal, inclusive quando começam com "=".
 function escapar(texto: string) {
   return texto.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"")
-    .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    .replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
 }
 export function planilha(tabelas: Tabela[]) {
   const folhas = tabelas.map(({titulo,linhas})=>{
@@ -24,7 +24,9 @@ export function baixarExcel(tabelas: Tabela[], periodo: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([planilha(tabelas)],{type:"application/vnd.ms-excel"}));
   link.download = "finance-board-"+periodo+".xml";
+  document.body.append(link);
   link.click();
+  link.remove();
   window.setTimeout(()=>URL.revokeObjectURL(link.href),60000);
 }
 
@@ -37,8 +39,10 @@ export function imprimir(tabelas: Tabela[], periodo: string) {
   for (const {titulo, linhas} of tabelas) {
     const tabela = document.createElement("table");
     tabela.createCaption().textContent = titulo;
-    for (const linha of linhas) {
-      const tr = tabela.insertRow();
+    const topo = tabela.createTHead();
+    const corpo = tabela.createTBody();
+    for (const [i, linha] of linhas.entries()) {
+      const tr = (i === 0 ? topo : corpo).insertRow();
       for (const campo of linha) tr.insertCell().textContent = typeof campo==="number" ? formatarCentavos(campo) : campo;
     }
     papel.append(tabela);

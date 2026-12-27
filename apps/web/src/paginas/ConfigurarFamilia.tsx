@@ -205,6 +205,7 @@ const gruposDeAcesso: { nome: string; itens: Permissao[] }[] = [
   { nome: "Contas fixas", itens: ["fixos", "editarFixos"] },
   { nome: "Cartões e faturas", itens: ["cartoes", "editarCartoes", "comprar", "conferir", "faturas", "estornarFatura", "tetos"] },
   { nome: "Metas", itens: ["metas", "editarMetas", "resgatar"] },
+  ...(import.meta.env.VITE_CAJU_IA === "sim" ? [{ nome: "Assistente da Caju", itens: ["ia"] as Permissao[] }] : []),
   { nome: "Exportação", itens: ["exportar"] },
 ];
 const todas = gruposDeAcesso.flatMap(grupo => grupo.itens);
@@ -241,6 +242,7 @@ function Permissoes({ valores, mudar }: { valores: Permissao[]; mudar: (p: Permi
       </div>
       <p role="status" className={classes.textoPequenoSuave}>
         {valores.length} de {todas.length} permissões
+        {valores.includes("ia") && " · Inclui acesso à IA"}
         {valores.includes("exportar") && " · Inclui exportação de dados"}
       </p>
       {!leitura && valores.length <= 5 && <p className={classes.ajudaDoCampo}>{valores.map(p => permissoes[p]).join(" · ")}</p>}

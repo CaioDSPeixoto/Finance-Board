@@ -496,6 +496,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Disponibilidade de push */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EstadoPush"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        endpoint: string;
+                        /** @enum {string} */
+                        acao: "consultar" | "ativar" | "desativar";
+                        preferencias?: {
+                            contas: boolean;
+                            faturas: boolean;
+                            antecedencia: 0 | 1 | 3;
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description Preferências deste dispositivo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EstadoPush"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/operacoes": {
         parameters: {
             query?: never;
@@ -748,6 +919,287 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/ia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Assistente da Caju */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EstadoIA"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "idempotency-key": string;
+                };
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        pergunta: string;
+                        /** @enum {boolean} */
+                        consentimento: true;
+                        /** @enum {string} */
+                        versao: "resumo-v1";
+                        provedor: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Assistente da Caju */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EstadoIA"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Assistente da Caju */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EstadoIA"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -6179,7 +6631,7 @@ export interface components {
             nome: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
-            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
             fuso: string;
             otimizarFaturas?: boolean;
             /** @description A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados */
@@ -6204,6 +6656,16 @@ export interface components {
             codigoDoEmail: string;
             nomeDoResponsavel: string;
             novaSenha: string;
+        };
+        EstadoPush: {
+            disponivel: boolean;
+            chave: string;
+            permitido: boolean;
+            preferencias: {
+                contas: boolean;
+                faturas: boolean;
+                antecedencia: 0 | 1 | 3;
+            } | null;
         };
         Operacao: {
             /** @enum {string} */
@@ -6294,6 +6756,28 @@ export interface components {
             vencimento: string;
             valorCentavos: number;
         }[];
+        EstadoIA: {
+            ativo: boolean;
+            provedor: string;
+            mes: string;
+            limite: number;
+            tetoMicrosUSD: number;
+            usadas: number;
+            tokens: number;
+            custoMicrosUSD: number;
+            reservadoMicrosUSD: number;
+            historico: {
+                texto: string;
+                /** @enum {string} */
+                destino?: "orcamento" | "plano" | "radar";
+                tokens: number;
+                custoMicrosUSD: number;
+                pergunta: string;
+                data: string;
+                provedor: string;
+                versao: string;
+            }[];
+        };
         Analise: {
             ateHoje: {
                 [key: string]: number;
@@ -6574,14 +7058,14 @@ export interface components {
             email: string;
             /** @enum {string} */
             papel: "dono" | "editor" | "leitor";
-            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
             recebeNotificacoes: boolean;
             ehVoce: boolean;
         };
         DadosDoPapel: {
             /** @enum {string} */
             papel: "editor" | "leitor";
-            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
         };
         DadosDasNotificacoesDoMembro: {
             recebeNotificacoes: boolean;
@@ -6590,14 +7074,14 @@ export interface components {
             codigo: string;
             /** @enum {string} */
             papel: "editor" | "leitor";
-            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
             recebeNotificacoes: boolean;
             expiraEm: string;
         };
         DadosDoConviteDaFamilia: {
             /** @enum {string} */
             papel: "editor" | "leitor";
-            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar")[];
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
             recebeNotificacoes: boolean;
         };
         ListaDeConvites: {
@@ -6630,6 +7114,7 @@ export interface components {
             observacao?: string | null;
         };
         DadosDoPagamento: {
+            revisao?: string;
             /** @description Se omitido, paga o que falta */
             valorCentavos?: number;
             /** @description Valor real de uma conta com valor estimado; corrige o valor antes de pagar */

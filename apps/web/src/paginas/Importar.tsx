@@ -1,0 +1,185 @@
+import { conciliar } from "../utilidades/conciliacao";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { pode, useLancamentos, useContas, usePainel } from "../api/financeiro";
+import { chamarApi } from "../api/cliente";
+import { useValoresOcultos } from "../api/usuario";
+import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { obterHojeNoFuso } from "../utilidades/datas";
+import { formatarCentavos } from "../utilidades/dinheiro";
+import { lerExtrato, dadosMovimento, type Movimento } from "../utilidades/importarExtrato";
+
+type Linha = Movimento & { chave:string };
+export function Importar() {
+  const {familia} = useFamiliaAtual();
+  const privado = useValoresOcultos();
+  if (!pode(familia,"lancar") || !pode(familia,"pagar")) return <p>É preciso poder lançar e pagar.</p>;
+  if (privado) return <p>Mostre os valores para conferir o extrato.</p>;
+  return <Arquivo key={familia.id} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
+}
+
+function Arquivo({familiaId,hoje}:{familiaId:string;hoje:string}) {
+  const contas = useContas({familiaId});
+  const [csv,editar] = useState("");
+  const [arquivo,identificar] = useState("");
+  const [conta,escolher] = useState("");
+  const [linhas,carregar] = useState<Linha[]>([]);
+  const [erro,avisar] = useState("");
+  const [ocupado,bloquear] = useState(false);
+  const [mes,mudar] = useState("");
+  const [feitos,registrar] = useState<string[]>([]);
+  const meses = [...new Set(linhas.map(l=>l.data.slice(0,7)))].sort();
+  const banco = contas.data?.find(c=>c.id===conta);
+  async function abrir(f:File) {
+    bloquear(true);
+    carregar([]);
+    avisar("");
+    registrar([]);
+    try {
+      if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
+      const bytes = await f.arrayBuffer();
+      let texto:string;
+      try { texto = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
+      catch { texto = new TextDecoder("windows-1252").decode(bytes); }
+      const itens = lerExtrato(texto,/\.ofx$/i.test(f.name)?"ofx":"csv");
+      identificar(f.name);
+      editar("");
+      carregar(itens.map(m=>({...m,chave:crypto.randomUUID()})));
+      mudar(itens[0]!.data.slice(0,7));
+    } catch(e) { avisar((e as Error).message); }
+    finally { bloquear(false); }
+  }
+  return <main className={classes.pagina}>
+    <h1 className={classes.tituloDaPagina}>Importar extrato</h1>
+    <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
+      <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
+        <option value="">Escolha sua conta</option>
+        {contas.data?.filter(c=>c.tipo!=="reserva").map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
+      </select></label>
+      {contas.error && <button onClick={()=>void contas.refetch()}>Tentar carregar contas novamente</button>}
+      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" accept=".csv,.ofx" disabled={!banco}
+        onChange={e=>{const arquivo=e.target.files?.[0]; e.target.value=""; if(arquivo)void abrir(arquivo)}}/></label>
+      {banco && <details className="text-sm">
+        <summary className="cursor-pointer py-1">Colar CSV</summary>
+        <label>Dados com cabeçalho<textarea className={classes.campo+" min-h-28"} value={csv}
+          placeholder="Data;Descrição;Valor" maxLength={1048576} onChange={e=>editar(e.target.value)}/></label>
+        <button type="button" className={classes.botaoSecundario} disabled={!csv.trim()}
+          onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");void abrir(new File([csv],"Dados colados.csv"))}}>Revisar CSV</button>
+      </details>}
+      {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} movimentos</p>}
+      <details className="text-sm"><summary>Como preparar o arquivo?</summary>
+        <p>OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas. Até 500 movimentos e 1 MB.</p>
+        <pre className="whitespace-pre-wrap">{"Data;Descrição;Valor\n10/01/2026;Mercado;-32,90"}</pre>
+        <p>O arquivo fica no aparelho. Somente os movimentos confirmados são enviados.</p>
+      </details>
+      {meses.length>1 && <label>Mês para revisar<select className={classes.selecao} value={mes} onChange={e=>mudar(e.target.value)}>
+        {meses.map(m=><option key={m}>{m}</option>)}
+      </select></label>}
+    </fieldset>
+    {erro && <p role="alert">{erro}</p>}
+    {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
+    {linhas.length>0 && banco && <Revisao key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
+      mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}
+      concluir={chave=>registrar(v=>[...v,chave])} ocupado={ocupado} bloquear={bloquear}/>}
+  </main>;
+}
+
+function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,bloquear}:{
+  familiaId:string;contaId:string;nome:string;mes:string;hoje:string;itens:Linha[];feitos:string[];
+  concluir:(chave:string)=>void;ocupado:boolean;bloquear:(b:boolean)=>void;
+}) {
+  const consulta = usePainel(familiaId,"extrato",true,contaId,mes);
+  const lista = useLancamentos({familiaId,mes});
+  const cache = useQueryClient();
+  type Acao = { id:string; revisao?:string; aviso:string };
+  const [selecao,marcar] = useState<Record<string,Acao>>({});
+  const [erro,avisar] = useState("");
+  const [aceite,aceitar] = useState(false);
+  const montado = useRef(true);
+  useEffect(()=>{montado.current=true;return ()=>{montado.current=false}},[]);
+  if (consulta.error || lista.error) return <button className={classes.botaoSecundario}
+    onClick={()=>void Promise.all([consulta.refetch(),lista.refetch()])}>Falha ao conferir. Tentar novamente</button>;
+  if (!consulta.data || !lista.data) return <p role="status">Conferindo movimentos…</p>;
+  const sugestoes = conciliar(itens,contaId,lista.data,consulta.data,hoje);
+  const linhas = itens.map((m,i)=>({...sugestoes[i]!,m,feito:feitos.includes(m.chave),acao:selecao[m.chave]}));
+  const escolhidos = linhas.filter(l=>l.acao && !l.feito);
+  const ids = escolhidos.flatMap(l=>l.acao?.id ? [l.acao.id] : []);
+  const conflito = new Set(ids).size!==ids.length || escolhidos.some(l=>
+    l.aviso!==l.acao?.aviso || (l.acao?.id && !l.opcoes.some(o=>o.id===l.acao?.id && o.revisao===l.acao.revisao)));
+  const total = escolhidos.reduce((s,l)=>s+l.m.valor,0);
+  function selecionar(proxima:Record<string,Acao>) {
+    marcar(proxima);
+    aceitar(false);
+    avisar("");
+  }
+  function automatico() {
+    const escolhas:Record<string,Acao> = {};
+    for (const {m,feito,aviso,opcoes,exato} of linhas) {
+      if (feito || aviso || (opcoes.length && !exato)) continue;
+      escolhas[m.chave] = {id:exato?.id??"",revisao:exato?.revisao,aviso};
+    }
+    selecionar(escolhas);
+    if (!Object.keys(escolhas).length) avisar("Nenhuma linha sem alertas. Revise as opções individualmente.");
+  }
+  async function importar() {
+    if (ocupado || conflito || !aceite || !escolhidos.length) return;
+    bloquear(true);
+    aceitar(false);
+    avisar("");
+    try {
+      for (const {m,acao} of escolhidos) {
+        if (!montado.current || !acao) break;
+        const raiz = "/api/familias/"+familiaId+"/lancamentos";
+        await chamarApi({caminho:acao.id ? raiz+"/"+acao.id+"/pagamentos" : raiz,metodo:"POST",
+          chaveDeIdempotencia:m.chave,corpo:acao.id ? {data:m.data,valorCentavos:Math.abs(m.valor),contaId,
+            revisao:acao.revisao} : dadosMovimento(m,contaId)});
+        concluir(m.chave);
+      }
+    } catch(e) { avisar("Importação interrompida. Confira os pendentes. "+(e as Error).message); }
+    finally {
+      marcar({});
+      bloquear(false);
+      void cache.invalidateQueries({queryKey:["familia",familiaId]});
+    }
+  }
+  return <section className={classes.cartao+" grid min-w-0 gap-3 text-sm"}>
+    <h2 className={classes.tituloDaSecao}>Conferir e conciliar · {mes.split("-").reverse().join("/")}</h2>
+    <p>Confira as sugestões antes de confirmar. Faturas e transferências têm telas próprias.</p>
+    <fieldset disabled={ocupado} className="grid min-w-0 gap-3">
+      <button className={classes.botaoSecundario} onClick={()=>escolhidos.length?selecionar({}):automatico()}>
+        {escolhidos.length?"Limpar seleção":"Selecionar sem alertas"}</button>
+      <div className="max-h-[50vh] overflow-auto">
+        {linhas.map(({m,aviso,opcoes,exato,feito,acao})=><div key={m.chave} className="grid min-w-0 gap-1 py-3 border-b border-borda">
+          <div className="flex flex-wrap justify-between gap-1">
+            <strong className="min-w-0 break-words">{m.titulo}</strong>
+            <strong className={m.valor<0?"text-perigo":"text-sucesso"}>{formatarCentavos(m.valor)}</strong>
+          </div>
+          <p>{m.data.split("-").reverse().join("/")} · {feito?"Processado":aviso || (exato?"Correspondência exata":opcoes.length?"Escolha o lançamento":"Novo movimento")}</p>
+          {!feito && m.data<=hoje && <select aria-label={"Destino de "+m.titulo} className={classes.selecao+" w-full min-w-0 max-w-full"}
+            value={acao ? acao.id ? "id:"+acao.id : "novo" : ""}
+            onChange={e=>{
+              const valor = e.target.value;
+              const proxima = {...selecao};
+              const alvo = opcoes.find(o=>"id:"+o.id===valor);
+              if (!valor) delete proxima[m.chave];
+              else proxima[m.chave]={id:alvo?.id??"",revisao:alvo?.revisao,aviso};
+              selecionar(proxima);
+            }}>
+            <option value="">Ignorar</option>
+            {opcoes.map((o,i)=><option key={o.id} value={"id:"+o.id} disabled={ids.includes(o.id) && acao?.id!==o.id}>
+              Conciliar · {o.titulo || "Sem título"} · {o.vencimento.slice(8)}/{o.vencimento.slice(5,7)}{opcoes.length>1?" · #"+(i+1):""}
+            </option>)}
+            <option value="novo">Criar lançamento</option>
+          </select>}
+        </div>)}
+      </div>
+      <p aria-live="polite">Conciliar {ids.length} · Criar {escolhidos.length-ids.length}<br/>Variação em {nome} · {formatarCentavos(total)}</p>
+      {conflito && <p role="alert">Os dados mudaram. Limpe a seleção e confira novamente.</p>}
+      <label className="flex items-start gap-2"><input className="size-5 shrink-0" type="checkbox" checked={aceite} disabled={!escolhidos.length || conflito} onChange={e=>aceitar(e.target.checked)}/> Confirmo os pagamentos e recebimentos que alteram o saldo.</label>
+      <button className={classes.botaoPrimario} disabled={!aceite || conflito || !escolhidos.length} onClick={()=>void importar()}>{ocupado?"Importando…":"Confirmar importação"}</button>
+    </fieldset>
+    {erro && <p role="alert">{erro}</p>}
+  </section>;
+}

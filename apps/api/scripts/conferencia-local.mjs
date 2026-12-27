@@ -146,6 +146,7 @@ await chamar("/operacoes",{acao:"indexarFaturas"},"POST",403);
 const teto = {acao:"orcamento", categoriaId:"mercado",mes,valorCentavos:35000,esperado:0};
 const analise = "/analise?mes="+mes+"&anual=nao";
 await chamar(analise);
+await chamar("/ia",null,"GET",403);
 await chamar("/operacoes",teto,"POST",403);
 await chamar("/relatorio",{mes,anual:"sim",senha,formato:"excel"},"POST",403);
 const leitura = await chamar("/plano");
@@ -158,6 +159,40 @@ await chamar("/operacoes",teto,"POST",409);
 const antesInicio = await chamar("/exportacao",{senha});
 if(!antesInicio.orcamentos.some(o=>o.valorCentavos===35000)) throw Error("Orçamento ausente");
 const painel = await chamar(analise);
+const {jornada} = await import("../../web/src/utilidades/jornada.ts");
+async function conferirJornada() {
+  const metas = (await chamar("/metas")).metas;
+  const registros = (await chamar("/lancamentos?mes="+mes)).lancamentos;
+  const dados = await chamar(analise);
+  return jornada(mes,metas,registros,dados);
+}
+const jardim = await conferirJornada();
+if (!["inicio","orcamento","meta"].every(id=>jardim.lista.some(s=>s.id===id && s.completo)) ||
+    jardim.lista.find(s=>s.id==="metade").completo || jardim.meses.size) throw Error("Progresso da família divergente");
+const pedidoIA = {pergunta:"Como está meu orçamento?",consentimento:true,versao:"resumo-v1",provedor:"Demonstração local"};
+process.env.CAJU_IA = "";
+if ((await chamar("/ia")).ativo) throw Error("IA ativa por padrão");
+await chamar("/ia",pedidoIA,"POST",503);
+await chamar("/ia",null,"DELETE",503);
+process.env.CAJU_IA = "demonstracao";
+await chamar("/ia",{...pedidoIA,consentimento:false},"POST",400);
+await chamar("/ia",{...pedidoIA,acao:"pagar"},"POST",400);
+const chaveIA = crypto.randomUUID();
+const conversaIA = await chamar("/ia",pedidoIA,"POST",200,chaveIA);
+if (conversaIA.usadas!==1 || conversaIA.historico[0]?.destino!=="orcamento") throw Error("Resposta divergente");
+await chamar("/ia",pedidoIA,"POST",409,chaveIA);
+const salvoIA = await raizDemo.collection("conversasIA").get();
+if (!salvoIA.docs[0]?.get("resultado")?.startsWith("cfr") || JSON.stringify(salvoIA.docs[0].data()).includes(pedidoIA.pergunta)) throw Error("Conversa sem proteção");
+if ((await chamar("/ia")).historico[0]?.pergunta!==pedidoIA.pergunta) throw Error("Histórico divergente");
+await chamar("/ia",null,"DELETE");
+const limpoIA = await chamar("/ia");
+if (limpoIA.historico.length || limpoIA.usadas!==1) throw Error("Exclusão ou cota divergente");
+await Promise.all(Array.from({length:4},()=>chamar("/ia",pedidoIA)));
+await chamar("/ia",pedidoIA,"POST",429);
+const fimIA = await chamar("/ia");
+if(fimIA.usadas!==5 || fimIA.custoMicrosUSD || fimIA.historico.length!==4) throw Error("Cota divergente");
+process.env.CAJU_IA = "";
+console.log("Assistente local conferida");
 if(painel.orcamentos[0]?.valorCentavos!==35000) throw Error("Orçamento incorreto");
 for(const formato of ["excel","pdf"]) {
   const relatorio = await chamar("/relatorio",{mes,anual:formato==="excel"?"sim":"nao",senha,formato});
@@ -165,6 +200,10 @@ for(const formato of ["excel","pdf"]) {
 }
 await chamar("/operacoes",{...teto,valorCentavos:0,esperado:35000});
 if((await chamar(analise)).orcamentos.length) throw Error("Orçamento não removido");
+const semTeto = await conferirJornada();
+if (semTeto.ganhos!==jardim.ganhos-1 || semTeto.lista.find(s=>s.id==="orcamento").completo)
+  throw Error("Conquista após remoção incorreta");
+console.log("Jornada da Caju conferida",jardim.ganhos,semTeto.ganhos);
 await chamar("/resumo");
 const aposInicio = await chamar("/plano");
 if (leitura.meses.length !== 12 || leitura.meses[11].despesas !== aposInicio.meses[11].despesas ||
@@ -220,8 +259,79 @@ console.log("Virada, leitor, datas, pagamento parcial, estorno e assinatura conf
 const arquivo = join(mkdtempSync(join(tmpdir(),"finance-demo-")),"exportacao.json");
 writeFileSync(arquivo,JSON.stringify(await chamar("/exportacao",{senha})));
 const resultado = spawnSync(process.execPath,[raiz+"apps/api/scripts/reconciliar.mjs",arquivo],{stdio:"inherit"});
-base = "/api";
 const nomeDoResponsavel = "Nome ficticio exemplo";
+const {lerExtrato,dadosMovimento} = await import("../../web/src/utilidades/importarExtrato.ts");
+const bancoCSV = await chamar("/contas",{nome:"Extrato local",tipo:"corrente",saldoInicialCentavos:0});
+const movimentos = [
+  ...lerExtrato("Data;Descrição;Valor\n"+data+';"Loja; Mercado";-20,30',"csv"),
+  ...lerExtrato("<STMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>"+data.replaceAll("-","")+"<TRNAMT>100.00<FITID>123<MEMO>Recebimento</STMTTRN></BANKTRANLIST></STMTRS>","ofx")
+];
+for (const m of movimentos) {
+  const chave = crypto.randomUUID();
+  const corpo = dadosMovimento(m,bancoCSV.id);
+  await chamar("/lancamentos",corpo,"POST",201,chave);
+  await chamar("/lancamentos",corpo,"POST",201,chave);
+}
+const conferidos = await chamar("/contas/"+bancoCSV.id+"/extrato?mes="+mes);
+if(conferidos.length!==2 || conferidos.reduce((s,m)=>s+m.valorCentavos,0)!==7970)
+  throw Error("Extrato divergente");
+console.log("Extrato CSV e OFX conferido");
+const {conciliar} = await import("../../web/src/utilidades/conciliacao.ts");
+const compraAberta = await chamar("/lancamentos",{tipo:"despesa",contaId:bancoCSV.id,titulo:"Mercado",valorCentavos:3500,vencimento:data});
+const linhasConta = (await chamar("/lancamentos?mes="+mes)).lancamentos;
+const linhaBanco = {titulo:"MERCADO",valor:-3500,data};
+const [previa,duplicado] = conciliar([linhaBanco,movimentos[0]],bancoCSV.id,linhasConta,conferidos,data);
+if(previa.exato?.id!==compraAberta.id || !duplicado.aviso) throw Error("Conciliação divergente");
+const rotaBaixa = "/lancamentos/"+compraAberta.id+"/pagamentos";
+const pagamentoBanco = {data,contaId:bancoCSV.id,valorCentavos:3500,revisao:previa.exato.revisao};
+await chamar(rotaBaixa,{...pagamentoBanco,revisao:"antiga"},"POST",409);
+const chaveBanco = crypto.randomUUID();
+await chamar(rotaBaixa,pagamentoBanco,"POST",201,chaveBanco);
+await chamar(rotaBaixa,pagamentoBanco,"POST",201,chaveBanco);
+await chamar(rotaBaixa,pagamentoBanco,"POST",409);
+const saldoBanco = (await chamar("/contas")).contas.find(c=>c.id===bancoCSV.id).saldoCentavos;
+if(saldoBanco!==4470) throw Error("Saldo incorreto após conciliação");
+console.log("Conciliação e reenvio conferidos");
+process.env.PUSH_MODO = "simulado";
+process.env.PUSH_SEGREDO = segredo().slice(0,43);
+process.env.CRON_SECRET = segredo();
+const cronPush = async (autorizado=true)=>{
+  const r = await app.request("/api/cron/push",{headers:autorizado?{Authorization:"Bearer "+process.env.CRON_SECRET}:{}});
+  if(r.status!==(autorizado?200:401)) throw Error("Estado do cron inesperado "+r.status);
+  return r.json();
+};
+await cronPush(false);
+const push = {endpoint:"https://push.invalid/"+segredo(),acao:"ativar",preferencias:{contas:true,faturas:false,antecedencia:1}};
+if (!(await chamar("/push")).disponivel) throw Error("Push local desligado");
+await chamar("/push",{...push,endpoint:"https://example.invalid/recusar"},"POST",400);
+await chamar("/push",push);
+if (!(await chamar("/push",{endpoint:push.endpoint,acao:"consultar"})).preferencias.contas) throw Error("Inscrição ausente");
+await chamar("/lancamentos",{tipo:"despesa",titulo:"Pendência push",valorCentavos:1200,vencimento:data});
+await chamar("/push",{...push,endpoint:"https://push.invalid/expirado"});
+const lotes = await Promise.all([cronPush(),cronPush()]);
+if (lotes.reduce((n,x)=>n+x.enviados,0)!==1 || (await cronPush()).enviados) throw Error("Falha de deduplicação");
+await chamar("/push",{endpoint:push.endpoint,acao:"desativar"});
+if ((await chamar("/push",{endpoint:push.endpoint,acao:"consultar"})).preferencias) throw Error("Push ainda ativo");
+cookie = membro;
+await chamar("/push",push);
+cookie = dono;
+await chamar("/membros/"+usuario.uid+"/notificacoes",{recebeNotificacoes:false},"PATCH");
+cookie = membro;
+await chamar("/push",push,"POST",403);
+cookie = dono;
+const bloqueado = await cronPush();
+if (bloqueado.enviados || bloqueado.removidos!==1) throw Error("Entrega após revogação");
+console.log("Push local conferido e revogação aplicada");
+const marco = await chamar("/metas",{nome:"Meia meta",valorAlvoCentavos:20000,prazoMes,jaGuardadoCentavos:10000});
+const metade = await conferirJornada();
+if (!metade.lista.find(s=>s.id==="metade").completo || metade.meses.size || metade.nivel!==Math.floor(metade.ganhos/2))
+  throw Error("Marco de 50% divergente");
+await chamar("/operacoes",{acao:"resgatar",origemId:marco.contaId,destinoId:conta.id,valorCentavos:1});
+const depoisDoResgate = await conferirJornada();
+if (depoisDoResgate.lista.find(s=>s.id==="metade").completo || depoisDoResgate.ganhos!==metade.ganhos-1)
+  throw Error("Marco após resgate divergente");
+console.log("Jornada da Caju conferida após resgate de um centavo");
+base = "/api";
 await chamar("/eu/recuperacao",{senhaAtual:senha,nome:nomeDoResponsavel,responsavel:"mae"});
 await chamar("/auth/solicitar-recuperacao",{email});
 const codigos = await fetch("http://127.0.0.1:9099/emulator/v1/projects/demo-finance-board/oobCodes",{redirect:"error"}).then(r=>r.json());

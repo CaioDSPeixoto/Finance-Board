@@ -143,3 +143,34 @@ A primeira implantação de um projeto novo vai direto para produção da Vercel
 Dados pessoais de quem usa o produto, chaves, arquivos `.env`, relatórios gerados e qualquer exportação de dados reais. O `.gitignore` já bloqueia os padrões comuns (`.env*`, chaves de conta de serviço, `exports/`).
 
 - [Saúde financeira e validação das fases 3.4 a 4.5](docs/fase-4.md)
+
+- [Estabilização e Radar da Caju](docs/fase-5.md)
+
+- [Infraestrutura de IA da Caju, desativada por padrão](docs/fase-5-7.md)
+
+## Fase 6.1 — Importar extrato
+
+Em Menu → Importar extrato, selecione uma conta que não seja reserva. São necessárias as permissões de lançar e pagar. Aceita até 500 movimentos em 1 MB, em OFX bancário de uma conta em BRL ou CSV com Data, Descrição e Valor. Use DD/MM/AAAA ou AAAA-MM-DD, valores negativos para despesas e positivos para entradas. Exemplo:
+
+    Data;Descrição;Valor
+    10/01/2026;Mercado;-20,30
+
+O arquivo permanece no navegador. Revise um mês de cada vez. Data e valor com sinal iguais geram aviso, inclusive para movimentos já registrados na conta. Essa comparação é uma heurística. Um novo carregamento do arquivo cria novas chaves. Revise também contas em aberto, transferências e faturas nas telas próprias. A opção Criar lançamento registra um movimento liquidado sem categoria. Conciliar dá baixa no lançamento existente e preserva sua categoria. Não importe movimentos já incluídos no saldo inicial.
+
+Se houver interrupção, os itens já gravados permanecem na conta. Na mesma prévia, um reenvio usa a chave original de cada linha. Confira o extrato antes de recarregar o arquivo.
+
+## Fase 6.2 — Conciliação de extratos
+
+Em Menu → Importar extrato, escolha a conta e abra um CSV ou OFX bancário em reais. Também é possível colar o conteúdo de um [CSV de exemplo](docs/extrato-exemplo.csv). A revisão começa com todos os movimentos ignorados.
+
+- Selecionar sem alertas propõe conciliar quando uma única pendência tem a mesma conta, data, descrição normalizada, tipo e valor em aberto. Propõe criar movimentos sem candidatos ou alertas.
+- A busca usa os lançamentos do mês exibido, com até três dias de diferença. Um candidato com data ou título diferente ou sem conta definida exige escolha manual. Pendências de outro mês podem ficar fora da busca, especialmente na virada do mês.
+- Valores estimados, metas e compras de cartão ficam fora das sugestões de baixa. Faturas, estornos e transferências identificados pelo texto precisam de revisão. Confira os casos sem correspondência antes de criar.
+- A comparação de duplicidades usa data e valor com sinal na conta. Dentro do mês do arquivo também considera a referência OFX. Um aviso pode representar dois movimentos legítimos. Não há vínculo bancário permanente entre arquivos.
+- A tela exibe quantos itens serão conciliados ou criados e a variação do saldo. Só a confirmação grava. A API valida a revisão e o saldo pendente na transação de pagamento. Uma mesma pendência não pode ser escolhida duas vezes no lote. Publique a API antes da interface para ativar a proteção de revisão.
+
+Na validação local, o fluxo com CSV colado em 360 e 1280 px marcou Mercado para conciliação e o recebimento para criação. Cinema já constava na conta e a transferência ficou para revisão. O saldo passou de R$ 920,00 para R$ 999,70. O roteiro integrado também conferiu CSV, OFX, reenvio e conflito de revisão.
+
+- [Fase 6.3 — Avisos push da Caju](docs/fase-6-3.md)
+
+- [Fase 6.4 — Conquistas da Caju](docs/fase-6-4.md)

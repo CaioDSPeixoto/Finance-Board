@@ -1,3 +1,5 @@
+import { dispositivo, estadoPush, pedidoPush } from "../servicos/push.ts";
+import { assistente, estadoIA, perguntaIA } from "../servicos/assistente.ts";
 import { analisar } from "../servicos/analise.ts";
 import { consultaAnalise, esquemaAnalise } from "../esquemas-financeiro.ts";
 import { planejar } from "../servicos/plano.ts";
@@ -287,6 +289,16 @@ const rotaCancelarConvite = createRoute({
 
 export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   .openapi(createRoute({
+    method:"get", path:"/api/familias/{familiaId}/push",security:seguranca,
+    request:{params:esquemaParametrosDaFamilia},
+    responses:{200:{description:"Disponibilidade de push",content:{"application/json":{schema:estadoPush}}},...respostasPadrao},
+  }),async c=>c.json(await dispositivo(c.req.valid("param").familiaId,c.get("usuario").uid),200))
+  .openapi(createRoute({
+    method:"post", path:"/api/familias/{familiaId}/push",security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,body:{required:true,content:{"application/json":{schema:pedidoPush}}}},
+    responses:{200:{description:"Preferências deste dispositivo",content:{"application/json":{schema:estadoPush}}},429:respostaDeErro,...respostasPadrao},
+  }),async c=>c.json(await dispositivo(c.req.valid("param").familiaId,c.get("usuario").uid,c.req.valid("json")),200))
+  .openapi(createRoute({
     method: "post", path: "/api/familias/{familiaId}/operacoes", security: seguranca,
     request: { params: esquemaParametrosDaFamilia, headers: esquemaCabecalhoDeIdempotencia.required(),
       body: { required: true, content: { "application/json": { schema: esquemaOperacao } } } },
@@ -302,6 +314,25 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     request: { params: esquemaParametrosDaFamilia },
     responses: { 200: { description: "Lançamentos restauráveis", content: { "application/json": { schema: esquemaLixeira } } }, ...respostasPadrao },
   }), async c => c.json(await lixeira(c.req.valid("param").familiaId, c.get("usuario").uid), 200))
+  .openapi(createRoute({
+    method:"get", path:"/api/familias/{familiaId}/ia", security:seguranca,
+    request:{params:esquemaParametrosDaFamilia},
+    responses:{200:{description:"Assistente da Caju",content:{"application/json":{schema:estadoIA}}},
+      ...respostasPadrao,409:respostaDeErro,429:respostaDeErro},
+  }), async c=>c.json(await assistente(c.req.valid("param").familiaId,c.get("usuario").uid),200))
+  .openapi(createRoute({
+    method:"post", path:"/api/familias/{familiaId}/ia", security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,headers:esquemaCabecalhoDeIdempotencia.required(),
+      body:{required:true,content:{"application/json":{schema:perguntaIA}}}},
+    responses:{200:{description:"Assistente da Caju",content:{"application/json":{schema:estadoIA}}},
+      ...respostasPadrao,409:respostaDeErro,429:respostaDeErro},
+  }), async c=>c.json(await assistente(c.req.valid("param").familiaId,c.get("usuario").uid,{corpo:c.req.valid("json"),chave:c.req.valid("header")["idempotency-key"]}),200))
+  .openapi(createRoute({
+    method:"delete", path:"/api/familias/{familiaId}/ia", security:seguranca,
+    request:{params:esquemaParametrosDaFamilia},
+    responses:{200:{description:"Assistente da Caju",content:{"application/json":{schema:estadoIA}}},
+      ...respostasPadrao,409:respostaDeErro,429:respostaDeErro},
+  }), async c=>c.json(await assistente(c.req.valid("param").familiaId,c.get("usuario").uid, "limpar"),200))
   .openapi(createRoute({
     method: "get", path: "/api/familias/{familiaId}/analise", security: seguranca,
     request: { params: esquemaParametrosDaFamilia, query: consultaAnalise },

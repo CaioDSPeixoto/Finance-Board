@@ -1,3 +1,5 @@
+import { Radar } from "../componentes/Radar";
+import { Dividas } from "../componentes/Dividas";
 import { Relatorios } from "../componentes/Relatorios";
 import { LeituraDaCaju } from "../componentes/LeituraDaCaju";
 import { Orcamentos } from "../componentes/Orcamentos";
@@ -10,7 +12,7 @@ import { classes } from "../tema/classes";
 import { Diagnostico } from "../componentes/PainelFinanceiro";
 import { CarregamentoCaju } from "../componentes/CarregamentoCaju";
 
-const abas = ["Diagnóstico","Simulador","Orçamentos","Relatórios"];
+const abas = ["Diagnóstico","Simulador","Orçamentos","Relatórios","Radar da Caju","Dívidas"];
 export function Financas() {
   const { familia } = useFamiliaAtual();
   return <Painel key={familia.id} />;
@@ -24,10 +26,10 @@ function Painel() {
   const familiaId = familia.id;
   return <main className={classes.pagina}>
     <h1 className={classes.tituloDaPagina}>Saúde financeira</h1>
-    <nav aria-label="Finanças" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+    <nav aria-label="Finanças" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
       {abas.map(a=><Link key={a} aria-current={aba===a?"page":undefined} className={aba===a?classes.botaoPrimario:classes.botaoSecundario} to={"?aba="+encodeURIComponent(a)}>{a}</Link>)}
     </nav>
-    {aba==="Simulador" ? <Compra familiaId={familiaId} hoje={hoje}/> :
+    {aba==="Dívidas" ? <Dividas/> : aba==="Simulador" ? <Compra familiaId={familiaId} hoje={hoje}/> :
       <PorCategoria familiaId={familiaId} hoje={hoje} aba={aba!}/>}
   </main>;
 }
@@ -53,6 +55,7 @@ function PorCategoria({familiaId,hoje,aba}: Contexto & {aba:string}) {
   const nomes = new Map(categorias.data.map(c=>[c.id,c.nome]));
   if (aba==="Relatórios") return <Relatorios atual={hoje.slice(0,7)} nomes={nomes} />;
   if (aba==="Orçamentos") return <Orcamentos hoje={hoje} categorias={categorias.data} />;
+  if (aba==="Radar da Caju") return <Inteligencia familiaId={familiaId} hoje={hoje} nomes={nomes}/>;
   return <VisaoGeral familiaId={familiaId} hoje={hoje} nomes={nomes} />;
 }
 
@@ -69,4 +72,13 @@ function VisaoGeral({familiaId,hoje,nomes}: Contexto & {nomes:Map<string,string>
     <Diagnostico dados={dados.data} plano={plano.data} nomes={nomes} contas={contas.data}
       divida={cartoes.data.reduce((s,c)=>s+c.usadoCentavos,0)} />
   </>;
+}
+
+function Inteligencia({familiaId,hoje,nomes}: Contexto & {nomes:Map<string,string>}) {
+  const plano = usePainel(familiaId,"plano",true);
+  const dados = useAnalise(familiaId,hoje.slice(0,7));
+  const erro = plano.error ? plano : dados.error ? dados : null;
+  if (erro) return <Falha tentar={()=>void erro.refetch()} />;
+  if (!dados.data || !plano.data) return <CarregamentoCaju modo="plano" />;
+  return <Radar dados={dados.data} plano={plano.data} familiaId={familiaId} nomes={nomes}/>;
 }

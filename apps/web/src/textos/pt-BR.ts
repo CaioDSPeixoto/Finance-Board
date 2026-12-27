@@ -150,6 +150,7 @@ export const ptBR = {
     "estornarFatura": "Estorna pagamentos de faturas",
     "metas": "Cria metas",
     "editarMetas": "Edita, encerra e pula meses de metas",
+    "ia": "Usa a assistente de IA com dados resumidos da família",
     "exportar": "Exporta os dados da família"
 },
   admin: "Só administrador", baixar: "Exportar dados da família", avisoExportar: "JSON com histórico financeiro, compras, faturas, assinaturas, metas e projeção de 12 meses. O arquivo contém dados sensíveis sem criptografia. A exportação fica registrada na sua conta.", senhaExportar: "Confirme sua senha", prontoExportar: "Arquivo gerado. Confira os downloads.", compra: "Registrar compra no cartão", efeitoCompra: "A compra usa o limite agora. O dinheiro sai da conta ao pagar a fatura.", efeitoFatura: "Pagar a fatura libera limite e debita a conta escolhida.",

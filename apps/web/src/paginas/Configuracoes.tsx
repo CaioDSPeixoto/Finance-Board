@@ -1,3 +1,4 @@
+import { AvisosPush } from "../componentes/AvisosPush";
 import { PreferenciasDaCaju } from "../componentes/PreferenciasDaCaju";
 import { useState, type FormEvent } from "react";
 import {
@@ -31,6 +32,7 @@ export function Configuracoes() {
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.configuracoes.titulo} />
       <PreferenciasDaCaju />
+      <AvisosPush />
       <Secao titulo={textos.configuracoes.conta}>
         <div className={`${classes.cartao} flex flex-col gap-1`}>
           <span className={classes.textoPequenoSuave}>{textos.configuracoes.email}</span>

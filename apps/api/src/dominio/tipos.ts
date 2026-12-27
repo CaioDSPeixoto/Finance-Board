@@ -106,5 +106,5 @@ export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[keyof typeof SITUACO
 export const MODOS_DE_PAGAMENTO_DA_FATURA = { total: "total", parcial: "parcial" } as const;
 export type ModoDePagamentoDaFatura = (typeof MODOS_DE_PAGAMENTO_DA_FATURA)[keyof typeof MODOS_DE_PAGAMENTO_DA_FATURA];
 
-export const PERMISSOES = ["resgatar","ajustar","estornarTransferencia","restaurar","conferir","tetos","transferir","lancar","editar","pagar","estornar","contas","renomear","fixos","editarFixos","cartoes","editarCartoes","comprar","faturas","estornarFatura","metas","editarMetas","exportar"] as const;
+export const PERMISSOES = ["resgatar","ajustar","estornarTransferencia","restaurar","conferir","tetos","transferir","lancar","editar","pagar","estornar","contas","renomear","fixos","editarFixos","cartoes","editarCartoes","comprar","faturas","estornarFatura","metas","editarMetas","exportar","ia"] as const;
 export type Permissao = typeof PERMISSOES[number];

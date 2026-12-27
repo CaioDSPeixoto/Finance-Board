@@ -481,6 +481,7 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
   #relatorio-impressao table { border-collapse: collapse; width: 100%; }
   #relatorio-impressao caption { padding: 1rem; font-weight: bold; }
   #relatorio-impressao tr { break-inside: avoid; }
-  #relatorio-impressao td { padding: .4rem; text-align: right; border-bottom: 1px solid #bbb; }
+  #relatorio-impressao thead { font-weight: bold; display: table-header-group; }
+  #relatorio-impressao td { overflow-wrap: anywhere; padding: .4rem; text-align: right; border-bottom: 1px solid #bbb; }
   #relatorio-impressao td:first-child { text-align: left; }
 }

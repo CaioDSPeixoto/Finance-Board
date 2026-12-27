@@ -1,3 +1,4 @@
+import { removerDispositivos } from "../servicos/push.ts";
 import { obterConfiguracao } from "../configuracao.ts";
 import { enderecoAuth } from "../autenticacao.ts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
@@ -179,6 +180,7 @@ export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
     if (!chavePrivada) throw new ErroDeNegocio({ codigo: "recuperacao_invalida", mensagem: "Confira os dados ou solicite um novo link.", status: 400 });
     await trocarSenhaComAsChaves({ uid: conta.uid, chavePrivada, novaSenha });
     await autenticacao.revokeRefreshTokens(conta.uid);
+    await removerDispositivos(conta.uid);
     console.info(JSON.stringify({ nivel: "info", tipo: "conta_recuperada", uid: conta.uid }));
     await new Promise((resolver) => setTimeout(resolver, ESPERA_DEPOIS_DE_REVOGAR_EM_MS));
     const cookieDeSessao = await criarSessaoComEmailESenha({ email: emailNormalizado, senha: novaSenha });
@@ -193,6 +195,7 @@ export const rotasDeAutenticacao = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaDeSaidaEmTodosOsAparelhos, async (contexto) => {
     await obterAutenticacao().revokeRefreshTokens(contexto.get("usuario").uid);
+    await removerDispositivos(contexto.get("usuario").uid);
     apagarCookieDeSessao(contexto);
     return contexto.body(null, 204);
   })

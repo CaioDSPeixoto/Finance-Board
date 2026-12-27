@@ -209,6 +209,7 @@ export const esquemaAlteracoesDoLancamento = z
   .openapi("AlteracoesDoLancamento");
 export const esquemaDadosDoPagamento = z
   .object({
+    revisao: z.string().min(1).max(80).optional(),
     valorCentavos: esquemaCentavos.optional().openapi({ description: "Se omitido, paga o que falta" }),
     valorReal: esquemaCentavos.optional().openapi({ description: "Valor real de uma conta com valor estimado; corrige o valor antes de pagar" }),
     data: esquemaData,

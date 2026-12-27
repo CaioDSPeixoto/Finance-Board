@@ -47,6 +47,13 @@ export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}
   const periodo=anual?mes.slice(0,4):mes;
   const dados=consulta.data;
   const resultado=dados && consolidar(dados,mes,anual,nomes);
+  const fechados = (resultado?.meses ?? []).flatMap(m=>{
+    const d = dados?.mensal[m];
+    return m < atual && d && (d.entradasCentavos || d.despesasCentavos)
+      ? [{mes:m,sobra:d.entradasCentavos-d.despesasCentavos}] : [];
+  });
+  const melhor = [...fechados].sort((a,b)=>b.sobra-a.sobra)[0];
+  const positivos = fechados.filter(m=>m.sobra>0);
   return <>
     <fieldset disabled={ocupado} className="grid min-w-0 grid-cols-1 sm:grid-cols-2 gap-2">
       <select aria-label="Período" className={classes.selecao} value={anual?"ano":"mes"} onChange={e=>{alternar(e.target.value==="ano");informar("")}}>
@@ -70,6 +77,16 @@ export function Relatorios({atual,nomes}:{atual:string;nomes:Map<string,string>}
           {resultado.gastos[0] && resultado.gastos[0].valor>0 && <> Maior gasto em {resultado.gastos[0].nome} ({formatarCentavos(resultado.gastos[0].valor)}).</>}
         </>}</ValorProtegido>
       </aside>
+      {anual && <section className={classes.cartao}>
+        <h2 className={classes.tituloDaSecao}>Seu ano com a Caju</h2>
+        {!melhor ? <p>A retrospectiva começa com o primeiro mês encerrado com entradas ou despesas.</p> :
+          <ValorProtegido>
+            Meses encerrados com sobra por vencimento: {positivos.length} de {fechados.length} com movimento.
+            {" "}O melhor resultado foi em {nomeMes(melhor.mes)} ({formatarCentavos(melhor.sobra)}).
+            {" "}{positivos.length ? "Confira o que funcionou nesse mês ao planejar o próximo." :
+              "Comece revisando as despesas recorrentes no Radar da Caju."}
+          </ValorProtegido>}
+      </section>}
       <section className={classes.cartao+" grid gap-3"}>
         <select aria-label="Comparar valores" className={classes.selecao} value={metrica} onChange={e=>escolher(e.target.value as typeof metrica)}>
           <option value="despesasCentavos">Despesas</option><option value="entradasCentavos">Entradas</option><option value="fluxoRealizadoCentavos">Fluxo realizado</option>

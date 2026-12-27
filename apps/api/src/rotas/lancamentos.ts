@@ -177,8 +177,9 @@ export const rotasDeLancamentos = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaPagarLancamento, async (contexto) => {
     const { familiaId, lancamentoId } = contexto.req.valid("param");
-    const { valorCentavos, valorReal, data, contaId } = contexto.req.valid("json");
+    const { valorCentavos, valorReal, data, contaId, revisao } = contexto.req.valid("json");
     const lancamento = await pagarLancamento({
+      revisao,
       familiaId,
       uid: contexto.get("usuario").uid,
       lancamentoId,

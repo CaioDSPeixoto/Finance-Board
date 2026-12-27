@@ -1,0 +1,108 @@
+import { useRef, useState } from "react";
+import { Link } from "react-router";
+import { pode, useAnalise, useLancamentos, useMetas } from "../api/financeiro";
+import { useValoresOcultos } from "../api/usuario";
+import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
+import { CarregamentoCaju } from "../componentes/CarregamentoCaju";
+import { ExpressaoDaCaju } from "../componentes/ExpressaoDaCaju";
+import { Icone } from "../componentes/Icone";
+import { EstadoDeErro } from "../componentes/Visual";
+import { useFamiliaAtual } from "../contexto/familia";
+import { classes } from "../tema/classes";
+import { deslocarMes, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
+import { jornada } from "../utilidades/jornada";
+
+export function Jornada() {
+  const {familia} = useFamiliaAtual();
+  const ocultos = useValoresOcultos();
+  const mes = obterHojeNoFuso({fuso:familia.fuso}).slice(0,7);
+  return <main className={classes.pagina}>
+    <CabecalhoDeSubpagina titulo="Conquistas"/>
+    {ocultos ? <p className={classes.cartao}>As conquistas ficam ocultas no modo privado.</p> :
+      <Colecao key={familia.id+mes} mes={mes}/>}
+  </main>;
+}
+
+const filtros = ["Todos","A conquistar","Obtidos"] as const;
+
+function Colecao({mes}:{mes:string}) {
+  const {familia} = useFamiliaAtual();
+  const familiaId = familia.id;
+  const metas = useMetas({familiaId});
+  const registros = useLancamentos({familiaId,mes});
+  const dados = useAnalise(familiaId,mes);
+  const [filtro,filtrar] = useState<typeof filtros[number]>("Todos");
+  const detalhe = useRef<HTMLElement>(null);
+  const [foco,escolher] = useState("");
+  const erro = [metas,registros,dados].find(q=>q.isError);
+  if (erro) return <EstadoDeErro mensagem="Não foi possível atualizar as conquistas." aoTentarDeNovo={()=>void erro.refetch()}/>;
+  if (!metas.data || !registros.data || !dados.data) return <CarregamentoCaju modo="plano"/>;
+
+  const {lista,ganhos,nivel,nome,proximo,meses} = jornada(mes,metas.data,registros.data,dados.data);
+  const visiveis = lista.filter(s=>filtro==="Todos" || s.completo===(filtro==="Obtidos"));
+  const atual = visiveis.find(s=>s.id===foco) ?? visiveis.find(s=>!s.completo) ?? visiveis[0];
+  const periodo = [-3,-2,-1,0].map(deslocamento=>deslocarMes({mes,deslocamento}));
+  const podeAgir = atual && (atual.id==="orcamento" ? pode(familia,"tetos") :
+    atual.id==="meta" ? pode(familia,"metas") : atual.id==="inicio" ? pode(familia,"lancar") :
+    atual.id==="categorias" ? pode(familia,"editar") : pode(familia,"pagar"));
+  return <>
+    <section className={classes.cartao+" grid gap-3 bg-destaque-fundo"}>
+      <div className="flex items-center gap-3">
+        <ExpressaoDaCaju tipo={ganhos===lista.length?"feliz":"muda"}/>
+        <div className="min-w-0">
+          <p className="break-words text-sm text-texto-suave">{familia.nome} · Nível {nivel+1}</p>
+          <h2 className="text-xl font-bold">{nome}</h2>
+          <p className="text-sm">{ganhos} de {lista.length} selos da família</p>
+        </div>
+      </div>
+      <div aria-hidden className="grid grid-cols-8 gap-1">
+        {lista.map((s,i)=><span key={s.id} className={"h-2 rounded-full "+(i<ganhos?"bg-destaque-claro":"bg-superficie-alta")}/>)}
+      </div>
+      <p className="text-sm">{proximo ? (ganhos%2?"Falta um selo":"Faltam dois selos")+" para chegar a "+proximo+"." :
+        "Coleção completa! A Caju comemora com a família."}</p>
+    </section>
+    <div role="group" aria-label="Filtrar selos" className="flex flex-wrap gap-1 text-sm max-sm:[&>button]:grow max-sm:[&>button]:px-1 sm:gap-2">
+      {filtros.map(f=><button key={f} type="button" aria-pressed={filtro===f}
+        className={filtro===f?classes.botaoPrimario:classes.botaoSecundario}
+        onClick={()=>{filtrar(f);escolher("")}}>{f}</button>)}
+    </div>
+    {atual ? <>
+      <section ref={detalhe} aria-live="polite" className={classes.cartao+" grid scroll-mt-20 gap-2"}>
+        <div className="flex items-center gap-3">
+          <ExpressaoDaCaju key={atual.id} tipo={atual.completo && foco===atual.id?"festa":atual.completo?"selo":"livro"}/>
+          <div><p className="text-sm text-texto-suave">{atual.completo?"Selo obtido":"Missão da família"}</p>
+            <h2 className="text-lg font-semibold">{atual.nome}</h2></div>
+        </div>
+        <p className="text-sm">{atual.descricao}</p>
+        {!atual.completo && !podeAgir && <p className={classes.ajudaDoCampo}>Quem tem permissão na família pode completar esta missão.</p>}
+        <Link className={classes.linkDeAcao} to={atual.rota}>{atual.acao}</Link>
+      </section>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Escolha um selo para conhecer a missão">
+        {visiveis.map(s=><button key={s.id} type="button" aria-pressed={s.id===atual.id} onClick={()=>{escolher(s.id);detalhe.current?.scrollIntoView({block:"nearest"})}}
+          className={"grid min-w-0 content-start justify-items-center gap-2 rounded-2xl border px-2 py-4 text-sm "+
+            (s.id===atual.id?"border-destaque bg-destaque-fundo":"border-borda bg-superficie")}>
+          <span className={"grid size-12 place-items-center rounded-full "+(s.completo?"bg-destaque text-texto-sobre-destaque":"bg-superficie-alta text-texto-suave")}>
+            <Icone nome={s.icone} tamanho={24}/>
+          </span>
+          <strong>{s.nome}</strong>
+          <span>{s.completo?"✓ Obtido":s.id==="metade" || s.id==="colheita"?s.atual+"% de "+s.alvo+"%":s.atual+" de "+s.alvo}</span>
+        </button>)}
+      </div>
+    </> : <p role="status">{filtro==="Obtidos"?"Escolha uma missão em A conquistar para começar.":"Todos os selos foram obtidos!"}</p>}
+    <section className={classes.cartao+" grid gap-3"}>
+      <h2 className={classes.tituloDaSecao}>Ritmo de aportes</h2>
+      <div className="grid grid-cols-4 gap-1">
+        {periodo.map(m=>{
+          const rotulo = formatarNomeDoMes({mes:m});
+          return <div key={m} className="grid justify-items-center gap-1 text-sm">
+            <span aria-hidden className="capitalize">{rotulo.slice(0,3)}</span>
+            <span aria-hidden>{meses.has(m)?"✓":"—"}</span>
+            <span className="sr-only">{rotulo} · {meses.has(m)?"com aporte":"sem aporte"}</span>
+          </div>;
+        })}
+      </div>
+      <Link className={classes.linkDeAcao} to="/metas">Conferir aportes por meta</Link>
+    </section>
+    <p className={classes.ajudaDoCampo}>Referência de {formatarNomeDoMes({mes})}. Os selos refletem os registros atuais e podem mudar com estornos, edições ou a virada do mês. Nenhum gasto extra é necessário.</p>
+  </>;
+}

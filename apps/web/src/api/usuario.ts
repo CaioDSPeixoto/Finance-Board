@@ -177,6 +177,14 @@ export function useSair() {
 }
 
 export async function trocarUsuarioDaSessao({ clienteDeConsultas, usuario }: { clienteDeConsultas: QueryClient; usuario: Usuario | null }): Promise<void> {
+  if (!usuario) {
+    try {
+      localStorage.removeItem("familiaPush");
+      const registro = await navigator.serviceWorker?.getRegistration();
+      const push = await registro?.pushManager?.getSubscription();
+      await push?.unsubscribe();
+    } catch { /* A saída continua mesmo sem acesso ao serviço do navegador. */ }
+  }
   // clear() desligaria quem observa a consulta do usuário, e a tela não sairia do login.
   const hashDoUsuario = hashKey(CHAVE_DO_USUARIO);
   clienteDeConsultas.removeQueries({ predicate: (consulta) => consulta.queryHash !== hashDoUsuario && consulta.queryKey[0] !== CHAVE_DA_CONSULTA_DE_CONVITE });

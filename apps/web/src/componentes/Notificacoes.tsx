@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useNotificacoes, type Notificacao } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -28,7 +28,9 @@ export function SinoDeNotificacoes() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const notificacoes = useNotificacoes({ familiaId: familia.id });
+  const [params, atualizar] = useSearchParams();
   const [aberto, setAberto] = useState(false);
+  const abrirPorPush = params.get("avisos")==="1";
   const [vistas, setVistas] = useState(() => lerNotificacoesVistas({ familiaId: familia.id }));
   const lista = notificacoes.data ?? [];
   const naoVistas = lista.filter((notificacao) => !vistas.has(notificacao.id)).length;
@@ -36,6 +38,14 @@ export function SinoDeNotificacoes() {
   useEffect(() => {
     setVistas(lerNotificacoesVistas({ familiaId: familia.id }));
   }, [familia.id]);
+
+  useEffect(()=>{
+    if (!abrirPorPush || notificacoes.isPending) return;
+    abrir();
+    const novos = new URLSearchParams(params);
+    novos.delete("avisos");
+    atualizar(novos,{replace:true});
+  },[abrirPorPush,notificacoes.isPending]);
 
   function abrir() {
     setAberto(true);
@@ -101,6 +111,7 @@ function PainelDeNotificacoes({ consulta, aoFechar }: { consulta: ReturnType<typ
             <Icone nome="fechar" />
           </button>
         </div>
+        <Link className={classes.linkDeAcao} to="/configuracoes#push" onClick={aoFechar}>Configurar avisos neste aparelho</Link>
         {consulta.isPending && <EsqueletoDeLista linhas={2} />}
         {consulta.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(consulta.error.message)} aoTentarDeNovo={() => void consulta.refetch()} />}
         {consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}

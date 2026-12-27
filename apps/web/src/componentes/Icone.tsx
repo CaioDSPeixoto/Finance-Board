@@ -1,4 +1,5 @@
 const CAMINHOS = {
+  trofeu: "M6 3h12v5a6 6 0 0 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 14v5M8 21h8M10 19h4",
   ideia: "M9 17h6v-1c0-3 4-3 4-8A7 7 0 0 0 5 8c0 5 4 5 4 8zM10 20h4M11 23h2",
   inicio: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   lancamentos: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",

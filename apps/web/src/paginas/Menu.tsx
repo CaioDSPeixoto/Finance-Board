@@ -27,11 +27,13 @@ export function Menu() {
       </header>
       <GuiaDaCaju />
       <ul className="menu-caju grid gap-3 sm:grid-cols-2">
-        <ItemDoMenu para="/financas" icone="grafico" titulo="Minha saúde financeira" descricao="Diagnóstico, simulador, orçamentos e relatórios" />
+        <ItemDoMenu para="/financas" icone="grafico" titulo="Minha saúde financeira" descricao="Radar da Caju, dívidas, simuladores e relatórios" />
         <ItemDoMenu para="/cartoes" icone="cartoes" titulo={textos.cartoes.titulo} descricao={textos.gestao.menuCartoes} />
+        {pode(familia,"lancar") && pode(familia,"pagar") && <ItemDoMenu para="/importar" icone="contas" titulo="Importar extrato" descricao="Conferir movimentos de um CSV ou OFX" />}
         <ItemDoMenu para="/contas" icone="contas" titulo={textos.contas.titulo} descricao={textos.contas.descricaoNoMenu} />
         <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />
         <ItemDoMenu para="/metas" icone="meta" titulo={textos.metas.titulo} descricao={textos.metas.descricaoNoMenu} />
+        <ItemDoMenu para="/conquistas" icone="trofeu" titulo="Conquistas da Caju" descricao="Missões, selos e progresso da família" />
         <ItemDoMenu para="/familia" icone="familia" titulo={textos.familia.titulo} descricao={textos.familia.descricaoNoMenu} />
         <ItemDoMenu para="/configuracoes" icone="configuracoes" titulo={textos.configuracoes.titulo} descricao={textos.configuracoes.descricaoNoMenu} />
         {usuario.data?.podeConvidar && (

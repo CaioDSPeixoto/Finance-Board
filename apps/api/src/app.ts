@@ -1,3 +1,5 @@
+import { timingSafeEqual } from "node:crypto";
+import { despacharPush } from "./servicos/push.ts";
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
@@ -49,6 +51,16 @@ app.use(
   }),
 );
 app.use("/api/*", exigirOrigemConfiavel);
+app.get("/api/cron/push",async c=>{
+  if (!process.env.PUSH_MODO) return c.body(null,204);
+  const segredo = process.env.CRON_SECRET;
+  const recebido = Buffer.from(c.req.header("authorization") ?? "");
+  const esperado = Buffer.from("Bearer "+segredo);
+  if (!segredo || segredo.length<32 || recebido.length!==esperado.length || !timingSafeEqual(recebido,esperado))
+    return c.json({codigo:"nao_autorizado"},401);
+  const resultado = await despacharPush();
+  return c.json(resultado,resultado.falhas ? 503 : 200);
+});
 app.use("/api/*", exigirSessaoExcetoRotasPublicas);
 
 app.route("/", rotasDeSaude);

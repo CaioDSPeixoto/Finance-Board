@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { useValoresOcultos } from "../api/usuario";
 import { deslocarMes as deslocarPrevisao } from "../utilidades/datas";
 import { Conquistas } from "../componentes/Conquistas";
 import { DicaDaCaju } from "../componentes/Caju";
@@ -24,6 +26,7 @@ export function Metas() {
   const { familia } = useFamiliaAtual();
   const metas = useMetas({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const ocultos = useValoresOcultos();
   const podeEscrever = pode(familia, "metas");
   const botaoDeAdicionar = podeEscrever && (
     <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
@@ -35,6 +38,7 @@ export function Metas() {
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.metas.titulo} acao={!formularioAberto && botaoDeAdicionar} />
       {!formularioAberto && <DicaDaCaju metas={metas.data} />}
+      {!ocultos && !formularioAberto && <Link to="/conquistas" className={classes.linkDeAcao+" inline-flex items-center gap-2"}><Icone nome="trofeu" tamanho={18}/>Conquistas da Caju</Link>}
       {metas.data && !formularioAberto && <Conquistas key={familia.id} metas={metas.data} />}
       {formularioAberto && <FormularioDeMeta aoTerminar={() => setFormularioAberto(false)} />}
       {metas.isPending && <EsqueletoDeLista linhas={2} />}

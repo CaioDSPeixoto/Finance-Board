@@ -5,10 +5,12 @@ import { useTextos } from "../textos";
 import { formatarCentavosSemSimbolo } from "../utilidades/dinheiro";
 
 export function CampoDeValor({
+  rotulo,
   centavos,
   aoMudar,
   tamanho,
 }: {
+  rotulo?: string;
   centavos: number;
   aoMudar: (centavos: number) => void;
   tamanho: "grande" | "normal";
@@ -20,7 +22,7 @@ export function CampoDeValor({
   return (
     <input
       inputMode="decimal"
-      aria-label={textos.geral.valorEmReais}
+      aria-label={rotulo ?? textos.geral.valorEmReais}
       value={rascunho ?? formatarCentavosSemSimbolo(centavos)}
       onFocus={e => {
         escrever(centavos ? String(centavos / 100).replace(".", ",") : "");

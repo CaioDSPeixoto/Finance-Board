@@ -277,6 +277,7 @@ export async function editarLancamento({
 }
 
 export async function pagarLancamento({
+  revisao,
   familiaId,
   uid,
   lancamentoId,
@@ -291,6 +292,7 @@ export async function pagarLancamento({
   lancamentoId: string;
   valorCentavos: number | undefined;
   valorReal: number | undefined;
+  revisao?: string;
   data: string;
   contaId: string | null | undefined;
   chaveDeIdempotencia: string | undefined;
@@ -305,11 +307,16 @@ export async function pagarLancamento({
     familiaId,
     uid,
     chaveDeIdempotencia,
-    pedido: { operacao: "pagamento", lancamentoId, valorCentavos, valorReal, data, contaId },
+    pedido: { operacao: "pagamento", ...(revisao ? {revisao} : {}), lancamentoId, valorCentavos, valorReal, data, contaId },
     acao: async (transacao) => {
       await exigirDataEfetiva(transacao, familiaId, data);
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       recusarItemDeCartao({ dados });
+      if (revisao && (dados.revisao !== revisao || dados.quitado || dados.valorEstimado ||
+          dados.metaId || dados.contaDestinoId || (dados.contaId && dados.contaId !== contaId) ||
+          !contaId || valorReal !== undefined || valorCentavos !== dados.valorCentavos - dados.pagoCentavos)) {
+        throw new ErroDeNegocio({ codigo:"alterado", status:409, mensagem:"Revise o lançamento antes de conciliar." });
+      }
       if (valorReal !== undefined && dados.quitado === true) {
         throw new ErroDeNegocio({ codigo: "lancamento_quitado", mensagem: "Esta conta já está paga.", status: 409 });
       }

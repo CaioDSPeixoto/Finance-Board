@@ -48,6 +48,7 @@ export function App() {
       <Route path="/recuperar" element={usuario ? <Navigate to="/" replace /> : <RecuperarConta />} />
       <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
+        <Route path="/importar" element={<Importar />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
         <Route path="/financas" element={<Financas />} />
         <Route path="/planejamento" element={<Planejamento />} />
@@ -56,6 +57,7 @@ export function App() {
         <Route path="/menu" element={<Menu />} />
         <Route path="/contas" element={<Contas />} />
         <Route path="/fixos" element={<Fixos />} />
+        <Route path="/conquistas" element={<Jornada />} />
         <Route path="/metas" element={<Metas />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/convidar" element={usuario?.podeConvidar ? <ConvidarPessoas /> : <Navigate to="/menu" replace />} />
@@ -73,7 +75,7 @@ function PortaDaFamilia() {
   const textos = useTextos();
   const familias = useFamilias();
   const navegar = useNavigate();
-  const [escolhida, setEscolhida] = useState(lerFamiliaEscolhida);
+  const [escolhida, setEscolhida] = useState(()=>new URLSearchParams(location.search).get("avisos")==="1" ? localStorage.getItem("familiaPush") ?? lerFamiliaEscolhida() : lerFamiliaEscolhida());
   const [criandoFamilia, setCriandoFamilia] = useState(false);
   function escolherFamilia(familiaId: string) {
     guardarFamiliaEscolhida({ familiaId });
@@ -103,3 +105,7 @@ function PortaDaFamilia() {
 const Cartao = lazy(() => import("./paginas/Cartao").then(m => ({ default: m.Cartao })));
 const Lancamentos = lazy(() => import("./paginas/Lancamentos").then(m => ({ default: m.Lancamentos })));
 const Contas = lazy(() => import("./paginas/Contas").then(m => ({ default: m.Contas })));
+
+const Importar = lazy(() => import("./paginas/Importar").then(m => ({default:m.Importar})));
+
+const Jornada = lazy(() => import("./paginas/Jornada").then(m=>({default:m.Jornada})));
