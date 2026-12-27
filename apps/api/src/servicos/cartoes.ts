@@ -1,3 +1,4 @@
+import { consultas } from "../repositorios/index.ts";
 import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -140,6 +141,7 @@ export type DadosDaCompra = {
   lancamentoId?: string;
   saldoAnteriorMes?: string;
   primeiroFechamento?: string;
+  saldoFaturaEsperadoCentavos?: number;
   parcelasPagas?: number;
   assinaturaId?: string;
   abertoEsperadoCentavos?: number;
@@ -348,6 +350,16 @@ export async function registrarCompra({
           diaDeVencimento: cartao.diaDeVencimento,
         }),
       );
+      if (dados.saldoFaturaEsperadoCentavos !== undefined) {
+        const ref = referenciaDaFatura({ familiaId, cartaoId, mes: ciclos[0]!.mes });
+        const valores = lerValoresDaFatura({ dados: lerDocumento(await transacao.get(ref)) ?? {} });
+        const aberto = calcularAbertoDaFatura(valores);
+        if (aberto !== dados.saldoFaturaEsperadoCentavos || aberto < 0 ||
+            (aberto === 0 && (valores.pagoCentavos > 0 || valores.roladoCentavos > 0))) {
+          throw new ErroDeNegocio({ codigo: "fatura_alterada", status: 409,
+            mensagem: "A fatura mudou ou já foi quitada. Atualize e confira os valores." });
+        }
+      }
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
       const raiz = banco.collection("familias").doc(familiaId);
       const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean; assinaturaId?: string } = {};
@@ -585,20 +597,13 @@ export async function listarFaturasPorVencimento({
   hoje: string;
   comPendencias?: boolean;
 }): Promise<FaturaDto[]> {
-  const banco = obterBanco();
-  const colecao = banco.collection("familias/" + familiaId + "/faturas");
-  const [faturas, cartoes] = await Promise.all([
-    (comPendencias ? colecao.where("consultarAte", ">=", inicio)
-      : colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim)).get(),
-    banco.collection(`familias/${familiaId}/cartoes`).get(),
-  ]);
-  const identidadesDosCartoes = new Map(cartoes.docs.map((cartao) => [cartao.id, lerIdentidadeDoCartao({ dados: lerDocumento(cartao) })]));
-  return faturas.docs
-    .flatMap((fatura) => {
-      if (fatura.get("vencimento") > fim) return [];
-      const cartao = identidadesDosCartoes.get(lerDocumento(fatura).cartaoId);
-      if (!cartao || ((lerDocumento(fatura).totalCentavos as number | undefined) ?? 0) <= 0) return [];
-      return [paraFaturaDto({ id: fatura.id, dados: lerDocumento(fatura), cartao, hoje })];
+  const { faturas, cartoes } = await consultas.faturas(familiaId, inicio, fim, !!comPendencias);
+  const identidadesDosCartoes = new Map(cartoes.map(({ id, dados }) => [id, lerIdentidadeDoCartao({ dados })]));
+  return faturas
+    .flatMap(({ id, dados }) => {
+      const cartao = identidadesDosCartoes.get(dados.cartaoId);
+      if (!cartao || (dados.totalCentavos ?? 0) <= 0) return [];
+      return [paraFaturaDto({ id, dados, cartao, hoje })];
     })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.cartaoNome.localeCompare(b.cartaoNome, "pt-BR"));
 }

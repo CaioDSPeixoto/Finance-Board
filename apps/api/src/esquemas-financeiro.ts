@@ -368,6 +368,7 @@ export const esquemaDadosDaCompra = z
     lancamentoId: esquemaIdentificador.optional(),
     saldoAnteriorMes: esquemaMes.optional(),
     primeiroFechamento: esquemaMes.optional(),
+    saldoFaturaEsperadoCentavos: z.number().int().optional(),
     parcelasPagas: z.number().int().min(0).max(119).optional(),
     assinaturaId: esquemaIdentificador.optional(),
     abertoEsperadoCentavos: esquemaCentavos.optional(),
@@ -378,6 +379,7 @@ export const esquemaDadosDaCompra = z
     categoriaId: esquemaIdentificador.optional(),
   })
   .refine(c => [c.lancamentoId, c.saldoAnteriorMes, c.primeiroFechamento, c.assinaturaId].filter(Boolean).length <= 1)
+  .refine(c => c.saldoFaturaEsperadoCentavos === undefined || (c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes || c.primeiroFechamento)))
   .refine(c => !c.parcelasPagas || Boolean(c.saldoAnteriorMes || c.primeiroFechamento))
   .refine(c => (c.parcelasPagas ?? 0) + c.parcelas <= 120 && (!c.assinaturaId || c.parcelas === 1))
   .refine(compra => Boolean(compra.lancamentoId) === Boolean(compra.abertoEsperadoCentavos))

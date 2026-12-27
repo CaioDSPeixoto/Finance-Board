@@ -1,5 +1,5 @@
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
-import { obterHojeNoFuso } from "../dominio/datas.ts";
+import { consultas, escrita } from "../repositorios/index.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue } from "firebase-admin/firestore";
@@ -16,7 +16,7 @@ import {
 import { ErroDeNegocio } from "../erros.ts";
 import { obterBanco } from "../firebase.ts";
 import { registrarHistorico } from "./historico.ts";
-import { lerParaSomar } from "./somasNaTransacao.ts";
+import { transferirEntreContas } from "./movimentacoes.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
@@ -46,19 +46,17 @@ export async function listarContas({ familiaId, uid }: { familiaId: string; uid:
 }
 
 export async function listarContasDaFamilia({ familiaId }: { familiaId: string }): Promise<ContaDto[]> {
-  const snapshot = await obterBanco().collection(`familias/${familiaId}/contas`).get();
-  const contas = snapshot.docs
-    .filter((documento) => lerDocumento(documento).ativa === true)
-    .map((documento): ContaDto => {
-      const dados = lerDocumento(documento);
+  const contas = (await consultas.contas(familiaId))
+    .filter(({ dados }) => dados.ativa === true)
+    .map(({ id, dados }): ContaDto => {
       const saldoInicialCentavos = dados.saldoInicialCentavos as number;
       return {
-        id: documento.id,
-        nome: ehPacoteLegado(dados.nome) ? (documento.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO.nome : "Conta indisponível") : dados.nome as string,
+        id,
+        nome: ehPacoteLegado(dados.nome) ? (id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO.nome : "Conta indisponível") : dados.nome as string,
         tipo: dados.tipo as TipoDeConta,
         saldoInicialCentavos,
         saldoCentavos: saldoInicialCentavos + ((dados.efeitosAcumuladosCentavos as number | undefined) ?? 0),
-        padrao: documento.id === ID_DA_CONTA_PADRAO,
+        padrao: id === ID_DA_CONTA_PADRAO,
       };
     });
   if (!contas.some((conta) => conta.padrao)) {
@@ -209,27 +207,6 @@ function erroDeContaNaoEncontrada(): ErroDeNegocio {
 export async function transferir(familiaId: string, uid: string, chaveDeIdempotencia: string,
   dados: { origemId: string; destinoId: string; valorCentavos: number }) {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "transferir" });
-  const familia = obterBanco().collection("familias").doc(familiaId);
-  const movimento = familia.collection("transferencias").doc();
-  const refs = [dados.origemId, dados.destinoId].map(id => familia.collection("contas").doc(id));
-  return executarEmTransacao({ familiaId, uid, chaveDeIdempotencia, pedido: { operacao: "transferir", dados },
-    acao: async transacao => {
-      const data = obterHojeNoFuso({ fuso: lerDocumento(await transacao.get(familia))?.fuso });
-      const contas = await Promise.all(refs.map(ref => transacao.get(ref)));
-      const [origem, destino] = contas.map(doc => lerDocumento(doc) ?? (doc.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined));
-      if (!origem?.ativa || !destino?.ativa || origem.tipo === "reserva" || destino.tipo === "reserva") {
-        throw new ErroDeNegocio({ codigo: "transferencia_invalida", status: 400, mensagem: "Escolha duas contas ativas fora das metas." });
-      }
-      const somas = await lerParaSomar({ transacao, referencias: refs });
-      refs.forEach((referencia, i) => somas.somar({ referencia,
-        deltas: { efeitosAcumuladosCentavos: i === 0 ? -dados.valorCentavos : dados.valorCentavos },
-        dadosSeNaoExistir: referencia.id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined }));
-      somas.gravar();
-      const descricao = origem.nome + " → " + destino.nome;
-      gravarDocumento(transacao, movimento, { ...dados, data, criadoEm: FieldValue.serverTimestamp(), criadoPor: uid });
-      registrarHistorico({ transacao, familiaId, uid, entidade: "transferencia", entidadeId: movimento.id,
-        acao: "transferida", antes: null, depois: { ...dados, titulo: descricao } });
-      return { id: movimento.id };
-    }
-  });
+  return escrita.executar({ familiaId, uid, chaveDeIdempotencia, acaoHistorico: "transferida",
+    pedido: { operacao: "transferir", dados } }, tx => transferirEntreContas(tx, dados));
 }

@@ -32,7 +32,9 @@ export function Lancamentos() {
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
   const [busca, pesquisar] = useState("");
-  const [tipo, mudarTipo] = useState("");
+  const tipoDoEndereco = parametros.get("tipo") === "fatura" ? "fatura" : "";
+  const [tipo, mudarTipo] = useState(tipoDoEndereco);
+  useEffect(() => mudarTipo(tipoDoEndereco), [tipoDoEndereco]);
   const [situacao, mudarSituacao] = useState("");
   const termo = normalizar(busca);
   const filtrando = Boolean(termo || tipo || situacao);

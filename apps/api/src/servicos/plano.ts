@@ -1,12 +1,11 @@
+import { consultas } from "../repositorios/index.ts";
 import { calcularMesesQueFaltam } from "./fixos.ts";
 import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { calcularSugestaoDoMes, contarMesesEntre } from "../dominio/metas.ts";
-import type { DocumentData } from "firebase-admin/firestore";
-import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
+import type { Registro } from "../repositorios/financeiro.ts";
 import { montarDataNoMes, obterHojeNoFuso, obterIntervaloDoMes, somarMeses } from "../dominio/datas.ts";
 import { PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
-import { obterBanco } from "../firebase.ts";
 import { listarFaturasPorVencimento } from "./cartoes.ts";
 import { listarContasDaFamilia } from "./contas.ts";
 import { listarLancamentosPorVencimento } from "./lancamentos.ts";
@@ -14,10 +13,8 @@ import { exigirPapel } from "./permissoes.ts";
 
 export async function planejar(familiaId: string, uid: string) {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
-  const raiz = obterBanco().collection("familias").doc(familiaId);
-  const familia = await raiz.get();
-  const indexada = familia.get("indiceFaturas") === 1;
-  const hoje = obterHojeNoFuso({ fuso: familia.get("fuso") });
+  const { indexada, fuso } = await consultas.familia(familiaId);
+  const hoje = obterHojeNoFuso({ fuso });
   const mes = hoje.slice(0,7);
   const periodo = (meses: number) => somarMeses({ mes, meses });
   const inicio = periodo(-3) + "-01";
@@ -26,40 +23,29 @@ export async function planejar(familiaId: string, uid: string) {
     listarContasDaFamilia({ familiaId }),
     listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: true }),
     listarFaturasPorVencimento({ familiaId, hoje, comPendencias: indexada, inicio: indexada ? inicio : "0001-01-01", fim }),
-    raiz.collection("tetos").get(),
-    raiz.collection("lancamentos").where("origem","==","compraNoCartao").where("vencimento",">=",mes+"-01").get(),
+    consultas.limites(familiaId),
+    consultas.parcelas(familiaId, mes),
     lerAssinaturas(familiaId),
   ]);
-  return montarPlano({ mes, contas, itens, faturas, limites: limites.docs.map(d => lerDocumento(d)),
-    compras: parcelas.docs.map(d => lerDocumento(d)), recorrencias,
+  return montarPlano({ mes, contas, itens, faturas, limites,
+    compras: parcelas, recorrencias,
     ...await carregarRecorrencias(familiaId, mes, itens) });
 }
 
-export async function carregarRecorrencias(familiaId: string, mes: string, itens: DocumentData[]) {
-  const raiz = obterBanco().collection("familias").doc(familiaId);
-  const [fixos, metas] = await Promise.all([
-    raiz.collection("fixos").where("excluidoEm","==",null).get(),
-    raiz.collection("metas").where("situacao","in",["ativa","concluida"]).get(),
-  ]);
-  const ausentes = metas.docs.filter(d => !itens.some(i => i.id === "meta_" + d.id + "_" + mes));
-  const ignoradas = ausentes.length ? await obterBanco().getAll(...ausentes.map(d =>
-    raiz.collection("lancamentos").doc("meta_" + d.id + "_" + mes))) : [];
-  return {
-    fixos: fixos.docs.map(d => ({ ...lerDocumento(d), id: d.id })),
-    objetivos: metas.docs.map(d => ({ ...lerDocumento(d), id: d.id })),
-    excluidos: new Set(ignoradas.filter(d => d.exists).map(d => d.id)) };
+export async function carregarRecorrencias(familiaId: string, mes: string, itens: Registro[]) {
+  return consultas.carregarRecorrencias(familiaId, mes, itens.map(i => ({ id: i.id })));
 }
 
 type DadosDoPlano = {
   mes: string;
-  contas: DocumentData[];
-  itens: DocumentData[];
-  faturas: DocumentData[];
-  limites: DocumentData[];
-  compras: DocumentData[];
-  recorrencias: DocumentData[];
-  fixos: DocumentData[];
-  objetivos: DocumentData[];
+  contas: Registro[];
+  itens: Registro[];
+  faturas: Registro[];
+  limites: Registro[];
+  compras: Registro[];
+  recorrencias: Registro[];
+  fixos: Registro[];
+  objetivos: Registro[];
   excluidos: Set<string>;
 };
 

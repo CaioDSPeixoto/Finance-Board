@@ -307,6 +307,11 @@ body {
   color: var(--cor-aviso);
   background: var(--cor-aviso-fundo);
 }
+@media (640px <= width < 768px), (width >= 1024px) {
+  .menu-triplo > li > a { display: grid; grid-template-columns: 1fr auto; gap: .5rem; padding: .875rem; }
+  .menu-triplo > li > a > :nth-child(2) { grid-column: 1 / -1; grid-row: 2; align-self: start; }
+  .menu-triplo > li > a > :last-child { grid-column: 2; grid-row: 1; }
+}
 .menu-caju > li:hover { border-color: var(--cor-destaque-claro); }
 .atalho-caju {
   position: relative;

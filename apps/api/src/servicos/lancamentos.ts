@@ -1,8 +1,7 @@
 import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
-import { consultarComIndice } from "./consultaComIndice.ts";
+import { consultas } from "../repositorios/index.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
-import type { QuerySnapshot } from "firebase-admin/firestore";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { FieldValue, type DocumentData, type DocumentReference, type Transaction } from "firebase-admin/firestore";
 import { obterIntervaloDoMes } from "../dominio/datas.ts";
@@ -92,7 +91,6 @@ export async function listarLancamentosDoMes({
 }
 
 // Compartilha apenas snapshots durante a consulta. A decifragem continua por requisição.
-const pendencias = new Map<string, Promise<QuerySnapshot>>();
 
 export async function listarLancamentosPorVencimento({
   incluirAtrasados = false, somenteAbertos = false,
@@ -105,33 +103,11 @@ export async function listarLancamentosPorVencimento({
   incluirAtrasados?: boolean; somenteAbertos?: boolean;
   fim: string;
 }): Promise<LancamentoDto[]> {
-  const colecao = obterBanco().collection(`familias/${familiaId}/lancamentos`);
-  const origens: readonly string[] = [ORIGENS_DE_LANCAMENTO.normal, ORIGENS_DE_LANCAMENTO.fixo, ORIGENS_DE_LANCAMENTO.meta];
-  const intervalo = colecao.where("vencimento", ">=", inicio).where("vencimento", "<=", fim);
-  let documentos;
-  if (incluirAtrasados) {
-    const chave = familiaId + "/" + fim;
-    let abertas = pendencias.get(chave);
-    if (!abertas) {
-      const naoQuitadas = colecao.where("quitado", "==", false);
-      abertas = consultarComIndice("pendencias",
-        naoQuitadas.where("origem", "in", origens).where("excluidoEm", "==", null).where("vencimento","<=",fim),
-        naoQuitadas.where("vencimento","<=",fim),
-      ).finally(() => pendencias.delete(chave));
-      pendencias.set(chave, abertas);
-    }
-    const [pendentes, pagas] = await Promise.all([abertas, somenteAbertos ? null :
-      consultarComIndice("quitados", intervalo.where("quitado", "==", true), intervalo)]);
-    const abertasValidas = pendentes.docs.filter(doc =>
-      doc.get("excluidoEm") === null && origens.includes(doc.get("origem")) && doc.get("vencimento") <= fim);
-    const quitadas = pagas?.docs.filter(doc => doc.get("quitado") === true) ?? [];
-    documentos = [...new Map([...abertasValidas, ...quitadas].map(doc => [doc.id, doc])).values()];
-  } else documentos = (await intervalo.get()).docs;
+  const documentos = await consultas.vencimentos(familiaId, inicio, fim, incluirAtrasados, somenteAbertos);
   return documentos
-    .flatMap(documento => {
-      const dados = lerDocumento(documento);
+    .flatMap(({ id, dados, revisao }) => {
       if (dados.excluidoEm !== null || dados.cartaoId || dados.vencimento > fim) return [];
-      return [{ ...paraLancamentoDto({ id: documento.id, dados }), revisao: documento.updateTime.valueOf() }];
+      return [{ ...paraLancamentoDto({ id, dados }), revisao }];
     })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || (a.titulo ?? "").localeCompare(b.titulo ?? "", "pt-BR"));
 }

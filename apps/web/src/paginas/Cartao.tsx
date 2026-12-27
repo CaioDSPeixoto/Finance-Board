@@ -1,3 +1,4 @@
+import { RegistrarFatura } from "../componentes/RegistrarFatura";
 import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Parcelas } from "../componentes/AcoesDoLancamento";
@@ -103,12 +104,12 @@ export function Cartao() {
         <button type="button" onClick={() => irParaMes(-1)} aria-label={textos.cartoes.faturaAnterior} className={classes.botaoDeIcone}>
           <Icone nome="voltar" />
         </button>
-        <h2 className="font-semibold first-letter:uppercase">{textos.cartoes.faturaDoMes(formatarNomeDoMes({ mes }))}</h2>
+        <h2 className="text-center font-semibold">Fechamento em {formatarNomeDoMes({ mes })}</h2>
         <button type="button" onClick={() => irParaMes(1)} aria-label={textos.cartoes.proximaFatura} className={classes.botaoDeIcone}>
           <Icone nome="seguir" />
         </button>
       </div>
-      <PainelDaFatura key={mes} cartao={cartao} mes={mes} />
+      <PainelDaFatura key={cartao.id + mes} cartao={cartao} mes={mes} />
     </main>
   );
 }
@@ -120,6 +121,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
   const categorias = useCategorias({ familiaId: familia.id });
   const [busca] = useSearchParams();
   const [pagando, setPagando] = useState(busca.get("pagar") === "1");
+  const [registrando, setRegistrando] = useState(false);
   if (detalhe.isPending) return <EsqueletoDeLista linhas={3} />;
   if (detalhe.isError) return <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(detalhe.error.message)} aoTentarDeNovo={() => void detalhe.refetch()} />;
   const { fatura, itens } = detalhe.data;
@@ -146,7 +148,8 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
           </p>
         )}
         {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}><ValorProtegido>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</ValorProtegido></p>}
-        {podePagar && !pagando && (
+        {(!pagando || !podePagar) && <RegistrarFatura cartao={cartao} fatura={fatura} aoAbrir={setRegistrando} />}
+        {podePagar && !pagando && !registrando && (
           <button type="button" onClick={() => setPagando(true)} className={`${classes.botaoPrimario} h-12`}>
             <Icone nome="confirmar" />
             {textos.cartoes.pagarFatura}
@@ -484,7 +487,7 @@ function Conferencia({ cartao, mes, total }: { cartao: DadosDoCartao; mes: strin
     </details>
     {cartao.limiteJaUsadoCentavos > 0 && pode(familia, "comprar") && pode(familia, "editarCartoes") &&
       <details className={classes.cartao}>
-        <summary>{t.anterior}</summary>
+        <summary>Distribuir saldo anterior em parcelas</summary>
         <div className="grid gap-3">
           <p>{t.anteriorInfo} <ValorProtegido>{formatarCentavos(cartao.limiteJaUsadoCentavos)}</ValorProtegido></p>
           <label>{t.valor}<CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={setValor} /></label>

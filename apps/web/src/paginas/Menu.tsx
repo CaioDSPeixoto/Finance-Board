@@ -1,3 +1,5 @@
+import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
+import { ferramentas } from "../textos/ferramentas";
 import { GuiaDaCaju } from "../componentes/GuiaDaCaju";
 import { promptFinanceiro } from "../textos/promptFinanceiro";
 import { useRef, useState } from "react";
@@ -11,51 +13,116 @@ import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
-export function Menu() {
-  const textos = useTextos();
-  const { familia } = useFamiliaAtual();
-  const usuario = useUsuarioAtual();
-  const sair = useSair();
-  return (
-    <main className={classes.pagina}>
-      <header>
-        <h1 className={classes.tituloDaPagina}>{textos.menu.titulo}</h1>
-        <p className={`${classes.subtituloDaPagina} break-all`}>
-          {familia.nome}
-          {usuario.data?.email && `${textos.formato.separador}${usuario.data.email}`}
-        </p>
-      </header>
-      <GuiaDaCaju />
-      <ul className="menu-caju grid gap-3 sm:grid-cols-2">
-        <ItemDoMenu para="/financas" icone="grafico" titulo="Minha saúde financeira" descricao="Radar da Caju, dívidas, simuladores e relatórios" />
-        <ItemDoMenu para="/cartoes" icone="cartoes" titulo={textos.cartoes.titulo} descricao={textos.gestao.menuCartoes} />
-        {pode(familia,"lancar") && pode(familia,"pagar") && <ItemDoMenu para="/importar" icone="contas" titulo="Importar extrato" descricao="Conferir movimentos de um CSV ou OFX" />}
-        <ItemDoMenu para="/contas" icone="contas" titulo={textos.contas.titulo} descricao={textos.contas.descricaoNoMenu} />
-        <ItemDoMenu para="/fixos" icone="fixos" titulo={textos.fixos.titulo} descricao={textos.fixos.descricaoNoMenu} />
-        <ItemDoMenu para="/metas" icone="meta" titulo={textos.metas.titulo} descricao={textos.metas.descricaoNoMenu} />
-        <ItemDoMenu para="/conquistas" icone="trofeu" titulo="Conquistas da Caju" descricao="Missões, selos e progresso da família" />
-        <ItemDoMenu para="/familia" icone="familia" titulo={textos.familia.titulo} descricao={textos.familia.descricaoNoMenu} />
-        <ItemDoMenu para="/configuracoes" icone="configuracoes" titulo={textos.configuracoes.titulo} descricao={textos.configuracoes.descricaoNoMenu} />
-        {usuario.data?.podeConvidar && (
-          <ItemDoMenu para="/convidar" icone="convite" titulo={textos.convidarPessoas.titulo} descricao={textos.convidarPessoas.descricaoNoMenu} />
-        )}
-        {usuario.data?.ehAdministrador && (
-          <li className="rounded-xl border border-destaque bg-destaque-fundo"><span className="block px-4 pt-3 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</span><ul><ItemDoMenu para="/usuarios" icone="familia" titulo={textos.usuariosDoSistema.titulo} descricao={textos.usuariosDoSistema.descricaoNoMenu} /></ul></li>
-        )}
-      </ul>
-      {pode(familia,"exportar") && <Exportar key={familia.id} />}
-      <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={`${classes.botaoPerigoSuave} h-12 w-full`}>
-        <Icone nome="sair" />
-        {textos.menu.sairDoApp}
-      </button>
-    </main>
-  );
+type Item = { para: string; icone: NomeDoIcone; titulo: string; descricao: string; termos?: string };
+
+function normalizar(valor: string) {
+  return valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 }
 
-function ItemDoMenu({ para, icone, titulo, descricao }: { para: string; icone: NomeDoIcone; titulo: string; descricao: string }) {
+export function Menu() {
+  const textos = useTextos();
+  const { familia, abrirLancamento } = useFamiliaAtual();
+  const usuario = useUsuarioAtual();
+  const sair = useSair();
+  const [busca, pesquisar] = useState("");
+  const filtro = normalizar(busca);
+  const palavras = filtro.split(/\s+/);
+  const combina = (valor: string) => {
+    const texto = normalizar(valor);
+    return palavras.every(p => texto.includes(p));
+  };
+  const rotina: Item[] = [
+    { para:"/contas", icone:"contas", titulo:textos.contas.titulo, descricao:"Confira saldos, extratos e transferências.", termos:"banco carteira dinheiro ajustar pix" },
+    { para:"/cartoes", icone:"cartoes", titulo:textos.cartoes.titulo, descricao:"Veja compras, parcelas, assinaturas e faturas.", termos:"ver cartão crédito pagar registrar lançar fatura aberta próxima limite compra" },
+    { para:"/fixos", icone:"fixos", titulo:textos.fixos.titulo, descricao:"Organize o que se repete, como aluguel e salário.", termos:"mensal recorrente água luz" },
+  ];
+  const estrategia: Item[] = [
+    { para:"/metas", icone:"meta", titulo:textos.metas.titulo, descricao:"Acompanhe quanto falta para alcançar um objetivo.", termos:"guardar poupar reserva aporte" },
+    { para:"/financas", icone:"grafico", titulo:"Saúde financeira", descricao:"Explore orçamentos, relatórios e simulações." },
+  ];
+  const extras: Item[] = [
+    { para:"/conquistas", icone:"trofeu", titulo:"Conquistas da Caju", descricao:"Veja as missões e os selos da família." },
+  ];
+  if (pode(familia,"lancar") && pode(familia,"pagar")) extras.unshift({
+    para:"/importar", icone:"contas", titulo:"Importar extrato", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco conciliar" });
+  const ajustes: Item[] = [
+    { para:"/familia", icone:"familia", titulo:textos.familia.titulo, descricao:textos.familia.descricaoNoMenu, termos:"permissões convidar trocar" },
+    { para:"/configuracoes", icone:"configuracoes", titulo:textos.configuracoes.titulo, descricao:"Senha, notificações, aparência e privacidade.", termos:"tema cores letra push segurança" },
+  ];
+  if (usuario.data?.podeConvidar) ajustes.push({ para:"/convidar", icone:"convite", titulo:textos.convidarPessoas.titulo, descricao:textos.convidarPessoas.descricaoNoMenu });
+  const atalhos: Item[] = [
+    { para:"/", icone:"inicio", titulo:"Início", descricao:"Confira o saldo e os próximos vencimentos.", termos:"vencidos resumo" },
+    { para:"/lancamentos", icone:"lancamentos", titulo:"Lançamentos", descricao:"Veja entradas, gastos e pagamentos do mês.", termos:"ver pagar receber lixeira histórico despesas" },
+    { para:"/planejamento", icone:"calendario", titulo:"Planejar", descricao:"Veja parcelas e saldos previstos para os próximos meses.", termos:"calendário ver parcelas futuro planejamento" },
+    ...ferramentas.map(f=>({...f, icone:"grafico" as const, para:"/financas?aba="+encodeURIComponent(f.titulo)})),
+  ];
+  const resultados = filtro ? [...rotina,...estrategia,...extras,...ajustes,...atalhos]
+    .filter(i=>combina([i.titulo,i.descricao,i.termos].join(" ")))
+    .sort((a,b)=>Number(combina(b.titulo))-Number(combina(a.titulo))) : [];
+  const lancar = filtro && pode(familia,"lancar") && combina("novo lançamento lançar registrar adicionar entrada gasto despesa receita");
+  const exibirSaida = combina("sair da conta encerrar sessão logout");
+  const exportar = pode(familia,"exportar") && combina(textos.baixar+" baixar json IA dados");
+  const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado");
+  const guia = combina("Guia da Caju ajuda tutorial por onde começar primeiros passos");
+  return <main className={classes.pagina}>
+    <header className="grid gap-3">
+      <h1 className={classes.tituloDaPagina}>{textos.menu.titulo}</h1>
+      <div className="flex items-center gap-2">
+        <input type="search" autoComplete="off" className={classes.campo+" min-w-0"} aria-label="Buscar no menu"
+          placeholder="Buscar função ou tarefa" value={busca} onChange={e=>pesquisar(e.target.value)} />
+        {busca && <button className={classes.linkDeAcao} onClick={()=>pesquisar("")}>Limpar</button>}
+      </div>
+    </header>
+    {guia && <div className="grid items-start gap-2 sm:grid-cols-2"><PrimeirosPassos /><GuiaDaCaju /></div>}
+    {filtro ? <>
+      <p role="status" className={classes.textoSuave}>{resultados.length || exportar || admin || guia || lancar || exibirSaida
+        ? "Resultados da busca" : "Nada encontrado. Tente buscar por saldo, cartão ou metas."}</p>
+      {lancar && <button className={classes.botaoPrimario} onClick={abrirLancamento}>
+        <Icone nome="mais" />{textos.navegacao.novoLancamento}
+      </button>}
+      {resultados.length>0 && <Lista itens={resultados} />}
+    </> : <>
+      <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
+      <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
+      <Grupo titulo="Extras opcionais" itens={extras} detalhe={exportar ? "Exportar dados" : undefined}>
+        {exportar && <Exportar key={familia.id} />}
+      </Grupo>
+      <Grupo titulo="Família e configurações" itens={ajustes} />
+    </>}
+    {filtro && exportar && <Exportar key={familia.id} />}
+    {admin && <section className="rounded-2xl border border-destaque bg-destaque-fundo p-3">
+      <h2 className="mb-2 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</h2>
+      <Lista itens={[{para:"/usuarios",icone:"familia",titulo:textos.usuariosDoSistema.titulo,descricao:textos.usuariosDoSistema.descricaoNoMenu}]} />
+    </section>}
+    {exibirSaida && <footer className="grid gap-2 text-center">
+      <p className={classes.textoPequenoSuave+" break-all"}>{usuario.data?.email}</p>
+      <button type="button" onClick={() => sair.mutate()} disabled={sair.isPending} className={classes.botaoPerigoSuave+" h-12 w-full"}>
+        <Icone nome="sair" />{textos.menu.sairDoApp}
+      </button>
+    </footer>}
+  </main>;
+}
+
+function Grupo({ titulo, itens, detalhe, children }: { titulo:string; itens:Item[]; detalhe?:string; children?:React.ReactNode }) {
+  return <details className={classes.cartao}>
+    <summary className="cursor-pointer font-bold">{titulo}
+      <span className={"mt-1 block font-normal "+classes.textoPequenoSuave}>
+        {[...itens.map(i=>i.titulo),detalhe].filter(Boolean).join(" · ")}
+      </span>
+    </summary>
+    <div className="mt-3 grid gap-2"><Lista itens={itens} />{children}</div>
+  </details>;
+}
+
+function Lista({ itens }: { itens:Item[] }) {
+  const colunas = itens.length === 3 ? "sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3" : itens.length > 1 ? "sm:grid-cols-2" : "";
+  return <ul className={"menu-caju grid gap-2 "+colunas+(itens.length === 3 ? " menu-triplo" : "")}>{itens.map(i=><ItemDoMenu key={i.para} {...i} />)}</ul>;
+}
+
+function ItemDoMenu({ para, icone, titulo, descricao }: Item) {
   return (
     <li>
-      <Link data-guia={para.slice(1)} to={para} className={classes.linhaClicavel + " h-full"}>
+      <Link data-guia={para.slice(1)} to={para} className={classes.linhaClicavel + " h-full max-sm:p-3 [overflow-wrap:anywhere]"}>
         <IconeEmCirculo icone={icone} tom="destaque" />
         <span className="min-w-0 flex-1">
           <span className="block font-extrabold">{titulo}</span>

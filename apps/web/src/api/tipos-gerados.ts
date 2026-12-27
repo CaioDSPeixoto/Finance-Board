@@ -7271,6 +7271,7 @@ export interface components {
             saldoAnteriorMes?: string;
             /** @example 2026-12 */
             primeiroFechamento?: string;
+            saldoFaturaEsperadoCentavos?: number;
             parcelasPagas?: number;
             assinaturaId?: string;
             /** @description Valor em centavos */

@@ -1,15 +1,13 @@
-import type { DocumentData } from "firebase-admin/firestore";
+import { consultas } from "../repositorios/index.ts";
+import type { Registro } from "../repositorios/financeiro.ts";
 import { montarDataNoMes, somarMeses } from "../dominio/datas.ts";
 import { calcularCicloDaCompra } from "../dominio/cartoes.ts";
-import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
-import { obterBanco } from "../firebase.ts";
 
 export async function lerAssinaturas(familiaId: string) {
-  const docs = await obterBanco().collection("familias/" + familiaId + "/assinaturas").where("ativa","==",true).get();
-  return docs.docs.map(d => ({ ...lerDocumento(d), id: d.id }));
+  return consultas.assinaturas(familiaId);
 }
 
-export function projetarAssinaturas(mes: string, recorrencias: DocumentData[]) {
+export function projetarAssinaturas(mes: string, recorrencias: Registro[]) {
   const periodo = (meses: number) => somarMeses({ mes, meses });
   const assinaturas = recorrencias.filter(a => a.ativa).map(a => ({
     pausada: a.pausada === true, id: a.id as string, cartaoId: a.cartaoId as string, titulo: a.titulo as string,

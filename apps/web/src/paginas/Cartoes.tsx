@@ -34,7 +34,7 @@ export function Cartoes() {
         {podeEscrever && !formularioAberto && (
           <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
             <Icone nome="mais" tamanho={18} />
-            {textos.geral.adicionar}
+            Novo cartão
           </button>
         )}
       </header>

@@ -31,7 +31,7 @@ export function Metas() {
   const botaoDeAdicionar = podeEscrever && (
     <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
       <Icone nome="mais" tamanho={18} />
-      {textos.geral.adicionar}
+      Nova meta
     </button>
   );
   return (

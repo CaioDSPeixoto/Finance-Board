@@ -174,3 +174,7 @@ Na validação local, o fluxo com CSV colado em 360 e 1280 px marcou Mercado par
 - [Fase 6.3 — Avisos push da Caju](docs/fase-6-3.md)
 
 - [Fase 6.4 — Conquistas da Caju](docs/fase-6-4.md)
+
+- [Fase 6.5 — Repositórios, modelo relacional e plano de migração](docs/fase-6-5.md)
+
+- [Navegação e primeiros passos](docs/navegacao.md)

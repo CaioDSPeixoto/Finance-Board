@@ -1,4 +1,4 @@
-import type { DocumentData } from "firebase-admin/firestore";
+import type { Registro } from "../repositorios/financeiro.ts";
 import type { montarPlano } from "./plano.ts";
 
 type Periodo = {
@@ -6,7 +6,7 @@ type Periodo = {
   porCategoriaCentavos: Record<string, number>;
 };
 
-export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagamentos" | "ajustes", DocumentData[]>) {
+export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagamentos" | "ajustes", Registro[]>) {
   const mensal: Record<string, Periodo> = Object.create(null);
   const anual: Record<string, Periodo> = Object.create(null);
   function acumular(data: string, aplicar: (p: Periodo) => void) {
@@ -35,7 +35,7 @@ export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagam
 }
 
 export function indicadores(dados: Record<"contas" | "cartoes" | "faturas" | "pagamentos" |
-  "ajustes" | "lancamentos" | "assinaturas", DocumentData[]>, plano: ReturnType<typeof montarPlano>) {
+  "ajustes" | "lancamentos" | "assinaturas", Registro[]>, plano: ReturnType<typeof montarPlano>) {
   const { mensal, anual } = resumirPeriodos(dados);
   const liberacao = dados.faturas.filter(f => f.abertoCentavos > 0).map(f => ({
     cartaoId: f.cartaoId, faturaId: f.id, vencimento: f.vencimento, sePagaIntegralmenteCentavos: f.abertoCentavos,

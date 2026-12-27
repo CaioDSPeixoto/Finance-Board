@@ -1,3 +1,4 @@
+import { identificarPedido, recuperarResultado } from "../repositorios/idempotencia.ts";
 import { versoesDosMembros } from "../cifra/chavesDaRequisicao.ts";
 import { atualizarDocumento, gravarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { ErroDeNegocio } from "../erros.ts";
@@ -17,10 +18,7 @@ export async function executarEmTransacao<TResultado>({
   pedido?: Record<string, unknown>;
   acao: (transacao: Transaction) => Promise<TResultado>;
 }): Promise<TResultado> {
-  if (chaveDeIdempotencia && !pedido) throw new Error("Operação sem identificação.");
-  const assinatura = JSON.stringify(pedido, (_, valor) =>
-    valor && typeof valor === "object" && !Array.isArray(valor)
-      ? Object.fromEntries(Object.entries(valor).sort(([a], [b]) => a.localeCompare(b))) : valor);
+  const assinatura = identificarPedido(chaveDeIdempotencia, pedido);
   const banco = obterBanco();
   const idempotenciaRef = chaveDeIdempotencia
     ? banco.doc(`familias/${familiaId}/idempotencia/${uid}_${chaveDeIdempotencia}`)
@@ -36,11 +34,7 @@ export async function executarEmTransacao<TResultado>({
       const existente = await transacao.get(idempotenciaRef);
       if (existente.exists) {
         const salvo = lerDocumento(existente);
-        if (!salvo || salvo.assinatura !== assinatura) throw new ErroDeNegocio({
-          codigo: "idempotencia_conflitante", status: 409,
-          mensagem: "Esta operação já foi registrada. Confira os dados antes de tentar novamente.",
-        });
-        return salvo.resultado as TResultado;
+        return recuperarResultado<TResultado>(salvo, assinatura);
       }
     }
 

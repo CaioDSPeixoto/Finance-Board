@@ -62,8 +62,18 @@ const mov = await chamar("/transferencias",dados,"POST",201,chave);
 await chamar("/transferencias",dados,"POST",201,chave);
 await chamar("/operacoes",{acao:"estornarTransferencia",id:mov.id});
 await chamar("/operacoes",{acao:"estornarTransferencia",id:mov.id},"POST",409);
-await chamar("/operacoes",{acao:"ajustar",contaId:conta.id,esperado:100000,saldoCentavos:101000,motivo:"Conferência local"});
-await chamar("/contas/"+conta.id+"/extrato?mes="+mes);
+const ajusteLocal = {acao:"ajustar",contaId:conta.id,esperado:100000,saldoCentavos:101000,motivo:"Conferência local"};
+const chaveAjuste = crypto.randomUUID();
+const ajustarLocal = () => chamar("/operacoes",ajusteLocal,"POST",undefined,chaveAjuste);
+const [primeiroAjuste, repeticao] = await Promise.all([ajustarLocal(), ajustarLocal()]);
+if (primeiroAjuste.id !== repeticao.id) throw Error("Ajuste duplicado");
+await chamar("/operacoes",{...ajusteLocal,saldoCentavos:102000},"POST",409,chaveAjuste);
+await chamar("/operacoes",ajusteLocal,"POST",409);
+const extratoAjustado = await chamar("/contas/"+conta.id+"/extrato?mes="+mes);
+if (extratoAjustado.length !== 3 || extratoAjustado.reduce((s,l)=>s+l.valorCentavos,0)!==1000 ||
+    !extratoAjustado.some(l=>l.id===primeiroAjuste.id && l.descricao===ajusteLocal.motivo))
+  throw Error("Divergência no extrato após transferência, estorno e ajuste");
+
 const l = await chamar("/lancamentos",{titulo:"Despesa",tipo:"despesa",vencimento:data,valorCentavos:10000});
 const revisao = (await chamar("/lancamentos?mes="+mes)).lancamentos.find(x => x.id === l.id).revisao;
 const path = "/lancamentos/"+l.id;
@@ -331,6 +341,23 @@ const depoisDoResgate = await conferirJornada();
 if (depoisDoResgate.lista.find(s=>s.id==="metade").completo || depoisDoResgate.ganhos!==metade.ganhos-1)
   throw Error("Marco após resgate divergente");
 console.log("Jornada da Caju conferida após resgate de um centavo");
+const inicial = await chamar("/cartoes",{nome:"Fatura local",titular:"Casa",emissor:"outro",bandeira:"semBandeira",
+  limiteCentavos:100000,limiteJaUsadoCentavos:15000,diaDeFechamento:25,diaDeVencimento:5});
+const rotaInicial = "/cartoes/"+inicial.id;
+const existente = {data,parcelas:1,saldoAnteriorMes:prazoMes,saldoFaturaEsperadoCentavos:0,valorCentavos:15000,titulo:"Saldo da fatura"};
+await chamar(rotaInicial+"/compras",existente);
+const complemento = {data,parcelas:1,primeiroFechamento:prazoMes,saldoFaturaEsperadoCentavos:15000,valorCentavos:3500,titulo:"Saldo da fatura"};
+const chaveComplemento = crypto.randomUUID();
+await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
+await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
+await chamar(rotaInicial+"/compras",complemento,"POST",409);
+const futura = (await chamar(rotaInicial+"/faturas/"+prazoMes)).fatura;
+const vencimentoFuturo = futura.vencimento.slice(0,7);
+const noMes = (await chamar("/faturas?mes="+vencimentoFuturo)).faturas.filter(f=>f.cartaoId===inicial.id);
+const atualizado = (await chamar("/cartoes")).cartoes.find(c=>c.id===inicial.id);
+if (prazoMes===vencimentoFuturo || noMes.length!==1 || noMes[0].abertoCentavos!==18500 ||
+    atualizado.limiteJaUsadoCentavos!==0 || atualizado.usadoCentavos!==18500)
+  throw Error("Divergência de vencimento ou limite na fatura existente");
 base = "/api";
 await chamar("/eu/recuperacao",{senhaAtual:senha,nome:nomeDoResponsavel,responsavel:"mae"});
 await chamar("/auth/solicitar-recuperacao",{email});

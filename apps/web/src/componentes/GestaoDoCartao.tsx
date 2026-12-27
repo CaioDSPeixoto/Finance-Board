@@ -11,9 +11,12 @@ import { Parcelas } from "./AcoesDoLancamento";
 type Props = { cartao: Cartao; abrir: (mes: string) => void };
 
 export function GestaoDoCartao(props: Props) {
+  const { familia } = useFamiliaAtual();
+  const podeComprar = pode(familia, "comprar");
+  const fixos = pode(familia, "fixos");
   const [aberto, mudar] = useState(false);
   return <details className="mt-3" onToggle={e => { if (e.currentTarget.open) mudar(true); }}>
-    <summary className="cursor-pointer py-2 font-bold">Compras, parcelas e assinaturas</summary>
+    <summary className="cursor-pointer py-2 font-bold">{podeComprar ? (fixos ? "Registrar compra, parcelas ou assinatura" : "Registrar compra ou parcelas") : "Parcelas e assinaturas"}</summary>
     {aberto && <Painel {...props} />}
   </details>;
 }

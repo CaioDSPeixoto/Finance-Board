@@ -1,10 +1,11 @@
+import { ferramentas } from "../textos/ferramentas";
 import { Radar } from "../componentes/Radar";
 import { Dividas } from "../componentes/Dividas";
 import { Relatorios } from "../componentes/Relatorios";
 import { LeituraDaCaju } from "../componentes/LeituraDaCaju";
 import { Orcamentos } from "../componentes/Orcamentos";
 import { Simulador } from "../componentes/Simulador";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { useAnalise, useCartoes, useCategorias, useContas, usePainel } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { obterHojeNoFuso } from "../utilidades/datas";
@@ -12,7 +13,6 @@ import { classes } from "../tema/classes";
 import { Diagnostico } from "../componentes/PainelFinanceiro";
 import { CarregamentoCaju } from "../componentes/CarregamentoCaju";
 
-const abas = ["Diagnóstico","Simulador","Orçamentos","Relatórios","Radar da Caju","Dívidas"];
 export function Financas() {
   const { familia } = useFamiliaAtual();
   return <Painel key={familia.id} />;
@@ -20,17 +20,21 @@ export function Financas() {
 
 function Painel() {
   const { familia } = useFamiliaAtual();
-  const [params] = useSearchParams();
-  const aba = abas.find(a=>a===params.get("aba")) ?? abas[0];
+  const [params, mudar] = useSearchParams();
+  const ferramenta = ferramentas.find(f=>f.titulo===params.get("aba")) ?? ferramentas[0]!;
+  const aba = ferramenta.titulo;
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
   const familiaId = familia.id;
   return <main className={classes.pagina}>
     <h1 className={classes.tituloDaPagina}>Saúde financeira</h1>
-    <nav aria-label="Finanças" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-      {abas.map(a=><Link key={a} aria-current={aba===a?"page":undefined} className={aba===a?classes.botaoPrimario:classes.botaoSecundario} to={"?aba="+encodeURIComponent(a)}>{a}</Link>)}
-    </nav>
+    <label className={classes.rotuloDeCampo}>O que você quer consultar?
+      <select className={classes.campo} value={aba} onChange={e=>mudar({aba:e.target.value})}>
+        {ferramentas.map(f=><option key={f.titulo}>{f.titulo}</option>)}
+      </select>
+      <span className={classes.textoSuave}>{ferramenta.descricao}</span>
+    </label>
     {aba==="Dívidas" ? <Dividas/> : aba==="Simulador" ? <Compra familiaId={familiaId} hoje={hoje}/> :
-      <PorCategoria familiaId={familiaId} hoje={hoje} aba={aba!}/>}
+      <PorCategoria familiaId={familiaId} hoje={hoje} aba={aba}/>}
   </main>;
 }
 

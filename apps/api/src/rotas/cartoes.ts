@@ -183,6 +183,7 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
         abertoEsperadoCentavos: dados.abertoEsperadoCentavos,
         saldoAnteriorMes: dados.saldoAnteriorMes,
         primeiroFechamento: dados.primeiroFechamento,
+        saldoFaturaEsperadoCentavos: dados.saldoFaturaEsperadoCentavos,
         parcelasPagas: dados.parcelasPagas,
         assinaturaId: dados.assinaturaId,
         categoriaId: dados.categoriaId,

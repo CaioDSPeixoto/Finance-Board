@@ -1,7 +1,8 @@
+import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Link } from "react-router";
 import { useCategorias, useResumo, type Resumo } from "../api/financeiro";
-import { usePreferencias, useSalvarPreferencias } from "../api/usuario";
+import { useValoresOcultos, usePreferencias, useSalvarPreferencias } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
@@ -16,6 +17,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 export function Inicio() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
+  const ocultos = useValoresOcultos();
   const resumo = useResumo({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
 
@@ -29,6 +31,10 @@ export function Inicio() {
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
       {resumo.data && !resumo.isError && (
         <>
+          {!ocultos && resumo.data.contas.length === 1 && resumo.data.contas[0]?.padrao &&
+            !resumo.data.mes.entradasCentavos && !resumo.data.mes.saidasCentavos &&
+            !resumo.data.proximosVencimentos.length && !resumo.data.faturasAPagar.length &&
+            <PrimeirosPassos key={familia.id} inicio />}
           <div className="grid gap-4 min-[1050px]:grid-cols-2">
             <Link data-guia="saldo" to="/contas" className={`${classes.cartaoDestaque} flex flex-col gap-4`}>
               <span className="flex items-center justify-between gap-3">

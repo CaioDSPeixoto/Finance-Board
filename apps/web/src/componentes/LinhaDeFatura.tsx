@@ -23,7 +23,7 @@ export function LinhaDeFatura({ fatura }: { fatura: Fatura }) {
       <Link to={`/cartoes/${fatura.cartaoId}?mes=${fatura.mes}`} className={`${classes.linhaClicavel} rounded-2xl`}>
         <SeloDoEmissor emissor={fatura.cartaoEmissor} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{textos.cartoes.faturaDe(fatura.cartaoNome)}</span>
+          <span className="block [overflow-wrap:anywhere] font-medium">{textos.cartoes.faturaDe(fatura.cartaoNome)}</span>
           <span className={`block ${classes.textoPequenoSuave}`}>{textos.cartoes.venceEm(formatarDataCurta({ data: fatura.vencimento }))}</span>
         </span>
         <span className="shrink-0 text-right">

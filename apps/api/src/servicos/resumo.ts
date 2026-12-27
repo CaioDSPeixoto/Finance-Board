@@ -1,9 +1,8 @@
 import { carregarRecorrencias, montarPlano } from "./plano.ts";
 import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
-import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
 import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarMeses, somarDias } from "../dominio/datas.ts";
 import { PAPEIS_QUE_ESCREVEM, PAPEIS_QUE_LEEM } from "../dominio/tipos.ts";
-import { obterBanco } from "../firebase.ts";
+import { consultas } from "../repositorios/index.ts";
 import { ehFaturaAPagar } from "../dominio/cartoes.ts";
 import { listarFaturasPorVencimento, type FaturaDto } from "./cartoes.ts";
 import { listarContasDaFamilia, type ContaDto } from "./contas.ts";
@@ -45,9 +44,8 @@ const QUANTIDADE_DE_PROXIMOS_VENCIMENTOS = 8;
 export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ResumoDto> {
   const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
 
-  const familia = await obterBanco().doc(`familias/${familiaId}`).get();
-  const hoje = obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
-  const indexada = familia.get("indiceFaturas") === 1;
+  const { indexada, fuso } = await consultas.familia(familiaId);
+  const hoje = obterHojeNoFuso({ fuso });
   const fimDaJanela = somarDias({ data: hoje, dias: DIAS_DA_JANELA_DE_VENCIMENTOS });
   const mesAtual = obterMesDaData({ data: hoje });
   const intervaloDoMes = obterIntervaloDoMes({ mes: mesAtual });

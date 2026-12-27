@@ -46,7 +46,7 @@ export function Fixos() {
           !formularioAberto && (
             <button type="button" onClick={() => setFormularioAberto(true)} className={`${classes.botaoPrimario} text-sm`}>
               <Icone nome="mais" tamanho={18} />
-              {textos.geral.adicionar}
+              Novo fixo
             </button>
           )
         }
@@ -80,7 +80,7 @@ export function Fixos() {
             podeEscrever && (
               <button type="button" onClick={() => setFormularioAberto(true)} className={classes.botaoPrimario}>
                 <Icone nome="mais" tamanho={18} />
-                {textos.geral.adicionar}
+                Novo fixo
               </button>
             )
           }

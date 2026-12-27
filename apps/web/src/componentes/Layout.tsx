@@ -32,6 +32,8 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const privado = useValoresOcultos();
   const clienteDeConsultas = useQueryClient();
   const { pathname } = useLocation();
+  const mostrarLancamento = ["/", "/lancamentos", "/planejamento"].includes(pathname)
+    && pode(familia, "lancar", "comprar", "fixos");
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
   const versaoAnterior = useRef<number | undefined>(undefined);
@@ -81,7 +83,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   }
 
   return (
-    <ProvedorDaFamilia value={{ familia, mostrarAviso: setAviso, escolherFamilia }}>
+    <ProvedorDaFamilia value={{ familia, abrirLancamento: () => setFolhaAberta(true), mostrarAviso: setAviso, escolherFamilia }}>
       <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
         <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
@@ -92,7 +94,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
               <span className={`block truncate ${classes.textoPequenoSuave}`}>{familia.nome}</span>
             </span>
           </div>
-          {pode(familia, "lancar", "comprar", "fixos") && (
+          {mostrarLancamento && (
             <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className={`${classes.botaoPrimario} h-12`}>
               <Icone nome="mais" />
               {textos.navegacao.novoLancamento}
@@ -111,7 +113,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
               <span className="truncate text-sm font-semibold md:hidden">{familia.nome}</span>
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              {pode(familia, "lancar", "comprar", "fixos") && (
+              {mostrarLancamento && (
                 <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className="flex h-11 items-center gap-1 rounded-full bg-destaque px-3 text-sm font-bold text-texto-sobre-destaque md:hidden">
                   <Icone nome="mais" tamanho={18} />
                   {textos.navegacao.lancar}
