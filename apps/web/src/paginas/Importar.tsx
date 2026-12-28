@@ -58,7 +58,15 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
       definirSaldo( /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null);
       identificar(f.name);
       editar("");
-      carregar(itens.map(m=>({...m,chave:crypto.randomUUID()})));
+      // Somente o resumo do identificador bancário sai do navegador.
+      carregar(await Promise.all(itens.map(async m=>{
+        if(cartao && m.referencia) {
+          const bytes=new TextEncoder().encode(familiaId+"|"+m.referencia);
+          const hash=await crypto.subtle.digest("SHA-256",bytes);
+          m.referencia=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+        }
+        return {...m,chave:crypto.randomUUID()};
+      })));
       mudar(itens[0]!.data.slice(0,7));
     } catch(e) { avisar((e as Error).message); }
     finally { bloquear(false); }

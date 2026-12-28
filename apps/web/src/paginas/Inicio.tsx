@@ -39,13 +39,18 @@ export function Inicio() {
           <section className={classes.cartaoDestaque+" grid gap-4 [overflow-wrap:anywhere]"}>
             <Link data-guia="saldo" to="/contas" className="grid gap-1">
               <span className="flex items-center justify-between gap-2 text-sm font-bold">
-                {textos.operacoes.livre}
+                Quanto posso gastar até o fim do mês?
                 <span className="flex items-center text-destaque-claro">{textos.inicio.verContas}<Icone nome="seguir" tamanho={16}/></span>
               </span>
-              <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(resumo.data.saldoDisponivelCentavos<0?classes.valorDeFalta:"")}>
-                <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
+              <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(resumo.data.mes.livreCentavos<0?classes.valorDeFalta:"")}>
+                <ValorProtegido>{formatarCentavos(Math.max(0,resumo.data.mes.livreCentavos))}</ValorProtegido>
               </strong>
             </Link>
+            <div className={classes.textoPequenoSuave}>
+              {resumo.data.mes.livreCentavos<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-resumo.data.mes.livreCentavos)}</ValorProtegido> para cobrir os compromissos.</p>}
+              Saldo em contas · <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
+              <p>Descontamos contas, faturas e aportes pendentes até o fim do mês. Sem contar receitas futuras ou limite de crédito.</p>
+            </div>
             <div className="grid grid-cols-2 gap-3 border-t border-borda pt-3 text-sm">
               <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
                 <strong><ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></strong>

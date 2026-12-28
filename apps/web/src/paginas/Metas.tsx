@@ -3,7 +3,7 @@ import { useValoresOcultos } from "../api/usuario";
 import { deslocarMes as deslocarPrevisao } from "../utilidades/datas";
 import { Conquistas } from "../componentes/Conquistas";
 import { DicaDaCaju } from "../componentes/Caju";
-import { pode } from "../api/financeiro";
+import { pode, useFixos, usePainel } from "../api/financeiro";
 import { useRef, useState, type FormEvent } from "react";
 import { useContas, useCriarMeta, useEditarMeta, useEncerrarMeta, useMetas, usePagarLancamento, type Meta } from "../api/financeiro";
 import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
@@ -11,7 +11,7 @@ import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Icone } from "../componentes/Icone";
 import { JanelaDeConfirmacao } from "../componentes/JanelaDeConfirmacao";
 import { SeletorDeConta } from "../componentes/SeletorDeConta";
-import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, EstadoVazio, IconeEmCirculo } from "../componentes/Visual";
+import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, IconeEmCirculo } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -43,9 +43,7 @@ export function Metas() {
       {formularioAberto && <FormularioDeMeta aoTerminar={() => setFormularioAberto(false)} />}
       {metas.isPending && <EsqueletoDeLista linhas={2} />}
       {metas.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(metas.error.message)} aoTentarDeNovo={() => void metas.refetch()} />}
-      {metas.data?.length === 0 && !formularioAberto && (
-        <EstadoVazio icone="meta" titulo={textos.metas.nenhumaAinda} texto={textos.metas.nenhumaAindaDetalhe} acao={botaoDeAdicionar} />
-      )}
+      {metas.data && !formularioAberto && <Reserva key={familia.id} metas={metas.data}/>}
       <ul className="grid gap-3 md:grid-cols-2">
         {metas.data?.map((meta) => (
           <CartaoDaMeta key={meta.id} meta={meta} />
@@ -53,6 +51,34 @@ export function Metas() {
       </ul>
     </main>
   );
+}
+
+const nomeReserva="Reserva de emergência";
+function Reserva({metas}:{metas:Meta[]}) {
+  const {familia}=useFamiliaAtual();
+  const fixos=useFixos({familiaId:familia.id});
+  const plano=usePainel(familia.id,"plano",true);
+  const [iniciar,abrir]=useState(false);
+  const ocultos=useValoresOcultos();
+  const meta=metas.find(m=>m.situacao!=="encerrada" && /^reserva (de )?emerg[eê]ncia$/i.test(m.nome.trim()));
+  if(fixos.error || plano.error) return <button className={classes.botaoSecundario}
+    onClick={()=>{void fixos.refetch();void plano.refetch()}}>Recalcular reserva de emergência</button>;
+  if(!fixos.data || !plano.data) return <p>Calculando reserva de emergência…</p>;
+  const mensal=fixos.data.reduce((s,f)=>s+(f.situacao==="ativo" && f.tipo==="despesa"?f.valorCentavos:0),0)
+    +plano.data.assinaturas.reduce((s,a)=>s+(a.pausada?0:a.valorCentavos),0);
+  const alvo=mensal*6;
+  const guardado=meta?.guardadoCentavos??0;
+  return <section className={classes.cartaoDestaque+" grid gap-3"}>
+    <h2 className="font-semibold">{nomeReserva}</h2>
+    {alvo>0?<><p>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
+      <strong className="text-xl"><ValorProtegido>{formatarCentavos(guardado)} de {formatarCentavos(alvo)}</ValorProtegido></strong>
+      {!ocultos && <BarraDeProgresso parte={Math.min(guardado,alvo)} total={alvo} tom="destaque" rotulo={nomeReserva}/>}
+      {meta && meta.valorAlvoCentavos!==alvo && <p>O alvo recomendado mudou. Confira o valor no plano de aportes abaixo.</p>}
+      {!meta && pode(familia,"metas") && (iniciar?
+        <FormularioDeMeta reserva={alvo} aoTerminar={()=>abrir(false)}/>:
+        <button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Planejar aportes</button>)}
+    </>:<Link className={classes.linkDeAcao} to="/fixos">Cadastre gastos fixos para calcular a meta de seis meses</Link>}
+  </section>;
 }
 
 function CartaoDaMeta({ meta }: { meta: Meta }) {
@@ -186,15 +212,15 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
   );
 }
 
-export function FormularioDeMeta({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
+export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoTerminar }: { reserva?:number; aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
   const criar = useCriarMeta({ familiaId: familia.id });
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
-  const [nome, setNome] = useState("");
-  const [valorAlvoCentavos, setValorAlvoCentavos] = useState(0);
-  const [prazoMes, setPrazoMes] = useState(mesAtual);
+  const [nome, setNome] = useState(reserva?nomeReserva:"");
+  const [valorAlvoCentavos, setValorAlvoCentavos] = useState(reserva??0);
+  const [prazoMes, setPrazoMes] = useState(reserva?"":mesAtual);
   const [jaGuardadoCentavos, setJaGuardadoCentavos] = useState(0);
   const [contaOrigemId, setContaOrigemId] = useState("");
   const contasDeOrigem = (contas.data ?? []).filter((conta) => conta.tipo !== "reserva");
@@ -209,7 +235,7 @@ export function FormularioDeMeta({ aoTerminar, aoSalvarComSucesso = aoTerminar }
       <h2 className="font-semibold">{textos.metas.novaMeta}</h2>
       <label className={classes.rotuloDeCampo}>
         {textos.metas.nome}
-        <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.metas.exemploDoNome} className={classes.campo} />
+        <input readOnly={!!reserva} value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.metas.exemploDoNome} className={classes.campo} />
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.metas.valorAlvo}

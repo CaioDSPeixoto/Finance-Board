@@ -7184,6 +7184,8 @@ export interface components {
             pagoCentavos: number;
             /** @description Entradas menos saídas do mês */
             resultadoCentavos: number;
+            /** @description Saldo sem reservas menos compromissos até o fim do mês, sem receitas futuras */
+            livreCentavos: number;
             /** @description Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu */
             saldoPrevistoNoFimDoMesCentavos: number;
         };
@@ -7461,6 +7463,7 @@ export interface components {
             itens: components["schemas"]["ItemDaFatura"][];
         };
         ItemDaFatura: {
+            referenciaOfx?: string;
             id: string;
             /** @enum {string} */
             tipo: "despesa" | "entrada";
@@ -7475,6 +7478,7 @@ export interface components {
             parcelaTotal: number | null;
         };
         DadosDaCompra: {
+            referenciaOfx?: string;
             lote?: {
                 /** Format: uuid */
                 id: string;

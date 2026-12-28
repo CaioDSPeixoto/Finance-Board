@@ -1,3 +1,4 @@
+import { useValoresOcultos } from "../api/usuario";
 import { RegistrarFatura } from "../componentes/RegistrarFatura";
 import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
@@ -157,6 +158,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
         )}
         {podePagar && pagando && <FormularioDePagamento cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}
       </section>
+      <CategoriasDaFatura itens={itens} categorias={categorias.data??[]} total={fatura.totalCentavos}/>
       <Conferencia cartao={cartao} mes={mes} total={fatura.totalCentavos} />
       <Secao titulo={textos.cartoes.compras}>
         {itens.length === 0 ? (
@@ -172,6 +174,37 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
       <Pagamentos cartaoId={cartao.id} mes={mes} pagamentos={detalhe.data.pagamentos} />
     </>
   );
+}
+
+function CategoriasDaFatura({itens,categorias,total}:{itens:ItemDaFatura[];categorias:Categoria[];total:number}) {
+  const ocultos=useValoresOcultos();
+  if(ocultos || !itens.length) return null;
+  const grupos=new Map<string,number>();
+  let creditos=0;
+  for(const item of itens) {
+    if(item.tipo==="entrada"){creditos+=item.valorCentavos;continue}
+    const nome=item.origem==="restanteDaFatura"?"Saldo anterior":item.origem==="jurosDaFatura"?"Juros e taxas":
+      categorias.find(c=>c.id===item.categoriaId)?.nome??"Sem categoria";
+    grupos.set(nome,(grupos.get(nome)??0)+item.valorCentavos);
+  }
+  const bruto=[...grupos.values()].reduce((a,b)=>a+b,0);
+  if(!bruto) return null;
+  const base=total>0?total:bruto;
+  return <section className={classes.cartao+" grid gap-3"}>
+    <h2 className="font-semibold">Fatura por categoria</h2>
+    {[...grupos].sort((a,b)=>b[1]-a[1]).map(([nome,valor])=>
+      <div key={nome} className="grid gap-1 text-sm">
+        <div className="flex flex-wrap justify-between gap-1"><span className="break-all">{nome}</span>
+          <b>{formatarCentavos(valor)} · {(valor/base).toLocaleString("pt-BR",{style:"percent",maximumFractionDigits:1})}</b>
+        </div>
+        <div aria-hidden className="h-2 rounded-full bg-superficie-alta">
+          <div className="h-full rounded-full bg-destaque" style={{width:100*valor/Math.max(bruto,base)+"%"}}/>
+        </div>
+      </div>)}
+    {creditos>0 && <p className={classes.textoPequenoSuave}>Créditos · {formatarCentavos(creditos)}. {total>0?
+      "As barras comparam gastos brutos. Os percentuais usam a fatura líquida e podem somar mais de 100%.":
+      "Fatura sem saldo devedor. Percentuais sobre gastos brutos."}</p>}
+  </section>;
 }
 
 function ItemDeCompra({ item, cartaoId, categorias }: { item: ItemDaFatura; cartaoId: string; categorias: Categoria[] }) {

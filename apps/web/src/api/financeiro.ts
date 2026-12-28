@@ -226,8 +226,9 @@ export function useExcluirLancamento({ familiaId }: { familiaId: string }) {
   });
 }
 
-export function useFixos({ familiaId }: { familiaId: string }) {
+export function useFixos({ familiaId, enabled = true }: { familiaId: string; enabled?: boolean }) {
   return useQuery({
+    enabled,
     queryKey: ["familia", familiaId, "fixos"],
     queryFn: async () => (await chamarApi<components["schemas"]["ListaDeFixos"]>({ caminho: `/api/familias/${familiaId}/fixos`, metodo: "GET" })).fixos,
   });
@@ -267,8 +268,9 @@ export function useExcluirFixo({ familiaId }: { familiaId: string }) {
     onSuccess: invalidar,
   });
 }
-export function useCartoes({ familiaId }: { familiaId: string }) {
+export function useCartoes({ familiaId, enabled = true }: { familiaId: string; enabled?: boolean }) {
   return useQuery({
+    enabled,
     staleTime: 60_000,
     queryKey: ["familia", familiaId, "cartoes"],
     queryFn: async () => (await chamarApi<components["schemas"]["ListaDeCartoes"]>({ caminho: `/api/familias/${familiaId}/cartoes`, metodo: "GET" })).cartoes,
@@ -361,8 +363,9 @@ export function useEstornarPagamentoDaFatura({ familiaId }: { familiaId: string 
     onSuccess: invalidar,
   });
 }
-export function useMetas({ familiaId }: { familiaId: string }) {
+export function useMetas({ familiaId, enabled = true }: { familiaId: string; enabled?: boolean }) {
   return useQuery({
+    enabled,
     queryKey: ["familia", familiaId, "metas"],
     queryFn: async () => (await chamarApi<components["schemas"]["ListaDeMetas"]>({ caminho: `/api/familias/${familiaId}/metas`, metodo: "GET" })).metas,
   });

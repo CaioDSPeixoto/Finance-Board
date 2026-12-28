@@ -91,7 +91,7 @@ function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,o
       for (const {m,valor} of lote) {
         if (!ativo.current) break;
         await chamarApi({caminho:"/api/familias/"+familiaId+"/cartoes/"+id+"/compras",metodo:"POST",
-          chaveDeIdempotencia:m.chave,corpo:{lote:grupo,...compraImportada(m,mes,esperado,projetadas.includes(m.chave)),categoriaId:categorias.categoria(m)}});
+          chaveDeIdempotencia:m.chave,corpo:{lote:grupo,referenciaOfx:m.referencia,...compraImportada(m,mes,esperado,projetadas.includes(m.chave)),categoriaId:categorias.categoria(m)}});
         await categorias.salvar(m);
         esperado += valor;
         registrar(v=>[...v,m.chave]);

@@ -353,6 +353,7 @@ export const esquemaAlteracoesDoCartao = z
   .openapi("AlteracoesDoCartao");
 export const esquemaItemDaFatura = z
   .object({
+    referenciaOfx: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     id: z.string(),
     tipo: z.enum(TIPOS_DE_LANCAMENTO),
     titulo: z.string().nullable(),
@@ -368,6 +369,7 @@ export const esquemaItemDaFatura = z
 export const esquemaListaDeItensDaFatura = z.object({ itens: z.array(esquemaItemDaFatura) }).openapi("ListaDeItensDaFatura");
 export const esquemaDadosDaCompra = z
   .object({
+    referenciaOfx: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     lote: esquemaLote,
     lancamentoId: esquemaIdentificador.optional(),
     saldoAnteriorMes: esquemaMes.optional(),
@@ -505,6 +507,7 @@ export const esquemaResumoDoMes = z
     saidasCentavos: z.number().int().openapi({ description: "Contas do mês mais faturas que vencem no mês, sem o restante levado para a fatura seguinte" }),
     pagoCentavos: z.number().int(),
     resultadoCentavos: z.number().int().openapi({ description: "Entradas menos saídas do mês" }),
+    livreCentavos: z.number().int().describe("Saldo sem reservas menos compromissos até o fim do mês, sem receitas futuras"),
     saldoPrevistoNoFimDoMesCentavos: z.number().int().openapi({
       description: "Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu",
     }),

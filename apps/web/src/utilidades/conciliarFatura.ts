@@ -2,7 +2,7 @@ import type { Movimento } from "./importarExtrato";
 import type { DetalheDaFatura } from "../api/financeiro";
 
 function normalizar(t:string) {
-  return t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/\s+/g," ").trim();
+  return t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
 
 export function ehPagamento(m:Movimento) {
@@ -37,9 +37,13 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
     const repetido = vistos.has(chave) || !!(m.referencia && vistos.has("ofx:"+m.referencia));
     const candidatos = itens.filter(i=>i.tipo==="despesa" && i.valorCentavos===valor);
     const parcela = lerParcela(m.titulo);
-    const prevista = parcela && itens.find(i=>i.tipo==="despesa" && i.parcelaNumero===parcela.numero &&
-      i.parcelaTotal===parcela.total && normalizar(i.titulo??"")===normalizar(parcela.base));
-    const existe = candidatos.some(i=>normalizar(i.titulo??"")===titulo && i.competencia===m.data);
+    const prevista = parcela && itens.find(i=>{
+      const anterior=lerParcela(i.titulo??"");
+      return i.tipo==="despesa" && (i.parcelaNumero??anterior?.numero)===parcela.numero &&
+        (i.parcelaTotal??anterior?.total)===parcela.total &&
+        normalizar(anterior?.base??i.titulo??"")===normalizar(parcela.base);
+    });
+    const existe = (m.referencia && itens.some(i=>i.referenciaOfx===m.referencia)) || candidatos.some(i=>normalizar(i.titulo??"")===titulo && (i.competencia===m.data || !!parcela));
     const ignorar = (m.valor<0)!==negativo || /^(pagamento|pagto|pgto|estorno|credito|saldo anterior|total da fatura)\b/.test(titulo);
     if (!ignorar) {
       vistos.add(chave);

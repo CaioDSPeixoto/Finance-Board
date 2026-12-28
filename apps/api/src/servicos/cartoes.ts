@@ -77,6 +77,7 @@ export type CartaoDto = {
 };
 
 export type ItemDaFaturaDto = {
+  referenciaOfx?: string;
   id: string;
   tipo: TipoDeLancamento;
   titulo: string | null;
@@ -139,6 +140,7 @@ export type AlteracoesDoCartao = {
 };
 
 export type DadosDaCompra = {
+  referenciaOfx?: string;
   lancamentoId?: string;
   saldoAnteriorMes?: string;
   primeiroFechamento?: string;
@@ -376,6 +378,35 @@ export async function registrarCompra({
         }
       }
       const raiz = banco.collection("familias").doc(familiaId);
+      if(lote) {
+        if(dados.referenciaOfx) {
+          const registros=await transacao.get(raiz.collection("lancamentos").where("referenciaOfx","==",dados.referenciaOfx));
+          if(registros.docs.some(doc=>doc.get("cartaoId")===cartaoId && !doc.get("excluidoEm")))
+            throw new ErroDeNegocio({codigo:"compra_repetida",status:409,mensagem:"Movimento OFX já importado neste cartão."});
+        }
+        // Revalidar dentro da transação, inclusive as parcelas de ciclos futuros.
+        const normalizar=(t:string)=>t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+        const titulo=normalizar(dados.titulo??"");
+        const pagas=dados.parcelasPagas??0;
+        const total=pagas+dados.parcelas;
+        await Promise.all(ciclos.map(async (ciclo,indice)=>{
+          const ref=referenciaDaFatura({familiaId,cartaoId,mes:ciclo.mes});
+          if(!somas.consultar(ref)) return;
+          const numero=pagas+indice+1;
+          const consulta=raiz.collection("lancamentos").where("faturaId","==",ref.id);
+          const encontrados=await transacao.get(total>1?consulta:consulta.where("competencia","==",dados.data));
+          const repetida=encontrados.docs.some(doc=>{
+            const item=lerDocumento(doc);
+            if(!item || item.excluidoEm || item.tipo!=="despesa") return false;
+            const nome=normalizar(item.titulo??"");
+            if(total>1 && (nome===titulo+" parcela "+numero+" "+total ||
+              (nome===titulo && item.parcelaNumero===numero && item.parcelaTotal===total))) return true;
+            return nome===titulo && item.competencia===dados.data && item.valorCentavos===valoresDasParcelas[indice];
+          });
+          if(repetida) throw new ErroDeNegocio({codigo:"compra_repetida",status:409,
+            mensagem:"A compra ou uma parcela já consta na fatura de "+ciclo.mes+". Confira antes de continuar."});
+        }));
+      }
       const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean; assinaturaId?: string } = {};
       if (dados.assinaturaId) {
         const ref = raiz.collection("assinaturas").doc(dados.assinaturaId);
@@ -448,6 +479,7 @@ export async function registrarCompra({
           item: {
             tipo: "despesa",
             titulo, ...vinculo,
+            ...(indice===0 && dados.referenciaOfx ? {referenciaOfx:dados.referenciaOfx}:{}),
             valorCentavos,
             competencia: dados.data,
             categoriaId: categoriaDaCompra,
@@ -1065,6 +1097,7 @@ function paraItemDaFaturaDto({ id, dados }: { id: string; dados: DocumentData })
     titulo: dados.titulo ?? null,
     valorCentavos: dados.valorCentavos,
     competencia: dados.competencia,
+    ...(dados.referenciaOfx?{referenciaOfx:dados.referenciaOfx}:{}),
     categoriaId: dados.categoriaId,
     origem: dados.origem,
     compraId: dados.compraId ?? null,

@@ -20,6 +20,7 @@ export type ResumoDoMesDto = {
   saidasCentavos: number;
   pagoCentavos: number;
   resultadoCentavos: number;
+  livreCentavos: number;
   saldoPrevistoNoFimDoMesCentavos: number;
 };
 
@@ -89,6 +90,7 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     mes.saidasCentavos = atual.despesas;
     mes.resultadoCentavos = atual.entradas - atual.despesas;
     mes.paraGuardarCentavos = atual.metas + mes.guardadoCentavos;
+    mes.livreCentavos = plano.livreCentavos;
     mes.saldoPrevistoNoFimDoMesCentavos = atual.saldo;
   }
   return {
@@ -136,9 +138,8 @@ function calcularResumoDoMes({
 
   const ateOFimDoMes = lancamentos.filter((lancamento) => !lancamento.quitado && lancamento.vencimento <= fim);
   const faturasAteOFimDoMes = faturas.filter((fatura) => fatura.abertoCentavos > 0 && fatura.vencimento <= fim);
-  const saldoPrevistoNoFimDoMesCentavos =
-    saldoTotalCentavos - assinaturasCentavos +
-    somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "entrada" }) -
+  const livreCentavos =
+    saldoTotalCentavos - assinaturasCentavos -
     somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "despesa" }) -
     somarFaturas({ faturas: faturasAteOFimDoMes }) -
     lancamentosDeMetas.reduce((s, l) => s + (l.vencimento >= inicio && l.vencimento <= fim ? l.abertoCentavos : 0), 0);
@@ -154,7 +155,8 @@ function calcularResumoDoMes({
     pagoCentavos:
       despesasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos - lancamento.noCreditoCentavos, 0) + faturasDoMes.reduce((total, fatura) => total + fatura.pagoCentavos, 0),
     resultadoCentavos: entradasCentavos - saidasCentavos,
-    saldoPrevistoNoFimDoMesCentavos,
+    livreCentavos,
+    saldoPrevistoNoFimDoMesCentavos: livreCentavos + somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "entrada" }),
   };
 }
 

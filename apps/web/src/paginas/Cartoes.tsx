@@ -26,6 +26,9 @@ export function Cartoes() {
   const { familia } = useFamiliaAtual();
   const cartoes = useCartoes({ familiaId: familia.id });
   const [formularioAberto, setFormularioAberto] = useState(false);
+  const totais = (cartoes.data ?? []).reduce((s,c)=>({
+    limite:s.limite+c.limiteCentavos, usado:s.usado+c.usadoCentavos, livre:s.livre+c.disponivelCentavos
+  }),{limite:0,usado:0,livre:0});
   const podeEscrever = pode(familia, "cartoes");
   return (
     <main className={classes.pagina}>
@@ -38,6 +41,14 @@ export function Cartoes() {
           </button>
         )}
       </header>
+      {!!cartoes.data?.length && <section className={classes.cartaoDestaque} aria-label="Limites de todos os cartões">
+        <h2 className="font-semibold">Todos os cartões · {cartoes.data.length}</h2>
+        <dl className="mt-3 grid gap-3 sm:grid-cols-3">
+          {([["Limite total",totais.limite],["Utilizado",totais.usado],["Livre",totais.livre]] as const).map(([nome,valor])=>
+            <div key={nome} className="flex justify-between sm:block"><dt>{nome}</dt>
+              <dd className="font-bold tabular-nums"><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></dd></div>)}
+        </dl>
+      </section>}
       <DicaDaCaju cartoes={cartoes.data} />
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
       {cartoes.isPending && <EsqueletoDeLista linhas={2} />}

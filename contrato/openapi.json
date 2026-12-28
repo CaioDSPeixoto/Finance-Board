@@ -1768,6 +1768,10 @@
             "type": "integer",
             "description": "Entradas menos saídas do mês"
           },
+          "livreCentavos": {
+            "type": "integer",
+            "description": "Saldo sem reservas menos compromissos até o fim do mês, sem receitas futuras"
+          },
           "saldoPrevistoNoFimDoMesCentavos": {
             "type": "integer",
             "description": "Saldo de hoje mais o que falta receber menos o que falta pagar até o fim do mês, incluindo o que já venceu"
@@ -1783,6 +1787,7 @@
           "saidasCentavos",
           "pagoCentavos",
           "resultadoCentavos",
+          "livreCentavos",
           "saldoPrevistoNoFimDoMesCentavos"
         ]
       },
@@ -3010,6 +3015,10 @@
       "ItemDaFatura": {
         "type": "object",
         "properties": {
+          "referenciaOfx": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
           "id": {
             "type": "string"
           },
@@ -3074,6 +3083,10 @@
       "DadosDaCompra": {
         "type": "object",
         "properties": {
+          "referenciaOfx": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
           "lote": {
             "type": "object",
             "properties": {

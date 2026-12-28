@@ -384,11 +384,15 @@ const rotaInicial = "/cartoes/"+inicial.id;
 const existente = {data,parcelas:1,saldoAnteriorMes:prazoMes,saldoFaturaEsperadoCentavos:0,valorCentavos:15000,titulo:"Saldo da fatura"};
 await chamar(rotaInicial+"/compras",existente);
 const [ofxCartao] = lerExtrato("<CCSTMTRS><CURDEF>BRL<BANKTRANLIST><STMTTRN><DTPOSTED>"+data.replaceAll("-","")+"<TRNAMT>-35.00<FITID>local-9<MEMO>Compra local</STMTTRN></BANKTRANLIST></CCSTMTRS>","ofx",true);
-const complemento = {data:ofxCartao.data,parcelas:1,primeiroFechamento:prazoMes,saldoFaturaEsperadoCentavos:15000,valorCentavos:Math.abs(ofxCartao.valor),titulo:ofxCartao.titulo};
+const complemento = {lote:{id:crypto.randomUUID(),nome:"local.ofx"},referenciaOfx:"a".repeat(64),data:ofxCartao.data,parcelas:1,primeiroFechamento:prazoMes,saldoFaturaEsperadoCentavos:15000,valorCentavos:Math.abs(ofxCartao.valor),titulo:ofxCartao.titulo};
 const chaveComplemento = crypto.randomUUID();
 await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
 await chamar(rotaInicial+"/compras",complemento,"POST",201,chaveComplemento);
 await chamar(rotaInicial+"/compras",complemento,"POST",409);
+await chamar(rotaInicial+"/compras",{...complemento,titulo:"Outro nome",saldoFaturaEsperadoCentavos:18500,
+  lote:{id:crypto.randomUUID(),nome:"novo.ofx"}},"POST",409);
+await chamar(rotaInicial+"/compras",{...complemento,referenciaOfx:undefined,titulo:" COMPRA - local",saldoFaturaEsperadoCentavos:18500,
+  lote:{id:crypto.randomUUID(),nome:"atualizada.csv"}},"POST",409);
 const {fatura:futura,itens:itensOfx} = await chamar(rotaInicial+"/faturas/"+prazoMes);
 if (itensOfx.filter(i=>i.titulo===ofxCartao.titulo && i.competencia===data && i.valorCentavos===3500).length!==1)
   throw Error("Compra OFX ausente ou repetida na fatura");

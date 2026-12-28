@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useIsMutating } from "@tanstack/react-query";
-import { pode, useCartoes } from "../api/financeiro";
+import { ValorProtegido } from "../componentes/ValorProtegido";
+import { formatarCentavos } from "../utilidades/dinheiro";
+import { pode, useCartoes, useContas, useFixos, useMetas } from "../api/financeiro";
 import { useUsuarioAtual } from "../api/usuario";
 import { useFamiliaAtual } from "../contexto/familia";
 import { ExpressaoDaCaju } from "../componentes/ExpressaoDaCaju";
@@ -95,6 +97,7 @@ function Roteiro({ usuario }: { usuario: string }) {
           </button>
         </div>
       </>}
+      <Registros etapa={etapa.id} familiaId={familia.id}/>
       <p className={classes.textoPequenoSuave}>Cada cadastro é salvo ao confirmar. Retome pelo Menu neste navegador.</p>
     </> : <>
       <h1 ref={titulo} tabIndex={-1} className={classes.tituloDaPagina}>{lista.length ? "Próximo passo" : "Acompanhe sua família"}</h1>
@@ -105,6 +108,33 @@ function Roteiro({ usuario }: { usuario: string }) {
       {!!lista.length && <button className={classes.linkDeAcao} onClick={()=>ir(0)}>Rever etapas</button>}
     </>}
   </main>;
+}
+
+function Registros({etapa,familiaId}:{etapa:string;familiaId:string}) {
+  const contas=useContas({familiaId,enabled:etapa==="saldo"});
+  const fixos=useFixos({familiaId,enabled:etapa==="renda" || etapa==="despesa"});
+  const metas=useMetas({familiaId,enabled:etapa==="meta"});
+  const credito=["cartao","parcelas","fatura"].includes(etapa);
+  const cartoes=useCartoes({familiaId,enabled:credito});
+  const consulta=credito?cartoes:etapa==="saldo"?contas:etapa==="meta"?metas:fixos;
+  if(consulta.isError) return <button onClick={()=>void consulta.refetch()}>Tentar carregar os cadastros novamente</button>;
+  const linhas=credito?cartoes.data?.map(c=>({
+    id:c.id,nome:c.nome,rotulo:etapa==="cartao"?"Limite":etapa==="fatura"?"Fatura em aberto":"Limite utilizado",
+    valor:etapa==="cartao"?c.limiteCentavos:etapa==="fatura"?(c.faturaAPagar??c.faturaAtual).abertoCentavos:c.usadoCentavos
+  })):etapa==="saldo"?contas.data?.filter(c=>c.tipo!=="reserva" && (!c.padrao || c.saldoCentavos!==0))
+    .map(c=>({id:c.id,nome:c.nome,rotulo:"Saldo",valor:c.saldoCentavos})):
+    etapa==="meta"?metas.data?.filter(m=>m.situacao!=="encerrada").map(m=>({id:m.id,nome:m.nome,rotulo:"Alvo",valor:m.valorAlvoCentavos})):
+    fixos.data?.filter(f=>f.situacao==="ativo" && f.tipo===(etapa==="renda"?"entrada":"despesa"))
+      .map(f=>({id:f.id,nome:f.titulo,rotulo:"Dia "+f.diaDoVencimento,valor:f.valorCentavos}));
+  return <section aria-live="polite" aria-busy={consulta.isFetching}>
+    {!!linhas?.length && <div className={classes.cartao}>
+      <h2 className="font-semibold">Já cadastrado · {linhas.length}</h2>
+      <ul>{linhas.map(l=><li key={l.id} className="flex flex-wrap justify-between gap-2 border-t border-borda py-2 text-sm">
+        <span className="break-all"><ValorProtegido>{l.nome}</ValorProtegido></span>
+        <span>{l.rotulo} · <ValorProtegido>{formatarCentavos(l.valor)}</ValorProtegido></span>
+      </li>)}</ul>
+    </div>}
+  </section>;
 }
 
 function EscolherCartao({ parcelas }: { parcelas:boolean }) {

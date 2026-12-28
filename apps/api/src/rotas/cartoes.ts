@@ -180,6 +180,7 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
         valorCentavos: dados.valorCentavos,
         data: dados.data,
         parcelas: dados.parcelas,
+        referenciaOfx: dados.lote ? dados.referenciaOfx : undefined,
         lancamentoId: dados.lancamentoId,
         abertoEsperadoCentavos: dados.abertoEsperadoCentavos,
         saldoAnteriorMes: dados.saldoAnteriorMes,

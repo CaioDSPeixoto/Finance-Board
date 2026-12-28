@@ -100,3 +100,15 @@ A reversão de baixa sobre lançamento pré-existente reabriu o original com zer
 Novas regras para transporte por aplicativo com descrição específica, alimentação, varejo e tarifas. Evitar inferir a finalidade a partir de um intermediário ou de um número isolado. Nova simulação com o mesmo par CSV e OFX e títulos substituídos na gravação local. A cobertura passou de 1 para 22 das 29 compras (75,9%). Sete permaneceram sem sugestão. A taxa mede sugestões disponíveis, sem confirmação humana de acerto.
 
 Edge emulado em 390 × 844 e 1366 × 844 com API, Auth e Firestore locais e dados fictícios na interface. Conferidos seleção de categorias, leitura de CSV com colunas separadas, reajuste de R$ 5,90, duplicidade, parcela inválida, histórico, reversão de três compras e diferença de saldo. Correção manual para Mercado reapareceu no próximo extrato após ativar a memória. Ajustado o contador para incluir a divergência de saldo. Sem rolagem horizontal na página nos cenários conferidos. Nenhum arquivo pessoal incluído no repositório.
+
+## Revisão de cadastro, disponibilidade e cartões
+
+Primeiros passos consulta os registros da família por etapa. O Início mostra o saldo fora das reservas menos despesas e faturas pendentes até o fim do mês, inclusive atrasadas, assinaturas projetadas e aportes pendentes do mês. Não antecipa receitas. Exibe zero e a falta quando o cálculo é negativo. A previsão de fim de mês permanece separada. Não inclui compromissos com vencimento em meses futuros.
+
+Em Metas, a referência permanente é seis vezes a soma das despesas fixas ativas e assinaturas não pausadas. Não cria uma obrigação automaticamente. Planejar aportes abre a criação com nome e valor sugeridos, sem prazo predefinido. O progresso usa a meta não encerrada chamada Reserva de emergência. Renomear essa meta desfaz a associação. A referência acompanha mudanças dos fixos sem modificar o plano de aportes escolhido.
+
+Cartões soma limite, utilizado e disponível. O gráfico agrupa despesas por categoria e usa o total da fatura antes dos pagamentos. Créditos podem fazer os percentuais ultrapassarem 100%. Sem total positivo a base passa a ser o gasto bruto.
+
+O navegador resume o FITID do OFX com o identificador da família antes de enviar à API. Novos lotes verificam essa referência no cartão e a identidade da compra dentro da transação, inclusive em fechamentos futuros com parcelas projetadas. Em registros antigos ou CSV, comparar descrição normalizada, data, valor e parcela quando disponível. Não há identificação inequívoca se os campos mudarem juntos. Compras legítimas idênticas no mesmo dia precisam de conferência. A verificação transacional acrescenta leituras, sobretudo para parcelamentos.
+
+Validação local em 390 × 844 e 1366 × 850 com valores fictícios. Saldo de R$ 4.000, gasto mensal de R$ 1.000 e renda pendente de R$ 5.000 resultaram em R$ 3.000 livres e reserva recomendada de R$ 6.000. Dois cartões somaram R$ 10.000 de limite e R$ 9.900 livres. Fatura de R$ 100 dividida em 75% e 25%. A conferência integrada rejeitou reenvio com descrição alterada pelo identificador OFX e repetição sem identificador com variação de pontuação.
