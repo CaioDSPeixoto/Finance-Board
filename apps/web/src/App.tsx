@@ -1,3 +1,4 @@
+import { Novidades } from "./paginas/Novidades";
 import { Financas } from "./paginas/Financas";
 import { CarregamentoCaju } from "./componentes/CarregamentoCaju";
 import { Planejamento } from "./componentes/Planejamento";
@@ -64,6 +65,7 @@ export function App() {
         <Route path="/fixos" element={<Fixos />} />
         <Route path="/conquistas" element={<Jornada />} />
         <Route path="/metas" element={<Metas />} />
+        <Route path="/novidades" element={<Novidades />} />
         <Route path="/configuracoes" element={<Configuracoes />} />
         <Route path="/convidar" element={usuario?.podeConvidar ? <ConvidarPessoas /> : <Navigate to="/menu" replace />} />
         <Route path="/usuarios" element={usuario?.ehAdministrador ? <UsuariosDoSistema /> : <Navigate to="/menu" replace />} />

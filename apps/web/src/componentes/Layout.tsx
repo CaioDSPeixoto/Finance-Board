@@ -1,3 +1,6 @@
+import { Atualizacao } from "./Atualizacao";
+import { marcador } from "../versao";
+import { Anuncio } from "../paginas/Novidades";
 import { PasseioDaCaju } from "./GuiaDaCaju";
 import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
 import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
@@ -18,7 +21,7 @@ import { ValorProtegido } from "./ValorProtegido";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
 const DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS = 1300;
-const ROTAS_DO_MENU = ["/comecar", "/financas", "/conquistas", "/importar", "/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
+const ROTAS_DO_MENU = ["/novidades", "/comecar", "/financas", "/conquistas", "/importar", "/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
 const ITENS_DA_NAVEGACAO = [
   { para: "/", icone: "inicio", chaveDoRotulo: "inicio", exato: true, rotasQueAtivam: [] },
   { para: "/lancamentos", icone: "lancamentos", chaveDoRotulo: "lancamentos", exato: false, rotasQueAtivam: [] },
@@ -91,7 +94,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             <RostoDaCaju />
             <span className="min-w-0">
               <span className="block text-lg font-extrabold tracking-tight">{textos.geral.nomeDoApp}</span>
-              <span className={`block truncate ${classes.textoPequenoSuave}`}>{familia.nome}</span>
+              <AtalhoFamilia nome={familia.nome} />
             </span>
           </div>
           {mostrarLancamento && (
@@ -110,7 +113,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
               <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><img src="/caju-64.png" alt="" className="hidden h-9 w-9 max-md:peer-empty:block" /></span>
-              <span className="truncate text-sm font-semibold md:hidden">{familia.nome}</span>
+              <AtalhoFamilia nome={familia.nome} celular />
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {mostrarLancamento && (
@@ -131,7 +134,9 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             </Link>
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
-            {pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
+            {["/", "/menu", "/novidades"].includes(pathname) && !folhaAberta && <Atualizacao />}
+            {pathname === "/" && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} />}
+            {pathname !== "/novidades" && pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             <Outlet />
           </div>
         </div>
@@ -206,6 +211,8 @@ function ItemDaNavegacao({
   formato: "inferior" | "lateral";
 }) {
   const { pathname } = useLocation();
+  const uid = useUsuarioAtual().data?.uid;
+  const novo = para === "/menu" && uid && pathname !== "/novidades" && !marcador(uid,"lida");
   const ativoPorRota = rotasQueAtivam.includes(pathname) || (para === "/menu" && pathname.startsWith("/cartoes/"));
   if (formato === "lateral") {
     return (
@@ -218,7 +225,7 @@ function ItemDaNavegacao({
         }
       >
         <Icone nome={icone} />
-        {rotulo}
+        {rotulo}{novo && <span className="text-destaque-claro" aria-label="Novidades disponíveis"> ●</span>}
       </NavLink>
     );
   }
@@ -234,9 +241,17 @@ function ItemDaNavegacao({
           <span className={`flex h-8 w-14 items-center justify-center rounded-full ${isActive || ativoPorRota ? "bg-destaque-fundo" : ""}`}>
             <Icone nome={icone} />
           </span>
-          {rotulo}
+          {rotulo}{novo && <span className="text-destaque-claro" aria-label="Novidades disponíveis"> ●</span>}
         </>
       )}
     </NavLink>
   );
+}
+
+function AtalhoFamilia({nome, celular=false}:{nome:string;celular?:boolean}) {
+  return <Link to="/familia" title="Trocar ou configurar família" aria-label={"Trocar ou configurar família · "+nome}
+    className={"flex min-w-0 items-center gap-1 text-sm font-semibold hover:underline "+(celular?"h-11 md:hidden":"min-h-8 text-destaque-claro")}>
+    <span className="truncate">{nome}</span>
+    <span className="shrink-0"><Icone nome="trocarFamilia" tamanho={16}/></span>
+  </Link>;
 }

@@ -20,6 +20,7 @@ export function Inicio() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const ocultos = useValoresOcultos();
+  const [grafico, mostrarGrafico] = useState(false);
   const resumo = useResumo({ familiaId: familia.id });
   const categorias = useCategorias({ familiaId: familia.id });
 
@@ -27,7 +28,12 @@ export function Inicio() {
     <main className={classes.pagina}>
       <header className="flex items-center justify-between gap-3">
         <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
-        <span data-guia="privacidade"><BotaoDeOcultarValores /></span>
+        <div className="flex items-center gap-2">
+          {!ocultos && resumo.data && <button type="button" aria-expanded={grafico} title="Gastos por categoria"
+            aria-label="Gastos por categoria" className={grafico ? classes.botaoPrimario : classes.botaoDeIcone}
+            onClick={()=>mostrarGrafico(!grafico)}><Icone nome="grafico" /></button>}
+          <span data-guia="privacidade"><BotaoDeOcultarValores /></span>
+        </div>
       </header>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
@@ -64,7 +70,7 @@ export function Inicio() {
             </div>
             <p className={classes.textoPequenoSuave}>Total com reservas · <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></p>
           </section>
-          {!ocultos && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
+          {!ocultos && grafico && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
           {!ocultos && <DecisoesDoMes key={familia.id+resumo.data.hoje} resumo={resumo.data}/>}

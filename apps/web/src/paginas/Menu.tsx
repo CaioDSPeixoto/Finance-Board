@@ -1,3 +1,4 @@
+import { versao, marcador } from "../versao";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { ferramentas } from "../textos/ferramentas";
 import { GuiaDaCaju } from "../componentes/GuiaDaCaju";
@@ -46,6 +47,7 @@ export function Menu() {
   if (pode(familia,"comprar") || (pode(familia,"lancar") && pode(familia,"pagar"))) extras.unshift({
     para:"/importar", icone:"contas", titulo:"Importar extrato ou fatura", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco cartão conciliar CSV OFX" });
   if(pode(familia,"exportar")) extras.push({para:"/exportar",icone:"copiar",titulo:"Exportar dados",descricao:"Baixe o JSON da família e um roteiro para análise com IA.",termos:"baixar arquivo"});
+  extras.push({para:"/novidades",icone:"ideia",titulo:"Novidades da Caju"+(usuario.data && !marcador(usuario.data.uid,"lida")?" · Novo":""),descricao:"Veja o que mudou na versão "+versao+" e consulte o histórico.",termos:"release atualização versão"});
   extras.push({para:"/chamados",icone:"ideia",titulo:"Sugestões e problemas",descricao:"Envie uma ideia ou erro com imagem e acompanhe a resposta.",termos:"ticket ajuda suporte bug chamado"});
   const ajustes: Item[] = [
     { para:"/familia", icone:"familia", titulo:textos.familia.titulo, descricao:textos.familia.descricaoNoMenu, termos:"permissões convidar trocar" },

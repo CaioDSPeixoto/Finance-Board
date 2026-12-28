@@ -11,7 +11,7 @@ import { respostasPadrao } from "./comum.ts";
 const id=z.string().regex(/^\d{13}-[\da-f-]{36}$/);
 const categoria=z.enum(["sugestao","erro"]);
 const estado=z.enum(["aberto","respondido","finalizado","encerrado"]);
-const resumo=z.object({id,titulo:z.string(),categoria,estado,criadoEm:z.string(),atualizadoEm:z.string(),versao:z.number()}).openapi("Chamado");
+const resumo=z.object({id,versaoApp:z.string().optional(),titulo:z.string(),categoria,estado,criadoEm:z.string(),atualizadoEm:z.string(),versao:z.number()}).openapi("Chamado");
 const mensagem=z.object({numero:z.number(),texto:z.string(),data:z.string(),admin:z.boolean(),imagem:z.boolean(),estado}).openapi("MensagemChamado");
 const anexo=z.string().max(460000).regex(/^[A-Za-z0-9+/]+={0,2}$/).refine(s=>{
   const b=Buffer.from(s,"base64");
@@ -19,7 +19,8 @@ const anexo=z.string().max(460000).regex(/^[A-Za-z0-9+/]+={0,2}$/).refine(s=>{
 },"Envie uma imagem JPEG válida.");
 const texto=z.string().trim().min(1).max(3500);
 const pedido=z.discriminatedUnion("acao",[
-  z.object({acao:z.literal("criar"),titulo:z.string().trim().min(3).max(110),categoria,texto,imagem:anexo.optional()}),
+  z.object({acao:z.literal("criar"),versaoApp:z.string().max(30).regex(/^\d+\.\d+\.\d+$/).optional(),titulo:z.string().trim().min(3).max(110),categoria,texto,imagem:anexo.optional()}),
+  z.object({acao:z.literal("reabrir"),id,admin:z.boolean(),versao:z.number().int().positive()}).strict(),
   z.object({acao:z.literal("responder"),admin:z.boolean(),versao:z.number().int().positive(),texto,imagem:anexo.optional(),
     estado:z.enum(["respondido","finalizado","encerrado"]).optional()})
 ]);
@@ -35,9 +36,16 @@ function conferir(d:DocumentData|undefined,uid:string,admin:boolean):asserts d i
 }
 const consulta=z.object({admin:z.enum(["sim","nao"])});
 const path="/api/chamados";
+const avisoChamado=z.object({id,versao:z.number(),data:z.string(),tipo:z.enum(["criar","responder","reabrir"])});
 const tags=["Chamados"];
 
 export const rotasDeChamados=new OpenAPIHono<AmbienteDaRequisicao>()
+.openapi(createRoute({method:"get",path:"/api/chamados/avisos",tags,security:seguranca,
+  responses:respostas(z.array(avisoChamado))}),async c=>{
+  if(!ehAdministrador(c.get("usuario"))) negar();
+  const avisos=await obterBanco().collection("avisosChamados").orderBy("data","desc").limit(10).get();
+  return c.json(avisos.docs.map(doc=>avisoChamado.parse(doc.data())),200);
+})
 .openapi(createRoute({method:"get",path,tags,security:seguranca,
   request:{query:consulta.extend({cursor:id.optional()})},responses:respostas(z.array(resumo))}),async c=>{
   const u=c.get("usuario"), {admin,cursor}=c.req.valid("query");
@@ -76,7 +84,7 @@ export const rotasDeChamados=new OpenAPIHono<AmbienteDaRequisicao>()
   request:{body:{required:true,content:json(z.intersection(pedido,z.object({id:id.optional()})))}},
   responses:respostas(resumo)}),async c=>{
   const u=c.get("usuario"), entrada=c.req.valid("json");
-  const admin=entrada.acao==="responder" && entrada.admin;
+  const admin=entrada.acao!=="criar" && entrada.admin;
   if(admin && !ehAdministrador(u)) negar();
   if(entrada.acao==="responder" && (!entrada.id || (!admin && entrada.estado))) negar();
   await exigirDentroDoLimitePorConta({acao:"chamados",conta:u.uid,maximo:admin?80:12,janelaEmMinutos:15});
@@ -85,21 +93,26 @@ export const rotasDeChamados=new OpenAPIHono<AmbienteDaRequisicao>()
     const data=new Date().toISOString();
     let d:DocumentData;
     if(entrada.acao==="criar"){
-      d={id:ref.id,titulo:entrada.titulo,categoria:entrada.categoria,autor:u.uid,estado:"aberto",versao:1,criadoEm:data,atualizadoEm:data};
+      d={id:ref.id,...(entrada.versaoApp?{versaoApp:entrada.versaoApp}:{}),titulo:entrada.titulo,categoria:entrada.categoria,autor:u.uid,estado:"aberto",versao:1,criadoEm:data,atualizadoEm:data};
       tx.create(ref,d);
     }else{
       const anterior=(await tx.get(ref)).data();
       conferir(anterior,u.uid,admin);
+      const reabrindo=entrada.acao==="reabrir";
       if(anterior.versao!==entrada.versao || anterior.estado==="encerrado" ||
-        (anterior.estado==="finalizado" && admin && entrada.estado!=="encerrado"))
+        (anterior.estado==="finalizado")!==reabrindo)
         throw new ErroDeNegocio({codigo:"chamado_alterado",status:409,mensagem:"Atualize o chamado antes de continuar."});
-      if(anterior.versao>=100) throw new ErroDeNegocio({codigo:"limite_chamado",status:409,mensagem:"Limite de mensagens atingido. Abra um novo chamado."});
-      d={...anterior,versao:anterior.versao+1,atualizadoEm:data,estado:admin?(entrada.estado??"respondido"):"aberto"};
+      if(anterior.versao>=(reabrindo?99:100)) throw new ErroDeNegocio({codigo:"limite_chamado",status:409,mensagem:"Limite de mensagens atingido. Abra um novo chamado."});
+      d={...anterior,versao:anterior.versao+1,atualizadoEm:data,estado:admin && entrada.acao==="responder"?(entrada.estado??"respondido"):"aberto"};
       tx.update(ref,{versao:d.versao,atualizadoEm:data,estado:d.estado});
     }
+    const aviso=obterBanco().collection("avisosChamados").doc(ref.id);
+    if(admin && entrada.acao==="responder") tx.delete(aviso);
+    else tx.set(aviso,{id:ref.id,versao:d.versao,data,tipo:entrada.acao});
+    const reabertura=entrada.acao==="reabrir";
     const numero=String(d.versao);
-    tx.create(ref.collection("mensagens").doc(numero),{numero:d.versao,texto:entrada.texto,estado:d.estado,admin,data,imagem:!!entrada.imagem});
-    if(entrada.imagem) tx.create(ref.collection("imagens").doc(numero),{imagem:entrada.imagem});
+    tx.create(ref.collection("mensagens").doc(numero),{numero:d.versao,texto:reabertura?"Chamado reaberto.":entrada.texto,estado:d.estado,admin,data,imagem:!reabertura && !!entrada.imagem});
+    if(!reabertura && entrada.imagem) tx.create(ref.collection("imagens").doc(numero),{imagem:entrada.imagem});
     return resumo.parse(d);
   });
   return c.json(result,200);

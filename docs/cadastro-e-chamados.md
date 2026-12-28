@@ -16,7 +16,7 @@ Menu → Extras opcionais → Exportar dados abre uma página própria. Continua
 
 ## Sugestões e problemas
 
-O usuário abre, lê e responde em Menu → Extras opcionais → Sugestões e problemas. O guia da Caju apresenta esse caminho. Em Só administrador → Gerenciar chamados, a equipe configurada em ADMINISTRADORES_DO_SISTEMA pode consultar a fila, responder, finalizar ou encerrar. A resposta do usuário reabre um chamado finalizado. Encerrado é definitivo. O botão Atualizar recarrega mensagens. Não há disparo de e-mail ou push.
+O usuário abre, lê e responde em Menu → Extras opcionais → Sugestões e problemas. O guia da Caju apresenta esse caminho. Em Só administrador → Gerenciar chamados, a equipe configurada em ADMINISTRADORES_DO_SISTEMA pode consultar a fila, responder, finalizar ou encerrar. Chamados finalizados bloqueiam respostas do autor e da equipe. A ação explícita Reabrir chamado fica disponível a ambos, registra um evento e exige espaço para mais uma resposta. Encerrado é definitivo. O botão Atualizar recarrega mensagens. Não há disparo de e-mail ou push.
 
 A API usa a sessão do usuário e verifica o administrador no servidor. A conversa é da conta, independente da família. Um proprietário de família não ganha acesso aos chamados de outros membros. A listagem apresenta 20 registros por página e não expõe identificadores de contas. A fila administrativa ordena pela atualização mais recente. Os IDs usam tempo invertido para listar os chamados do autor por abertura decrescente com leitura crescente da chave. Escritas com versão desatualizada são recusadas.
 
@@ -25,3 +25,11 @@ A coleção chamados usa subcoleções mensagens e imagens. Imagens são buscada
 ## Validação
 
 Auth e Firestore emulados, dados fictícios e Edge local em 390 × 844 e 1366 × 844. Conferência de escolha de família, cadastro, menu, exportação, gráfico, envio com imagem, leitura do anexo, resposta da equipe e passo do guia. Na integração, duas contas da mesma família não conseguiram ler os chamados uma da outra. A fila administrativa, a proteção contra resposta desatualizada e o ciclo de finalização, reabertura e encerramento foram exercitados.
+
+## Avisos administrativos
+
+Criação, reabertura e resposta do solicitante atualizam avisosChamados na mesma transação. A resposta da equipe remove o aviso. Cada chamado tem um aviso pendente com identificador, versão, tipo e data. A rota GET /api/chamados/avisos exige administrador e retorna os dez mais recentes, sem mensagens ou imagens. Chamados anteriores só geram aviso ao receber atividade. A fila completa continua em Gerenciar chamados.
+
+O sino consulta ao abrir, ao entrar e a cada três minutos com a aba ativa. A leitura é local por administrador e navegador, independente da família. O acesso direto abre o chamado na fila administrativa. A consulta usa o índice simples de data.
+
+No Início o gráfico fica recolhido e a consulta de análise só é montada ao expandir. O nome da família abre /familia no celular e desktop. A exclusão continua lógica, restrita ao dono e confirmada pelo nome.

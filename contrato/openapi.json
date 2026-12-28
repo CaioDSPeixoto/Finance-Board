@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "0.1.0"
+    "version": "1.0.0"
   },
   "components": {
     "securitySchemes": {
@@ -3427,6 +3427,9 @@
             "type": "string",
             "pattern": "^\\d{13}-[\\da-f-]{36}$"
           },
+          "versaoApp": {
+            "type": "string"
+          },
           "titulo": {
             "type": "string"
           },
@@ -4029,6 +4032,9 @@
                 "schema": {
                   "type": "object",
                   "properties": {
+                    "versao": {
+                      "type": "string"
+                    },
                     "status": {
                       "type": "string",
                       "enum": [
@@ -4037,6 +4043,7 @@
                     }
                   },
                   "required": [
+                    "versao",
                     "status"
                   ]
                 }
@@ -10722,6 +10729,109 @@
         }
       }
     },
+    "/api/chamados/avisos": {
+      "get": {
+        "tags": [
+          "Chamados"
+        ],
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^\\d{13}-[\\da-f-]{36}$"
+                      },
+                      "versao": {
+                        "type": "number"
+                      },
+                      "data": {
+                        "type": "string"
+                      },
+                      "tipo": {
+                        "type": "string",
+                        "enum": [
+                          "criar",
+                          "responder",
+                          "reabrir"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "versao",
+                      "data",
+                      "tipo"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/chamados": {
       "get": {
         "tags": [
@@ -10847,6 +10957,11 @@
                               "criar"
                             ]
                           },
+                          "versaoApp": {
+                            "type": "string",
+                            "maxLength": 30,
+                            "pattern": "^\\d+\\.\\d+\\.\\d+$"
+                          },
                           "titulo": {
                             "type": "string",
                             "minLength": 3,
@@ -10876,6 +10991,36 @@
                           "categoria",
                           "texto"
                         ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "acao": {
+                            "type": "string",
+                            "enum": [
+                              "reabrir"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "^\\d{13}-[\\da-f-]{36}$"
+                          },
+                          "admin": {
+                            "type": "boolean"
+                          },
+                          "versao": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "exclusiveMinimum": true
+                          }
+                        },
+                        "required": [
+                          "acao",
+                          "id",
+                          "admin",
+                          "versao"
+                        ],
+                        "additionalProperties": false
                       },
                       {
                         "type": "object",

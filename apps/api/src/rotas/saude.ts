@@ -1,3 +1,4 @@
+import { VERSAO } from "../versao.ts";
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 import type { AmbienteDaRequisicao } from "../middlewares.ts";
 
@@ -9,11 +10,11 @@ const rotaDeSaude = createRoute({
   responses: {
     200: {
       description: "API no ar",
-      content: { "application/json": { schema: z.object({ status: z.literal("ok") }) } },
+      content: { "application/json": { schema: z.object({ versao: z.string(), status: z.literal("ok") }) } },
     },
   },
 });
 
 export const rotasDeSaude = new OpenAPIHono<AmbienteDaRequisicao>().openapi(rotaDeSaude, (contexto) =>
-  contexto.json({ status: "ok" as const }, 200),
+  contexto.json({ versao: VERSAO, status: "ok" as const }, 200),
 );

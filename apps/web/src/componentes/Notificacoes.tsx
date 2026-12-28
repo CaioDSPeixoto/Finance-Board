@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { useUsuarioAtual } from "../api/usuario";
+import { chamarApi } from "../api/cliente";
+
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useSearchParams } from "react-router";
 import { useNotificacoes, type Notificacao } from "../api/financeiro";
@@ -10,6 +14,14 @@ import { guardarNotificacoesVistas, lerNotificacoesVistas } from "../utilidades/
 import { Icone, type NomeDoIcone } from "./Icone";
 import { ValorProtegido } from "./ValorProtegido";
 import { EstadoDeErro, EstadoVazio, EsqueletoDeLista, IconeEmCirculo, type TomVisual } from "./Visual";
+
+type AvisoChamado = {id:string;versao:number;tipo:"criar"|"responder"|"reabrir";data:string};
+const tituloAviso = {criar:"Novo chamado",responder:"Nova resposta",reabrir:"Chamado reaberto"};
+const chaveAviso=(a:AvisoChamado)=>a.id+"."+a.versao;
+function lerAvisos(chave:string){
+  try { return new Set((localStorage.getItem(chave)??"").split(",")) }
+  catch { return new Set<string>() }
+}
 
 type TipoDeNotificacao = Notificacao["tipo"];
 
@@ -33,7 +45,22 @@ export function SinoDeNotificacoes() {
   const abrirPorPush = params.get("avisos")==="1";
   const [vistas, setVistas] = useState(() => lerNotificacoesVistas({ familiaId: familia.id }));
   const lista = notificacoes.data ?? [];
-  const naoVistas = lista.filter((notificacao) => !vistas.has(notificacao.id)).length;
+  const usuario=useUsuarioAtual().data;
+  const admin=!!usuario?.ehAdministrador;
+  const suporte=useQuery({queryKey:["avisosChamados",usuario?.uid],enabled:admin,
+    queryFn:()=>chamarApi<AvisoChamado[]>({metodo:"GET",caminho:"/api/chamados/avisos"}),
+    staleTime:60000,refetchInterval:180000,refetchOnWindowFocus:true});
+  const avisos=admin?(suporte.data??[]):[];
+  const chave="avisosChamados:"+usuario?.uid;
+  const [lidos,marcar]=useState(()=>lerAvisos(chave));
+  useEffect(()=>marcar(lerAvisos(chave)),[chave]);
+  useEffect(()=>{
+    if(!aberto || !admin || !suporte.data) return;
+    const ids=suporte.data.map(chaveAviso);
+    marcar(new Set(ids));
+    try { localStorage.setItem(chave,ids.join(",")) } catch { /* sessão local */ }
+  },[aberto,admin,chave,suporte.data]);
+  const naoVistas = avisos.filter(a=>!lidos.has(chaveAviso(a))).length + lista.filter((notificacao) => !vistas.has(notificacao.id)).length;
 
   useEffect(() => {
     setVistas(lerNotificacoesVistas({ familiaId: familia.id }));
@@ -49,6 +76,7 @@ export function SinoDeNotificacoes() {
 
   function abrir() {
     setAberto(true);
+    if(admin) void suporte.refetch();
     const ids = lista.map((notificacao) => notificacao.id);
     guardarNotificacoesVistas({ familiaId: familia.id, ids });
     setVistas(new Set(ids));
@@ -69,12 +97,12 @@ export function SinoDeNotificacoes() {
           </span>
         )}
       </button>
-      {aberto && <PainelDeNotificacoes consulta={notificacoes} aoFechar={() => setAberto(false)} />}
+      {aberto && <PainelDeNotificacoes avisos={avisos} erroSuporte={admin && suporte.isError} consulta={notificacoes} aoFechar={() => setAberto(false)} />}
     </>
   );
 }
 
-function PainelDeNotificacoes({ consulta, aoFechar }: { consulta: ReturnType<typeof useNotificacoes>; aoFechar: () => void }) {
+function PainelDeNotificacoes({ avisos, erroSuporte, consulta, aoFechar }: { avisos:AvisoChamado[];erroSuporte:boolean;consulta: ReturnType<typeof useNotificacoes>; aoFechar: () => void }) {
   const textos = useTextos();
   const janela = useRef<HTMLDialogElement>(null);
 
@@ -112,9 +140,17 @@ function PainelDeNotificacoes({ consulta, aoFechar }: { consulta: ReturnType<typ
           </button>
         </div>
         <Link className={classes.linkDeAcao} to="/configuracoes#push" onClick={aoFechar}>Configurar avisos neste aparelho</Link>
+        {erroSuporte && <p role="alert">Não foi possível verificar os chamados.</p>}
+        {avisos.length>0 && <section className="grid gap-2">
+          <h3 className="font-semibold">Chamados pendentes · Administração</h3>
+          {avisos.map(a=><Link key={a.id} className={classes.cartaoCompacto} onClick={aoFechar}
+            to={"/admin/chamados?chamado="+a.id}>{tituloAviso[a.tipo]} #{a.id.slice(-6)}
+            <span className={"block "+classes.textoPequenoSuave}>{new Date(a.data).toLocaleString("pt-BR")}</span>
+          </Link>)}
+        </section>}
         {consulta.isPending && <EsqueletoDeLista linhas={2} />}
         {consulta.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(consulta.error.message)} aoTentarDeNovo={() => void consulta.refetch()} />}
-        {consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}
+        {!avisos.length && consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}
         {consulta.data && consulta.data.length > 0 && (
           <ul className={classes.listaAgrupada}>
             {consulta.data.map((notificacao) => (

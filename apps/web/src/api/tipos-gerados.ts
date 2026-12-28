@@ -28,6 +28,7 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            versao: string;
                             /** @enum {string} */
                             status: "ok";
                         };
@@ -5741,6 +5742,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chamados/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sucesso */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            versao: number;
+                            data: string;
+                            /** @enum {string} */
+                            tipo: "criar" | "responder" | "reabrir";
+                        }[];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chamados": {
         parameters: {
             query?: never;
@@ -5829,11 +5916,18 @@ export interface paths {
                     "application/json": ({
                         /** @enum {string} */
                         acao: "criar";
+                        versaoApp?: string;
                         titulo: string;
                         /** @enum {string} */
                         categoria: "sugestao" | "erro";
                         texto: string;
                         imagem?: string;
+                    } | {
+                        /** @enum {string} */
+                        acao: "reabrir";
+                        id: string;
+                        admin: boolean;
+                        versao: number;
                     } | {
                         /** @enum {string} */
                         acao: "responder";
@@ -8021,6 +8115,7 @@ export interface components {
         };
         Chamado: {
             id: string;
+            versaoApp?: string;
             titulo: string;
             /** @enum {string} */
             categoria: "sugestao" | "erro";

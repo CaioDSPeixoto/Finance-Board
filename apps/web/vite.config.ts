@@ -17,7 +17,7 @@ export default defineConfig(({ command, mode }) => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: "autoUpdate",
+        registerType: "prompt",
         manifest: {
           name: ptBR.geral.nomeDoApp,
           short_name: ptBR.geral.nomeDoApp,

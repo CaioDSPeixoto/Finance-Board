@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+import { versao } from "../versao";
 import { AvisosPush } from "../componentes/AvisosPush";
 import { PreferenciasDaCaju } from "../componentes/PreferenciasDaCaju";
 import { useState, type FormEvent } from "react";
@@ -46,6 +48,7 @@ export function Configuracoes() {
       <TrocaDeSenha />
       <RecuperacaoDaConta />
       <Sessoes />
+      <Link to="/novidades" className={classes.linkDeAcao}>Versão {versao} · Ver novidades</Link>
     </main>
   );
 }
