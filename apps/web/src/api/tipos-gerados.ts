@@ -496,6 +496,182 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/importacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    cursor?: string;
+                };
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Importações recentes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Importacao"][];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/familias/{familiaId}/importacoes/desfazer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        quantidade: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Importação desfeita */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/push": {
         parameters: {
             query?: never;
@@ -6657,6 +6833,17 @@ export interface components {
             nomeDoResponsavel: string;
             novaSenha: string;
         };
+        Importacao: {
+            id: string;
+            nome: string;
+            por: string;
+            /** @enum {string} */
+            tipo: "cartao" | "conta";
+            data: string;
+            quantidade: number;
+            totalCentavos: number;
+            desfeita: boolean;
+        };
         EstadoPush: {
             disponivel: boolean;
             chave: string;
@@ -7103,6 +7290,11 @@ export interface components {
             lancamentos: components["schemas"]["Lancamento"][];
         };
         DadosDoLancamento: {
+            lote?: {
+                /** Format: uuid */
+                id: string;
+                nome: string;
+            };
             /** @example 2026-12-31 */
             pagamentoEm?: string;
             /** @enum {string} */
@@ -7126,6 +7318,11 @@ export interface components {
             observacao?: string | null;
         };
         DadosDoPagamento: {
+            lote?: {
+                /** Format: uuid */
+                id: string;
+                nome: string;
+            };
             revisao?: string;
             /** @description Se omitido, paga o que falta */
             valorCentavos?: number;
@@ -7278,6 +7475,11 @@ export interface components {
             parcelaTotal: number | null;
         };
         DadosDaCompra: {
+            lote?: {
+                /** Format: uuid */
+                id: string;
+                nome: string;
+            };
             lancamentoId?: string;
             /** @example 2026-12 */
             saldoAnteriorMes?: string;

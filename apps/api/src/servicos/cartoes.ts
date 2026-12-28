@@ -1,3 +1,4 @@
+import type { Lote } from "./transacoes.ts";
 import { consultas } from "../repositorios/index.ts";
 import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -312,12 +313,14 @@ export async function editarCartao({
 }
 
 export async function registrarCompra({
+  lote,
   familiaId,
   uid,
   cartaoId,
   dados,
   chaveDeIdempotencia,
 }: {
+  lote?: Lote;
   familiaId: string;
   uid: string;
   cartaoId: string;
@@ -331,6 +334,8 @@ export async function registrarCompra({
   await validarReferencias({ familiaId, tipo: "despesa", categoriaId, contaId: null });
   const banco = obterBanco();
   const compraId = banco.collection(`familias/${familiaId}/lancamentos`).doc().id;
+  if(lote && (!dados.primeiroFechamento || dados.saldoFaturaEsperadoCentavos===undefined || dados.lancamentoId || dados.assinaturaId || dados.saldoAnteriorMes))
+    throw new ErroDeNegocio({codigo:"lote_invalido",status:400,mensagem:"Compra incompatível com importação."});
   const valoresDasParcelas = dividirEmParcelas({ totalCentavos: dados.valorCentavos, parcelas: dados.parcelas });
   const referenciasDasParcelas = valoresDasParcelas.map(() => banco.collection(`familias/${familiaId}/lancamentos`).doc());
 
@@ -338,6 +343,7 @@ export async function registrarCompra({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    lote:lote ? {...lote,ids:referenciasDasParcelas.map(r=>r.id),conciliado:false,valor:dados.valorCentavos}:undefined,
     pedido: { operacao: "compra", cartaoId, dados },
     acao: async (transacao) => {
       await exigirDataEfetiva(transacao, familiaId, dados.data);

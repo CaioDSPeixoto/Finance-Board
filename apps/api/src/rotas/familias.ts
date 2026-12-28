@@ -1,3 +1,4 @@
+import { resumoImportacao, listarImportacoes, desfazerImportacao } from "../servicos/importacoes.ts";
 import { dispositivo, estadoPush, pedidoPush } from "../servicos/push.ts";
 import { assistente, estadoIA, perguntaIA } from "../servicos/assistente.ts";
 import { analisar } from "../servicos/analise.ts";
@@ -288,6 +289,16 @@ const rotaCancelarConvite = createRoute({
 });
 
 export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
+  .openapi(createRoute({
+    method:"get", path:"/api/familias/{familiaId}/importacoes", security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,query:z.object({cursor:z.string().uuid().optional()})},
+    responses:{200:{description:"Importações recentes",content:{"application/json":{schema:z.array(resumoImportacao)}}},...respostasPadrao},
+  }),async c=>c.json(await listarImportacoes(c.req.valid("param").familiaId,c.get("usuario").uid,c.req.valid("query").cursor),200))
+  .openapi(createRoute({
+    method:"post",path:"/api/familias/{familiaId}/importacoes/desfazer",security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,body:{required:true,content:{"application/json":{schema:z.object({id:z.string().uuid(),quantidade:z.number().int().min(1).max(100)})}}}},
+    responses:{200:{description:"Importação desfeita",content:{"application/json":{schema:z.object({id:z.string()})}}},...respostasPadrao},
+  }),async c=>c.json(await desfazerImportacao(c.req.valid("param").familiaId,c.get("usuario").uid,c.req.valid("json").id,c.req.valid("json").quantidade),200))
   .openapi(createRoute({
     method:"get", path:"/api/familias/{familiaId}/push",security:seguranca,
     request:{params:esquemaParametrosDaFamilia},

@@ -47,6 +47,7 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
     }
     const motivo = feitas.includes(m.chave)?"Importada":ignorar?"Crédito, pagamento ou resumo":
       m.data>hoje || m.data>fatura.fechamento?"Data posterior a hoje ou ao fechamento":
+      !parcela && /\bparcela\s+\d+\s*\//i.test(titulo)?"Numeração de parcela inválida":
       prevista && prevista.valorCentavos!==valor?"Parcela prevista com valor diferente. Confira no cartão":
       prevista || existe?"Já consta nesta fatura":repetido?"Repetida no arquivo":"";
     return {m,valor,parcela,motivo,parecida:!motivo && candidatos.length>0};

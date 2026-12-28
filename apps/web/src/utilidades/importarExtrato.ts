@@ -1,7 +1,7 @@
 export type Movimento = { data:string; titulo:string; valor:number; referencia?:string };
 
 function dataISO(valor:string) {
-  const data = valor.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
+  const data = valor.replace(/^(\d{2})[-/](\d{2})[-/](\d{4})$/, "$3-$2-$1");
   if (!/^\d{4}-\d\d-\d\d$/.test(data) || !Number.isFinite(Date.parse(data)) ||
       new Date(data).toISOString().slice(0,10)!==data) throw Error("Data inválida.");
   return data;
@@ -35,24 +35,55 @@ function linhaCSV(linha:string, separador:string) {
   return [...campos,campo.trim()];
 }
 
+function normalizar(s:string) {
+  return s.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[_\s]+/g," ").trim();
+}
+
 function csv(texto:string) {
-  const [cabecalho,...linhas] = texto.split(/\r?\n/).filter(l=>l.trim());
-  if (!cabecalho) throw Error("Arquivo vazio.");
-  const sep = cabecalho.includes(";") ? ";" : ",";
-  const nomes = linhaCSV(cabecalho,sep).map(n=>n.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase());
-  const coluna = (...opcoes:string[])=>{
-    const indices = nomes.flatMap((n,i)=>opcoes.includes(n)?[i]:[]);
-    if (indices.length!==1) throw Error("Confira os títulos das colunas Data, Descrição e Valor.");
-    return indices[0]!;
-  };
-  const d=coluna("data","date"), t=coluna("descricao","historico","description","title"), v=coluna("valor","amount");
-  return linhas.map((linha,i)=>{
-    try {
-      const campos = linhaCSV(linha,sep);
-      if (campos.length!==nomes.length) throw Error("Número de colunas incorreto.");
-      return {data:dataISO(campos[d]!),titulo:campos[t]!,valor:centavos(campos[v]!)};
-    } catch(e) { throw Error("Registro "+(i+1)+" · "+(e as Error).message); }
-  });
+  const linhas = texto.split(/\r?\n/).filter(l=>l.trim());
+  const datas=["data","date","data lancamento","data de lancamento","release date","data da compra"];
+  const titulos=["descricao","historico","description","title","lancamento","movimentacao","detalhes"];
+  const valores=["valor","amount","valor (r$)","valor em r$","valor r$","transaction amount","valor da transacao"];
+  for (const [i,linha] of linhas.slice(0,15).entries()) {
+    for (const sep of [";",",","\t"]) {
+      if (!linha.includes(sep)) continue;
+      const nomes=linhaCSV(linha,sep).map(normalizar);
+      const coluna=(opcoes:string[])=>{
+        const indices=nomes.flatMap((n,j)=>opcoes.includes(n)?[j]:[]);
+        if(indices.length>1) throw Error("Colunas ambíguas. Mantenha apenas uma coluna de cada tipo.");
+        return indices[0];
+      };
+      if(!nomes.some(n=>datas.includes(n)) || !nomes.some(n=>titulos.includes(n))) continue;
+      const d=coluna(datas)!, t=coluna(titulos)!, v=coluna(valores);
+      const deb=coluna(["debito","debito (r$)","saida"]), cred=coluna(["credito","credito (r$)","entrada"]);
+      if(v===undefined ? deb===undefined || cred===undefined : deb!==undefined || cred!==undefined)
+        throw Error("Use Valor ou o par Débito e Crédito.");
+      const itens:Movimento[]=[];
+      for (const [j,registro] of linhas.slice(i+1).entries()) {
+        try {
+          const campos=linhaCSV(registro,sep);
+          if(campos.length!==nomes.length) throw Error("Número de colunas incorreto.");
+          const titulo=campos[t]!;
+          if(/^saldo (anterior|inicial|final|do dia|atual)$/.test(normalizar(titulo))) continue;
+          let valor:number;
+          if(v!==undefined) {
+            const bruto=campos[v]!;
+            const n=centavos(bruto.replace(/\s*[DC]$/i,""));
+            if((/C$/i.test(bruto)&&n<0)||(/D$/i.test(bruto)&&bruto.startsWith("+"))) throw Error("Sinal incompatível.");
+            valor=/D$/i.test(bruto)?-Math.abs(n):n;
+          } else {
+            const ler=(x:string)=>/^(?:R\$\s*)?0+(?:[.,]00?)?$/.test(x)||!x ? 0 : centavos(x);
+            const entrada=ler(campos[cred!]!), saida=ler(campos[deb!]!);
+            if(entrada<0 || !!entrada===!!saida) throw Error("Confira o débito e o crédito.");
+            valor=entrada || -Math.abs(saida);
+          }
+          itens.push({data:dataISO(campos[d]!),titulo,valor});
+        } catch(e) { throw Error("Linha "+(i+j+2)+" · "+(e as Error).message); }
+      }
+      return itens;
+    }
+  }
+  throw Error("Confira os títulos das colunas Data, Descrição e Valor nas primeiras 15 linhas.");
 }
 
 function ofx(texto:string, cartao:boolean) {

@@ -171,6 +171,7 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
     const { familiaId, cartaoId } = contexto.req.valid("param");
     const dados = contexto.req.valid("json");
     const itens = await registrarCompra({
+      lote: contexto.req.valid("json").lote,
       familiaId,
       uid: contexto.get("usuario").uid,
       cartaoId,

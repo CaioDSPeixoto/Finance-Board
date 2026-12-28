@@ -304,7 +304,8 @@ const linhaBanco = {titulo:"MERCADO",valor:-3500,data};
 const [previa,duplicado] = conciliar([linhaBanco,movimentos[0]],bancoCSV.id,linhasConta,conferidos,data);
 if(previa.exato?.id!==compraAberta.id || !duplicado.aviso) throw Error("Conciliação divergente");
 const rotaBaixa = "/lancamentos/"+compraAberta.id+"/pagamentos";
-const pagamentoBanco = {data,contaId:bancoCSV.id,valorCentavos:3500,revisao:previa.exato.revisao};
+const loteBaixa={id:crypto.randomUUID(),nome:"baixa.csv"};
+const pagamentoBanco = {lote:loteBaixa,data,contaId:bancoCSV.id,valorCentavos:3500,revisao:previa.exato.revisao};
 await chamar(rotaBaixa,{...pagamentoBanco,revisao:"antiga"},"POST",409);
 const chaveBanco = crypto.randomUUID();
 await chamar(rotaBaixa,pagamentoBanco,"POST",201,chaveBanco);
@@ -312,7 +313,32 @@ await chamar(rotaBaixa,pagamentoBanco,"POST",201,chaveBanco);
 await chamar(rotaBaixa,pagamentoBanco,"POST",409);
 const saldoBanco = (await chamar("/contas")).contas.find(c=>c.id===bancoCSV.id).saldoCentavos;
 if(saldoBanco!==4470) throw Error("Saldo incorreto após conciliação");
-console.log("Conciliação e reenvio conferidos");
+const loteCSV={id:crypto.randomUUID(),nome:"formatos.csv"};
+const diaBR=data.split("-").reverse().join("/");
+const arquivos=[
+  "Extrato\nData;Histórico;Valor (R$)\n"+diaBR+";Compra;1,00 D",
+  "Data;Lançamento;Débito;Crédito\n"+diaBR+";Compra;1,00;0,00",
+  "Data\tDescrição\tValor em R$\n"+diaBR+"\tCompra\tR$ -1,00",
+  "RELEASE_DATE,TRANSACTION_AMOUNT,DESCRIPTION\n"+data+",-1.00,Compra",
+  "Data;Descrição;Valor\n"+diaBR+";Saldo anterior;100\n"+diaBR.replaceAll("/","-")+";Compra;- 1,00",
+  "Data de lançamento;Histórico;Saída;Entrada\n"+diaBR+";Compra;1;",
+  "Date,Title,Amount\n"+data+",Compra,-1.00",
+];
+for(const arquivo of arquivos){
+  const itens=lerExtrato(arquivo,"csv");
+  if(itens.length!==1||itens[0].valor!==-100||itens[0].data!==data) throw Error("Layout incompatível");
+  await chamar("/lancamentos",{...dadosMovimento(itens[0],bancoCSV.id),lote:loteCSV});
+}
+const revCSV={id:loteCSV.id,quantidade:arquivos.length};
+await chamar("/importacoes/desfazer",{...revCSV,quantidade:1},"POST",409);
+await chamar("/importacoes/desfazer",revCSV,"POST",200);
+await chamar("/importacoes/desfazer",revCSV,"POST",409);
+if((await chamar("/contas")).contas.find(c=>c.id===bancoCSV.id).saldoCentavos!==saldoBanco) throw Error("Reversão bancária");
+await chamar("/importacoes/desfazer",{id:loteBaixa.id,quantidade:1},"POST",200);
+const reaberto=(await chamar("/lancamentos?mes="+mes)).lancamentos.find(l=>l.id===compraAberta.id);
+if(!reaberto || reaberto.quitado || reaberto.pagoCentavos!==0) throw Error("Baixa não reaberta");
+await chamar(rotaBaixa,{...pagamentoBanco,lote:undefined,revisao:reaberto.revisao});
+console.log("Conciliação, formatos e reversão conferidos");
 process.env.PUSH_MODO = "simulado";
 process.env.PUSH_SEGREDO = segredo().slice(0,43);
 process.env.CRON_SECRET = segredo();

@@ -1,6 +1,9 @@
+import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
+import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
+import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
 import { deslocarMes } from "../utilidades/datas";
 import { PagamentosImportados } from "./PagamentosImportados";
-import { conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
+import { ehPagamento, conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -12,7 +15,7 @@ import type { Movimento } from "../utilidades/importarExtrato";
 
 type Linha = Movimento & {chave:string};
 type Props = {
-  linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
+  arquivo:string; linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
   ocupado:boolean; bloquear:(valor:boolean)=>void;
 };
 
@@ -44,7 +47,7 @@ export function ImportarFatura(props:Props) {
   </>;
 }
 
-function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
+function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
   id:string;mes:string;nome:string;negativo:boolean;iniciar:()=>void;
 }) {
   const consulta = useFatura({familiaId,cartaoId:id,mes});
@@ -54,6 +57,7 @@ function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,b
   const [feitas,registrar] = useState<string[]>([]);
   const [erro,avisar] = useState("");
   const [aceite,aceitar] = useState(false);
+  const categorias = useCategoriasImportadas(familiaId,linhas,true,()=>aceitar(false));
   const ativo = useRef(true);
   useEffect(()=>{ativo.current=true;return ()=>{ativo.current=false}},[]);
   const detalhe = consulta.data;
@@ -73,19 +77,22 @@ function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,b
     }
   }
   const futuras = [...previsao.values()].reduce((a,b)=>a+b,0);
-  const liberado = aceite && !fechado && !ocupado && !consulta.isFetching && lote.length>0;
+  const excedeu = lote.length>100 || lote.reduce((s,r)=>s+1+(projetadas.includes(r.m.chave)?r.parcela?.futuras??0:0),0)>180;
+  const liberado = !excedeu && aceite && !fechado && !ocupado && !consulta.isFetching && lote.length>0;
   async function salvar() {
     if (!liberado) return;
     iniciar();
     bloquear(true);
     aceitar(false);
     avisar("");
+    const grupo={id:crypto.randomUUID(),nome:arquivo.trim().slice(0,120)};
     let esperado = fatura.abertoCentavos;
     try {
       for (const {m,valor} of lote) {
         if (!ativo.current) break;
         await chamarApi({caminho:"/api/familias/"+familiaId+"/cartoes/"+id+"/compras",metodo:"POST",
-          chaveDeIdempotencia:m.chave,corpo:compraImportada(m,mes,esperado,projetadas.includes(m.chave))});
+          chaveDeIdempotencia:m.chave,corpo:{lote:grupo,...compraImportada(m,mes,esperado,projetadas.includes(m.chave)),categoriaId:categorias.categoria(m)}});
+        await categorias.salvar(m);
         esperado += valor;
         registrar(v=>[...v,m.chave]);
       }
@@ -101,6 +108,13 @@ function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,b
     <Link to={"/cartoes/"+id+"?mes="+mes} className={classes.linkDeAcao}>Conferir fatura · {moeda(fatura.abertoCentavos)} em aberto</Link>
     {fechado && <p role="alert">Esta fatura tem pagamento, crédito excedente ou saldo transferido. Importação bloqueada.</p>}
     {feitas.length>0 && <p role="status">{feitas.length} compras importadas</p>}
+    <DivergenciasImportacao cartao ofx={saldoOfx} previsto={fatura.abertoCentavos+total}
+      avisos={revisao.flatMap(({m,valor,motivo,parecida})=>{
+        if(ehPagamento(m)) return detalhe.pagamentos.some(p=>!p.estornado && p.data===m.data && p.valorCentavos===valor)
+          ? [] : ["Pagamento sem correspondência nesta fatura"];
+        if(motivo==="Importada") return [];
+        return motivo?[motivo]:parecida?["Compra de mesmo valor na fatura"]:[];
+      })}/>
     <fieldset className="grid gap-3 min-w-0" disabled={ocupado || fechado || consulta.isFetching}>
       <div className="flex flex-wrap gap-3">
         <button className={classes.linkDeAcao} onClick={()=>{marcar(revisao.filter(r=>!r.motivo&&!r.parecida).map(r=>r.m.chave));aceitar(false)}}>Selecionar sem alertas</button>
@@ -112,6 +126,7 @@ function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,b
         <span className="min-w-0 break-words">{m.titulo} · {moeda(m.valor)}<br/>{m.data.split("-").reverse().join("/")}
           {motivo?" · "+motivo:parecida?" · Mesmo valor na fatura. Confira antes de marcar.":""}</span>
       </label>
+      {!motivo && selecionadas.includes(m.chave) && categorias.campo(m)}
       {!motivo && parcela && selecionadas.includes(m.chave) && <div className="ml-6 mt-2 text-sm">
         {!parcela.futuras ? <p>Última parcela</p> : parcela.futuras>=24 || valor*(1+parcela.futuras)>10000000000 ?
           <p>Acima do limite para reconstrução. Apenas esta parcela será lançada.</p> :
@@ -127,17 +142,15 @@ function Conferir({id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,b
         {[...previsao].sort(([a],[b])=>a.localeCompare(b)).map(([ciclo,v])=><p key={ciclo} className="flex justify-between text-sm">{ciclo.split("-").reverse().join("/")}<b>{moeda(v)}</b></p>)}
         <p>Compras que ocuparão limite · {moeda(total+futuras)}</p>
       </details>}
+      {lote.length>0 && categorias.preferencia}
       <strong>{lote.length} compras · {moeda(total)}</strong>
       <p>Em aberto após importar · {moeda(fatura.abertoCentavos+total)}</p>
-      {saldoOfx!==null && <aside className="grid gap-1 text-sm">
-        <b>Saldo informado no OFX · {moeda(saldoOfx)}</b>
-        {saldoOfx<=0 && fatura.abertoCentavos+total!==-saldoOfx &&
-          <p role="status">Diferença de {moeda(Math.abs(fatura.abertoCentavos+total+saldoOfx))} em relação ao saldo devedor do arquivo. Confira pagamentos e créditos antes de confirmar.</p>}
-      </aside>}
       <p className={classes.ajudaDoCampo}>Pagamentos e créditos ficam fora das compras. Confira os pagamentos separadamente abaixo.</p>
       <label className="text-sm"><input type="checkbox" checked={aceite} disabled={!lote.length} onChange={e=>aceitar(e.target.checked)}/> Conferi o sinal e o fechamento. As compras não estão incluídas em saldo anterior ou outra fatura.</label>
+      {excedeu && <p role="alert">Selecione até 100 compras e 180 parcelas por lote.</p>}
       <button className={classes.botaoPrimario} disabled={!liberado} onClick={()=>void salvar()}>{ocupado?"Importando…":"Importar compras"}</button>
     </fieldset>
+    <RecorrenciasImportadas familiaId={familiaId} mes={mes} hoje={hoje} id={id} cartao linhas={linhas.filter(m=>(m.valor<0)===negativo)}/>
     <PagamentosImportados linhas={linhas} negativo={negativo} id={id} mes={mes} hoje={hoje} detalhe={detalhe} ocupado={ocupado} bloquear={bloquear} iniciar={iniciar} saldoOfx={saldoOfx} selecionadas={lote.length}/>
     {erro && <p role="alert">{erro}</p>}
   </section>;

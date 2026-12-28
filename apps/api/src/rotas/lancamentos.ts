@@ -144,6 +144,7 @@ export const rotasDeLancamentos = new OpenAPIHono<AmbienteDaRequisicao>()
     const { familiaId } = contexto.req.valid("param");
     const dados = contexto.req.valid("json");
     const lancamento = await criarLancamento({
+      lote: contexto.req.valid("json").lote,
       familiaId,
       uid: contexto.get("usuario").uid,
       dados: {
@@ -179,6 +180,7 @@ export const rotasDeLancamentos = new OpenAPIHono<AmbienteDaRequisicao>()
     const { familiaId, lancamentoId } = contexto.req.valid("param");
     const { valorCentavos, valorReal, data, contaId, revisao } = contexto.req.valid("json");
     const lancamento = await pagarLancamento({
+      lote: contexto.req.valid("json").lote,
       revisao,
       familiaId,
       uid: contexto.get("usuario").uid,

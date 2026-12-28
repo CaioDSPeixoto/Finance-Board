@@ -184,8 +184,10 @@ export const esquemaLancamento = z
   })
   .openapi("Lancamento");
 export const esquemaListaDeLancamentos = z.object({ lancamentos: z.array(esquemaLancamento) }).openapi("ListaDeLancamentos");
+const esquemaLote = z.object({id:z.string().uuid(),nome:z.string().trim().min(1).max(120)}).optional();
 export const esquemaDadosDoLancamento = z
   .object({
+    lote: esquemaLote,
     pagamentoEm: esquemaData.optional(),
     tipo: z.enum(TIPOS_DE_LANCAMENTO),
     titulo: esquemaTextoCurto.nullish(),
@@ -209,6 +211,7 @@ export const esquemaAlteracoesDoLancamento = z
   .openapi("AlteracoesDoLancamento");
 export const esquemaDadosDoPagamento = z
   .object({
+    lote: esquemaLote,
     revisao: z.string().min(1).max(80).optional(),
     valorCentavos: esquemaCentavos.optional().openapi({ description: "Se omitido, paga o que falta" }),
     valorReal: esquemaCentavos.optional().openapi({ description: "Valor real de uma conta com valor estimado; corrige o valor antes de pagar" }),
@@ -365,6 +368,7 @@ export const esquemaItemDaFatura = z
 export const esquemaListaDeItensDaFatura = z.object({ itens: z.array(esquemaItemDaFatura) }).openapi("ListaDeItensDaFatura");
 export const esquemaDadosDaCompra = z
   .object({
+    lote: esquemaLote,
     lancamentoId: esquemaIdentificador.optional(),
     saldoAnteriorMes: esquemaMes.optional(),
     primeiroFechamento: esquemaMes.optional(),

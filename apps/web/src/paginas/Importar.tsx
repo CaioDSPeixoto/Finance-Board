@@ -1,3 +1,7 @@
+import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
+import { HistoricoImportacoes } from "../componentes/HistoricoImportacoes";
+import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
+import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
 import { saldoOfxCartao } from "../utilidades/conciliarFatura";
 import { ImportarFatura } from "../componentes/ImportarFatura";
 import { conciliar } from "../utilidades/conciliacao";
@@ -51,7 +55,7 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
       try { texto = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
       catch { texto = new TextDecoder("windows-1252").decode(bytes); }
       const itens = lerExtrato(texto,/\.ofx$/i.test(f.name)?"ofx":"csv",cartao);
-      definirSaldo(cartao && /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null);
+      definirSaldo( /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null);
       identificar(f.name);
       editar("");
       carregar(itens.map(m=>({...m,chave:crypto.randomUUID()})));
@@ -61,6 +65,7 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
   }
   return <main className={classes.pagina}>
     <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
+    <HistoricoImportacoes limpar={()=>{carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
       {alternar && <label>Tipo de arquivo<select className={classes.selecao+" w-full"} value={cartao?"cartao":"conta"} onChange={e=>alternar(e.target.value==="cartao")}>
         <option value="conta">Extrato bancário</option><option value="cartao">Fatura de cartão</option>
@@ -81,25 +86,25 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
       </details>}
       {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} movimentos</p>}
       <details className="text-sm"><summary>Como preparar o arquivo?</summary>
-        <p>{cartao?"OFX de um cartão em reais ou CSV com Data, Descrição e Valor. Escolha o sinal das compras no CSV.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Até 500 movimentos e 1 MB.</p>
+        <p>{cartao?"OFX de um cartão em reais ou CSV com Data, Descrição e Valor. Escolha o sinal das compras no CSV.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Também aceita Histórico ou Lançamento e colunas separadas de Débito e Crédito. Até 500 movimentos e 1 MB.</p>
         <pre className="whitespace-pre-wrap">{"Data;Descrição;Valor\n10/01/2026;Mercado;-32,90"}</pre>
-        <p>O arquivo fica no aparelho. Somente os movimentos confirmados são enviados.</p>
+        <p>O arquivo fica no aparelho. Enviamos os movimentos confirmados e o nome do arquivo para o histórico familiar.</p>
       </details>
       {!cartao && meses.length>1 && <label>Mês para revisar<select className={classes.selecao} value={mes} onChange={e=>mudar(e.target.value)}>
         {meses.map(m=><option key={m}>{m}</option>)}
       </select></label>}
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
-    {cartao && linhas.length>0 && <ImportarFatura saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
+    {cartao && linhas.length>0 && <ImportarFatura arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
-    {linhas.length>0 && banco && <Revisao key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
-      mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}
+    {linhas.length>0 && banco && <Revisao saldo={banco.saldoCentavos} saldoOfx={saldoOfx} key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
+      arquivo={arquivo} mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}
       concluir={chave=>registrar(v=>[...v,chave])} ocupado={ocupado} bloquear={bloquear}/>}
   </main>;
 }
 
-function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,bloquear}:{
-  familiaId:string;contaId:string;nome:string;mes:string;hoje:string;itens:Linha[];feitos:string[];
+function Revisao({saldo,saldoOfx,arquivo,familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,bloquear}:{
+  saldo:number;saldoOfx:number|null;arquivo:string;familiaId:string;contaId:string;nome:string;mes:string;hoje:string;itens:Linha[];feitos:string[];
   concluir:(chave:string)=>void;ocupado:boolean;bloquear:(b:boolean)=>void;
 }) {
   const consulta = usePainel(familiaId,"extrato",true,contaId,mes);
@@ -109,6 +114,7 @@ function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,
   const [selecao,marcar] = useState<Record<string,Acao>>({});
   const [erro,avisar] = useState("");
   const [aceite,aceitar] = useState(false);
+  const categorias = useCategoriasImportadas(familiaId,itens,false,()=>aceitar(false));
   const montado = useRef(true);
   useEffect(()=>{montado.current=true;return ()=>{montado.current=false}},[]);
   if (consulta.error || lista.error) return <button className={classes.botaoSecundario}
@@ -136,7 +142,8 @@ function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,
     if (!Object.keys(escolhas).length) avisar("Nenhuma linha sem alertas. Revise as opções individualmente.");
   }
   async function importar() {
-    if (ocupado || conflito || !aceite || !escolhidos.length) return;
+    const lote={id:crypto.randomUUID(),nome:arquivo.trim().slice(0,120)};
+    if (escolhidos.length>100 || ocupado || conflito || !aceite || !escolhidos.length) return;
     bloquear(true);
     aceitar(false);
     avisar("");
@@ -145,8 +152,9 @@ function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,
         if (!montado.current || !acao) break;
         const raiz = "/api/familias/"+familiaId+"/lancamentos";
         await chamarApi({caminho:acao.id ? raiz+"/"+acao.id+"/pagamentos" : raiz,metodo:"POST",
-          chaveDeIdempotencia:m.chave,corpo:acao.id ? {data:m.data,valorCentavos:Math.abs(m.valor),contaId,
-            revisao:acao.revisao} : dadosMovimento(m,contaId)});
+          chaveDeIdempotencia:m.chave,corpo:acao.id ? {lote,data:m.data,valorCentavos:Math.abs(m.valor),contaId,
+            revisao:acao.revisao} : {lote,...dadosMovimento(m,contaId),categoriaId:categorias.categoria(m)}});
+        if (!acao.id) await categorias.salvar(m);
         concluir(m.chave);
       }
     } catch(e) { avisar("Importação interrompida. Confira os pendentes. "+(e as Error).message); }
@@ -157,6 +165,9 @@ function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,
     }
   }
   return <section className={classes.cartao+" grid min-w-0 gap-3 text-sm"}>
+    <DivergenciasImportacao ofx={saldoOfx} previsto={saldo+total} avisos={linhas.flatMap(l=>
+      l.feito?[]:l.aviso?[l.aviso]:l.opcoes.length && !l.exato && !l.acao?["Escolha entre lançamentos semelhantes"]:[])}/>
+    <RecorrenciasImportadas familiaId={familiaId} mes={mes} hoje={hoje} id={contaId} cartao={false} linhas={itens.filter(m=>m.valor<0)}/>
     <h2 className={classes.tituloDaSecao}>Conferir e conciliar · {mes.split("-").reverse().join("/")}</h2>
     <p>Confira as sugestões antes de confirmar. Faturas e transferências têm telas próprias.</p>
     <fieldset disabled={ocupado} className="grid min-w-0 gap-3">
@@ -185,12 +196,15 @@ function Revisao({familiaId,contaId,nome,mes,hoje,itens,feitos,concluir,ocupado,
             </option>)}
             <option value="novo">Criar lançamento</option>
           </select>}
+          {!feito && acao && !acao.id && categorias.campo(m)}
         </div>)}
       </div>
+      {escolhidos.length>ids.length && categorias.preferencia}
       <p aria-live="polite">Conciliar {ids.length} · Criar {escolhidos.length-ids.length}<br/>Variação em {nome} · {formatarCentavos(total)}</p>
       {conflito && <p role="alert">Os dados mudaram. Limpe a seleção e confira novamente.</p>}
       <label className="flex items-start gap-2"><input className="size-5 shrink-0" type="checkbox" checked={aceite} disabled={!escolhidos.length || conflito} onChange={e=>aceitar(e.target.checked)}/> Confirmo os pagamentos e recebimentos que alteram o saldo.</label>
-      <button className={classes.botaoPrimario} disabled={!aceite || conflito || !escolhidos.length} onClick={()=>void importar()}>{ocupado?"Importando…":"Confirmar importação"}</button>
+      {escolhidos.length>100 && <p role="alert">Selecione até 100 movimentos por lote.</p>}
+      <button className={classes.botaoPrimario} disabled={escolhidos.length>100 || !aceite || conflito || !escolhidos.length} onClick={()=>void importar()}>{ocupado?"Importando…":"Confirmar importação"}</button>
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
   </section>;

@@ -18,8 +18,8 @@ import { exigirPapel } from "./permissoes.ts";
 import { exigirDentroDoLimitePorConta } from "./limiteDeTentativas.ts";
 
 const colecoes = ["contas","categorias","cartoes","faturas","fixos","metas","lancamentos","pagamentos",
-  "transferencias","ajustes","conferencias","tetos","orcamentos","assinaturas","historico"] as const;
-const financeiras = new Set(["orcamento","cartao","compra","fatura","lancamento","meta","transferencia","assinatura","conta","fixo","categoria","pagamento","ajuste"]);
+  "transferencias","ajustes","conferencias","tetos","orcamentos","assinaturas","historico","importacoes"] as const;
+const financeiras = new Set(["importacao","orcamento","cartao","compra","fatura","lancamento","meta","transferencia","assinatura","conta","fixo","categoria","pagamento","ajuste"]);
 
 function serializar(valor: unknown): unknown {
   if (valor instanceof Timestamp) return valor.toDate().toISOString();
@@ -54,6 +54,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
     const consulta = await raiz.collection(nome).get();
     dados[nome] = consulta.docs.filter(doc => nome !== "historico" || financeiras.has(doc.get("entidade"))).map(doc => {
       const d = lerDocumento(doc);
+      if (nome === "importacoes") { d.quantidade=d.resultado.length; delete d.resultado; }
       if (nome === "transferencias" && !d.data) d.data = d.criadoEm.toDate().toLocaleDateString("sv-SE", { timeZone: familia.fuso });
       const evento = d.em ?? d.criadoEm;
       const data = (nome === "orcamentos" ? d.mes : null) ?? d.vencimento ?? (nome === "conferencias" ? d.mes : null) ?? (nome === "assinaturas" ? d.inicio : d.data) ?? d.mes ?? d.inicio ??

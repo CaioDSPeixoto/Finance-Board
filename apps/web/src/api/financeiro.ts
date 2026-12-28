@@ -116,8 +116,8 @@ export function useSugestoesDeDescricao({ familiaId }: { familiaId: string }) {
   });
 }
 
-export function useLancamentos({ familiaId, mes }: { familiaId: string; mes: string }) {
-  return useQuery({
+export function useLancamentos({ familiaId, mes, enabled=true }: { familiaId: string; mes: string; enabled?:boolean }) {
+  return useQuery({ enabled,
     staleTime: 60_000,
     queryKey: ["familia", familiaId, "lancamentos", mes],
     queryFn: async () =>
@@ -312,8 +312,8 @@ export function useExcluirCompra({ familiaId }: { familiaId: string }) {
     onSuccess: invalidar,
   });
 }
-export function useFatura({ familiaId, cartaoId, mes }: { familiaId: string; cartaoId: string; mes: string }) {
-  return useQuery({
+export function useFatura({ familiaId, cartaoId, mes, enabled=true }: { familiaId: string; cartaoId: string; mes: string; enabled?:boolean }) {
+  return useQuery({ enabled,
     queryKey: ["familia", familiaId, "fatura", cartaoId, mes],
     queryFn: () => chamarApi<DetalheDaFatura>({ caminho: `/api/familias/${familiaId}/cartoes/${cartaoId}/faturas/${mes}`, metodo: "GET" }),
   });

@@ -1,3 +1,4 @@
+import type { Lote } from "./transacoes.ts";
 import { exigirDataEfetiva, conferirEstorno } from "./dataEfetiva.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { consultas } from "../repositorios/index.ts";
@@ -113,11 +114,13 @@ export async function listarLancamentosPorVencimento({
 }
 
 export async function criarLancamento({
+  lote,
   familiaId,
   uid,
   dados,
   chaveDeIdempotencia,
 }: {
+  lote?: Lote;
   familiaId: string;
   uid: string;
   dados: DadosParaCriarLancamento;
@@ -131,6 +134,8 @@ export async function criarLancamento({
   await validarReferencias({ familiaId, tipo: dados.tipo, categoriaId, contaId });
 
   const lancamentoRef = obterBanco().collection(`familias/${familiaId}/lancamentos`).doc();
+  const baixaRef = obterBanco().collection("familias/"+familiaId+"/pagamentos").doc();
+  if(lote && !dados.pagamentoEm) throw new ErroDeNegocio({codigo:"lote_invalido",status:400,mensagem:"Informe a data de pagamento."});
   const documento = {
     tipo: dados.tipo,
     titulo: dados.titulo,
@@ -153,6 +158,7 @@ export async function criarLancamento({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    lote:lote ? {...lote,ids:[lancamentoRef.id],pagamento:baixaRef.id,conciliado:false,valor:dados.valorCentavos}:undefined,
     pedido: { operacao: "lancamento", dados },
     acao: async (transacao) => {
       if (dados.pagamentoEm) await exigirDataEfetiva(transacao, familiaId, dados.pagamentoEm);
@@ -167,7 +173,7 @@ export async function criarLancamento({
         somas.somar({ referencia, deltas: { efeitosAcumuladosCentavos: efeitoNoSaldoCentavos },
           dadosSeNaoExistir: origem === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined });
         somas.gravar();
-        gravarDocumento(transacao, banco.collection("familias/" + familiaId + "/pagamentos").doc(), {
+        gravarDocumento(transacao, baixaRef, {
           lancamentoId: lancamentoRef.id, tipo: "pagamento", data: dados.pagamentoEm,
           valorCentavos: dados.valorCentavos, contaId: origem, contaDestinoId: null, efeitoNoSaldoCentavos,
           estornado: false, criadoPor: uid, criadoEm: FieldValue.serverTimestamp(),
@@ -253,6 +259,7 @@ export async function editarLancamento({
 }
 
 export async function pagarLancamento({
+  lote,
   revisao,
   familiaId,
   uid,
@@ -263,6 +270,7 @@ export async function pagarLancamento({
   contaId,
   chaveDeIdempotencia,
 }: {
+  lote?: Lote;
   familiaId: string;
   uid: string;
   lancamentoId: string;
@@ -283,11 +291,13 @@ export async function pagarLancamento({
     familiaId,
     uid,
     chaveDeIdempotencia,
+    lote:lote ? {...lote,ids:[lancamentoId],pagamento:pagamentoRef.id,conciliado:true,valor:valorCentavos??0}:undefined,
     pedido: { operacao: "pagamento", ...(revisao ? {revisao} : {}), lancamentoId, valorCentavos, valorReal, data, contaId },
     acao: async (transacao) => {
       await exigirDataEfetiva(transacao, familiaId, data);
       const dados = await lerLancamento({ referencia: lancamentoRef, transacao });
       recusarItemDeCartao({ dados });
+      if(lote && !revisao) throw new ErroDeNegocio({codigo:"lote_invalido",status:400,mensagem:"Confira a revisão do lançamento."});
       if (revisao && (dados.revisao !== revisao || dados.quitado || dados.valorEstimado ||
           dados.metaId || dados.contaDestinoId || (dados.contaId && dados.contaId !== contaId) ||
           !contaId || valorReal !== undefined || valorCentavos !== dados.valorCentavos - dados.pagoCentavos)) {
