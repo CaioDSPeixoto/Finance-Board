@@ -35,7 +35,7 @@ import { deslocarMes, formatarDataCurta, formatarNomeDoMes, obterHojeNoFuso } fr
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { ValorProtegido } from "../componentes/ValorProtegido";
 
-const MODOS_DE_PAGAMENTO: readonly ModoDePagamentoDaFatura[] = ["total", "parcial"];
+const MODOS_DE_PAGAMENTO: readonly ModoDePagamentoDaFatura[] = ["total", "antecipacao", "parcial"];
 
 export function Cartao() {
   const textos = useTextos();
@@ -313,8 +313,9 @@ function FormularioDePagamento({
       { cartaoId: cartao.id, mes, dados: { abertoEsperadoCentavos: abertoCentavos, valorCentavos, data: hoje, contaId: contaId || null, modo, excedenteLiberaLimite: perguntaSeLiberaLimite && excedenteLiberaLimite }, chaveDeIdempotencia },
       {
         onSuccess: (resultado) => {
-          const texto =
-            resultado.liberadoCentavos > 0
+          const texto = modo==="antecipacao"
+            ? "Antecipação registrada. Restam "+formatarCentavos(resultado.fatura.abertoCentavos)+" nesta fatura."
+            : resultado.liberadoCentavos > 0
               ? textos.cartoes.limiteLiberado(formatarCentavos(resultado.liberadoCentavos))
               : resultado.roladoCentavos > 0
               ? textos.cartoes.restanteRegistrado(formatarCentavos(resultado.roladoCentavos))
@@ -337,7 +338,7 @@ function FormularioDePagamento({
           <button
             key={opcao}
             type="button"
-            onClick={() => setModo(opcao)}
+            onClick={() => { if (modo!==opcao) { setModo(opcao); setValorCentavos(opcao==="total"?abertoCentavos:0); } }}
             aria-pressed={modo === opcao}
             className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
           >
@@ -349,7 +350,8 @@ function FormularioDePagamento({
         {textos.cartoes.valorPago}
         <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
       </label>
-      <p className={classes.textoPequenoSuave}>{modo === "total" ? textos.cartoes.explicacaoDoTotal : textos.cartoes.explicacaoDoParcial}</p>
+      <p className={classes.textoPequenoSuave}>{modo === "total" ? textos.cartoes.explicacaoDoTotal : modo==="antecipacao" ? "Libera o limite pago e mantém o restante nesta fatura." : textos.cartoes.explicacaoDoParcial}</p>
+      {modo==="antecipacao" && valorValido && <p>Restará nesta fatura · <ValorProtegido>{formatarCentavos(abertoCentavos-valorCentavos)}</ValorProtegido></p>}
       {perguntaSeLiberaLimite && (
         <fieldset className={`${classes.cartaoCompacto} flex flex-col gap-2`}>
           <legend className={`mb-1 ${classes.rotuloDeCampo}`}>
@@ -372,7 +374,7 @@ function FormularioDePagamento({
       {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={pagar.isPending || !valorValido} className={`${classes.botaoPrimario} flex-1`}>
-          {pagar.isPending ? textos.geral.salvando : textos.cartoes.pagarFatura}
+          {pagar.isPending ? textos.geral.salvando : modo==="antecipacao" ? "Registrar antecipação" : textos.cartoes.pagarFatura}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
           {textos.geral.cancelar}

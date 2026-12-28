@@ -3189,10 +3189,11 @@
           "modo": {
             "type": "string",
             "enum": [
+              "antecipacao",
               "total",
               "parcial"
             ],
-            "description": "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte"
+            "description": "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte. antecipacao: mantém o restante na mesma fatura"
           },
           "excedenteLiberaLimite": {
             "type": "boolean",

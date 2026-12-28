@@ -7332,10 +7332,10 @@ export interface components {
             data: string;
             contaId?: string | null;
             /**
-             * @description total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte
+             * @description total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte. antecipacao: mantém o restante na mesma fatura
              * @enum {string}
              */
-            modo: "total" | "parcial";
+            modo: "antecipacao" | "total" | "parcial";
             /** @description No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros */
             excedenteLiberaLimite?: boolean;
         };

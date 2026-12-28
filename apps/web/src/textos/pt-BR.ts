@@ -581,7 +581,7 @@ export const ptBR = {
     confirmarExcluirCompra: "Todas as parcelas desta compra saem das faturas.",
     pagarFatura: "Pagar fatura",
     valorPago: "Valor que saiu da conta",
-    modos: { total: "Paguei a fatura toda", parcial: "Paguei só uma parte" },
+    modos: { total: "Quitar", antecipacao: "Antecipar", parcial: "Rolar saldo" },
     explicacaoDoTotal: "Se o valor for diferente do total do app, a diferença vira juros (a mais) ou crédito (a menos).",
     explicacaoDoParcial: "O que faltar vai para a fatura do mês seguinte, onde o banco cobra os juros.",
     previaDeJuros: (valor: string) => `${valor} a mais que o total: vai ser registrado como juros.`,

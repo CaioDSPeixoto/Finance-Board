@@ -5,6 +5,28 @@ function normalizar(t:string) {
   return t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/\s+/g," ").trim();
 }
 
+export function ehPagamento(m:Movimento) {
+  return /^(pagamento|pagto|pgto)\b/.test(normalizar(m.titulo));
+}
+
+export function lerParcela(titulo:string) {
+  const trecho = /\bparcela\s+(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i.exec(titulo);
+  if (!trecho) return null;
+  const numero = Number(trecho[1]), total = Number(trecho[2]);
+  if (numero<1 || total<2 || numero>total || total>120) return null;
+  const base = titulo.slice(0,trecho.index).replace(/[\s–—-]+$/u,"");
+  return {numero,total,futuras:total-numero,base:base || "Compra parcelada"};
+}
+
+export function compraImportada(m:Movimento, mes:string, esperado:number, projetar:boolean) {
+  const parcela = lerParcela(m.titulo);
+  const reconstruir = parcela && (projetar || !parcela.futuras) && parcela.futuras<24;
+  const parcelas = reconstruir ? parcela.futuras+1 : 1;
+  return {titulo:reconstruir ? parcela.base : m.titulo, data:m.data, parcelas,
+    parcelasPagas:reconstruir ? parcela.numero-1 : undefined, valorCentavos:Math.abs(m.valor)*parcelas,
+    primeiroFechamento:mes,saldoFaturaEsperadoCentavos:esperado};
+}
+
 export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:boolean,
   {fatura,itens}:DetalheDaFatura, hoje:string, feitas:string[] = []) {
   const vistos = new Set<string>();
@@ -14,6 +36,9 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
     const chave = m.data+"|"+valor+"|"+titulo;
     const repetido = vistos.has(chave) || !!(m.referencia && vistos.has("ofx:"+m.referencia));
     const candidatos = itens.filter(i=>i.tipo==="despesa" && i.valorCentavos===valor);
+    const parcela = lerParcela(m.titulo);
+    const prevista = parcela && itens.find(i=>i.tipo==="despesa" && i.parcelaNumero===parcela.numero &&
+      i.parcelaTotal===parcela.total && normalizar(i.titulo??"")===normalizar(parcela.base));
     const existe = candidatos.some(i=>normalizar(i.titulo??"")===titulo && i.competencia===m.data);
     const ignorar = (m.valor<0)!==negativo || /^(pagamento|pagto|pgto|estorno|credito|saldo anterior|total da fatura)\b/.test(titulo);
     if (!ignorar) {
@@ -22,8 +47,9 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
     }
     const motivo = feitas.includes(m.chave)?"Importada":ignorar?"Crédito, pagamento ou resumo":
       m.data>hoje || m.data>fatura.fechamento?"Data posterior a hoje ou ao fechamento":
-      existe?"Já consta nesta fatura":repetido?"Repetida no arquivo":"";
-    return {m,valor,motivo,parecida:!motivo && candidatos.length>0};
+      prevista && prevista.valorCentavos!==valor?"Parcela prevista com valor diferente. Confira no cartão":
+      prevista || existe?"Já consta nesta fatura":repetido?"Repetida no arquivo":"";
+    return {m,valor,parcela,motivo,parecida:!motivo && candidatos.length>0};
   });
 }
 

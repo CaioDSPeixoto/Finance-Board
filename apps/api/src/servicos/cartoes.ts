@@ -361,6 +361,14 @@ export async function registrarCompra({
         }
       }
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
+      if (dados.saldoFaturaEsperadoCentavos !== undefined && dados.primeiroFechamento && dados.parcelas>1) {
+        for (const ciclo of ciclos) {
+          const existente = somas.consultar(referenciaDaFatura({ familiaId, cartaoId, mes:ciclo.mes }));
+          if (existente && (existente.pagoCentavos>0 || existente.roladoCentavos>0))
+            throw new ErroDeNegocio({ codigo:"fatura_alterada", status:409,
+              mensagem:"Há pagamento ou saldo transferido nessa sequência. Confira as faturas antes de importar." });
+        }
+      }
       const raiz = banco.collection("familias").doc(familiaId);
       const vinculo: { pagamentoVinculado?: string; saldoAnterior?: boolean; assinaturaId?: string } = {};
       if (dados.assinaturaId) {
@@ -658,7 +666,7 @@ export async function pagarFatura({
       if (abertoEsperadoCentavos !== abertoCentavos) throw new ErroDeNegocio({
         codigo: "fatura_alterada", status: 409, mensagem: "O saldo da fatura mudou. Atualize e confira o valor antes de pagar.",
       });
-      if (modo === MODOS_DE_PAGAMENTO_DA_FATURA.parcial && valorCentavos >= abertoCentavos) {
+      if (modo !== MODOS_DE_PAGAMENTO_DA_FATURA.total && valorCentavos >= abertoCentavos) {
         throw new ErroDeNegocio({
           codigo: "pagamento_parcial_invalido",
           mensagem: "No pagamento de uma parte, o valor precisa ser menor que o total em aberto.",

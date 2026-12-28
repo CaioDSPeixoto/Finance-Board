@@ -103,7 +103,7 @@ export type BandeiraDeCartao = (typeof BANDEIRAS_DE_CARTAO)[number];
 export const BANDEIRA_NAO_INFORMADA: BandeiraDeCartao = "semBandeira";
 export const SITUACOES_DA_FATURA = { aberta: "aberta", fechada: "fechada", vencida: "vencida", paga: "paga", parcial: "parcial" } as const;
 export type SituacaoDaFatura = (typeof SITUACOES_DA_FATURA)[keyof typeof SITUACOES_DA_FATURA];
-export const MODOS_DE_PAGAMENTO_DA_FATURA = { total: "total", parcial: "parcial" } as const;
+export const MODOS_DE_PAGAMENTO_DA_FATURA = { antecipacao: "antecipacao", total: "total", parcial: "parcial" } as const;
 export type ModoDePagamentoDaFatura = (typeof MODOS_DE_PAGAMENTO_DA_FATURA)[keyof typeof MODOS_DE_PAGAMENTO_DA_FATURA];
 
 export const PERMISSOES = ["resgatar","ajustar","estornarTransferencia","restaurar","conferir","tetos","transferir","lancar","editar","pagar","estornar","contas","renomear","fixos","editarFixos","cartoes","editarCartoes","comprar","faturas","estornarFatura","metas","editarMetas","exportar","ia"] as const;

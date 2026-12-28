@@ -379,7 +379,7 @@ export const esquemaDadosDaCompra = z
     categoriaId: esquemaIdentificador.optional(),
   })
   .refine(c => [c.lancamentoId, c.saldoAnteriorMes, c.primeiroFechamento, c.assinaturaId].filter(Boolean).length <= 1)
-  .refine(c => c.saldoFaturaEsperadoCentavos === undefined || (c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes || c.primeiroFechamento)))
+  .refine(c => c.saldoFaturaEsperadoCentavos === undefined || (c.primeiroFechamento ? c.valorCentavos % c.parcelas === 0 : c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes)))
   .refine(c => !c.parcelasPagas || Boolean(c.saldoAnteriorMes || c.primeiroFechamento))
   .refine(c => (c.parcelasPagas ?? 0) + c.parcelas <= 120 && (!c.assinaturaId || c.parcelas === 1))
   .refine(compra => Boolean(compra.lancamentoId) === Boolean(compra.abertoEsperadoCentavos))
@@ -409,7 +409,7 @@ export const esquemaDadosDoPagamentoDaFatura = z
     data: esquemaData,
     contaId: esquemaIdentificador.nullable().optional(),
     modo: z.enum(Object.values(MODOS_DE_PAGAMENTO_DA_FATURA) as [ModoDePagamentoDaFatura, ...ModoDePagamentoDaFatura[]]).openapi({
-      description: "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte",
+      description: "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte. antecipacao: mantém o restante na mesma fatura",
     }),
     excedenteLiberaLimite: z.boolean().optional().openapi({
       description: "No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros",

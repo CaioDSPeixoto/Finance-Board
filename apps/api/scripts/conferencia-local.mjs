@@ -256,6 +256,17 @@ await chamar(estorno,{data:proximo},"POST",400);
 await chamar(estorno,{data:somarMeses({mes,meses:-1})+"-01"},"POST",400);
 await chamar(estorno,{data});
 if (await uso() !== 10000) throw Error("Limite após estorno inconsistente");
+const antecipar = {data,modo:"antecipacao",valorCentavos:3000,abertoEsperadoCentavos:10000};
+const chaveAntecipacao = crypto.randomUUID();
+await chamar(cicloMensal+"/pagamentos",antecipar,"POST",201,chaveAntecipacao);
+await chamar(cicloMensal+"/pagamentos",antecipar,"POST",201,chaveAntecipacao);
+await chamar(cicloMensal+"/pagamentos",antecipar,"POST",409);
+const aposAntecipacao = await chamar(cicloMensal);
+const baixa = aposAntecipacao.pagamentos.filter(p=>!p.estornado);
+if (aposAntecipacao.fatura.abertoCentavos!==7000 || aposAntecipacao.fatura.roladoCentavos ||
+    baixa.length!==1 || await uso()!==7000) throw Error("Antecipação alterou o saldo incorretamente");
+await chamar(cicloMensal+"/pagamentos/"+baixa[0].id+"/estorno",{data});
+if(await uso()!==10000) throw Error("Estorno da antecipação inconsistente");
 const janeiro = mes.slice(0,4)+"-01-31";
 const longa = await chamar("/operacoes",{acao:"assinatura",cartaoId:novo.id,...mensal,inicio:janeiro});
 const pular = proxima => chamar("/operacoes",{acao:"gerirAssinatura",id:longa.id,tarefa:"pular",proxima,esperado:2500});
@@ -374,6 +385,18 @@ for (let i=0;i<9;i++) {
 const regularidade = (await chamar(analise)).regularidade;
 if (!regularidade || regularidade.pendentes<1 || regularidade.vencidas<regularidade.pendentes)
   throw Error("Regularidade não reconheceu o vencimento parcial");
+const { compraImportada, conciliarFatura } = await import("../../web/src/utilidades/conciliarFatura.ts");
+const movimentoParcela = {titulo:"Exemplo - Parcela 2/4",data,valor:1234,chave:crypto.randomUUID()};
+const saldoAntes = (await chamar(cicloMensal)).fatura.abertoCentavos;
+await chamar(mensais,compraImportada(movimentoParcela,mes,saldoAntes,true));
+for (const i of [0,1,2]) {
+  const ciclo = somarMeses({mes,meses:i});
+  const detalhe = await chamar("/cartoes/"+novo.id+"/faturas/"+ciclo);
+  const registro = detalhe.itens.find(l=>l.titulo==="Exemplo");
+  const linha = {...movimentoParcela,titulo:"Exemplo - Parcela "+(i+2)+"/4"};
+  if (registro?.parcelaNumero!==i+2 || registro.parcelaTotal!==4 || registro.valorCentavos!==1234 ||
+      !conciliarFatura([linha],false,detalhe,data)[0].motivo) throw Error("Falha na reconstrução de parcelas");
+}
 const janelaLocal = await chamar("/resumo");
 if (!idsHoje.every(id=>janelaLocal.proximosVencimentos.some(l=>l.id===id)) ||
     !janelaLocal.despesasVencidas.some(l=>l.id===atrasoLocal.id && l.abertoCentavos===1000))

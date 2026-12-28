@@ -11,6 +11,7 @@ export function consultarFaturaAte(f: DocumentData): string {
 type SomaPendente = { documento: DocumentSnapshot; deltas: Record<string, number>; dadosSeNaoExistir: DocumentData | null };
 
 export type SomasNaTransacao = {
+  consultar: (ref: DocumentReference) => DocumentData | undefined;
   somar: (soma: { referencia: DocumentReference; deltas: Record<string, number>; dadosSeNaoExistir?: DocumentData }) => void;
   gravar: () => void;
 };
@@ -24,6 +25,10 @@ export async function lerParaSomar({ transacao, referencias }: { transacao: Tran
   const documentos = new Map((await Promise.all(unicas.map((referencia) => transacao.get(referencia)))).map((documento) => [documento.ref.path, documento]));
   const pendentes = new Map<string, SomaPendente>();
   return {
+    consultar: ref => {
+      const doc = documentos.get(ref.path);
+      return doc?.exists ? lerDocumento(doc) : undefined;
+    },
     somar: ({ referencia, deltas, dadosSeNaoExistir }) => {
       const documento = documentos.get(referencia.path);
       if (!documento) throw new Error(`Documento não lido antes de somar: ${referencia.path}`);
