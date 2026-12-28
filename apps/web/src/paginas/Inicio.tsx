@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { DecisoesDoMes } from "../componentes/DecisoesDoMes";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Link } from "react-router";
-import { useCategorias, useResumo, type Resumo, type Categoria } from "../api/financeiro";
+import { useAnalise, useCategorias, useResumo, type Resumo, type Categoria } from "../api/financeiro";
 import { useValoresOcultos, usePreferencias, useSalvarPreferencias } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
@@ -12,7 +13,7 @@ import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, IconeEmCirculo, type 
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { formatarDataCurta, formatarNomeDoMes } from "../utilidades/datas";
+import { deslocarMes, formatarDataCurta, formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
@@ -63,6 +64,7 @@ export function Inicio() {
             </div>
             <p className={classes.textoPequenoSuave}>Total com reservas · <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></p>
           </section>
+          {!ocultos && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
           {!ocultos && <DecisoesDoMes key={familia.id+resumo.data.hoje} resumo={resumo.data}/>}
@@ -73,6 +75,40 @@ export function Inicio() {
       <Link to="/planejamento" className={classes.botaoSecundario}><Icone nome="alta" />{textos.gestao.plano}</Link>
     </main>
   );
+}
+
+function GastosDoMes({familiaId,mes:inicial,categorias}:{familiaId:string;mes:string;categorias:Categoria[]}) {
+  const [mes,escolher]=useState(inicial);
+  const consulta=useAnalise(familiaId,mes);
+  if(consulta.isError) return <EstadoDeErro mensagem="Não foi possível carregar os gastos por categoria." aoTentarDeNovo={()=>void consulta.refetch()}/>;
+  if(!consulta.data) return <EsqueletoDeLista linhas={2}/>;
+  const valores=Object.entries(consulta.data.mensal[mes]?.porCategoriaCentavos??{}).filter(([,n])=>n!==0).sort((a,b)=>b[1]-a[1]);
+  const total=valores.reduce((s,[,n])=>s+Math.max(0,n),0);
+  function linha([id,n]:[string,number]) {
+    const fracao=total>0 && n>0?n/total:0;
+    return <div key={id} className="grid gap-1 text-sm">
+      <div className="flex flex-wrap justify-between gap-1"><span>{categorias.find(c=>c.id===id)?.nome??"Sem categoria"}</span>
+        <b>{formatarCentavos(n)} · {n<0?"crédito":fracao.toLocaleString("pt-BR",{style:"percent",maximumFractionDigits:1})}</b>
+      </div>
+      {n>0 && <div aria-hidden className="h-2 rounded-full bg-superficie-alta">
+        <div className="h-full rounded-full bg-destaque" style={{width:fracao*100+"%"}}/>
+      </div>}
+    </div>;
+  }
+  return <section className={classes.cartao+" grid gap-3"}>
+    <h2 className="font-semibold">Gastos por categoria</h2>
+    <div className="flex items-center justify-between gap-2 text-sm">
+      <button className={classes.botaoDeIcone} aria-label="Gastos do mês anterior" onClick={()=>escolher(deslocarMes({mes,deslocamento:-1}))}><Icone nome="voltar"/></button>
+      <button className="font-semibold" title="Voltar ao mês atual" onClick={()=>escolher(inicial)}>{formatarNomeDoMes({mes})}</button>
+      <button className={classes.botaoDeIcone} aria-label="Gastos do próximo mês" onClick={()=>escolher(deslocarMes({mes,deslocamento:1}))}><Icone nome="seguir"/></button>
+    </div>
+    <p className={classes.textoPequenoSuave}>{valores.length?
+      "Contas e cartões por vencimento · "+formatarCentavos(total)+" em despesas pagas e em aberto.":
+      "Nenhuma despesa registrada com vencimento neste mês."}</p>
+    {valores.slice(0,4).map(linha)}
+    {valores.length>4 && <details><summary className="cursor-pointer text-sm">Mais {valores.length-4} categorias</summary>
+      <div className="mt-3 grid gap-3">{valores.slice(4).map(linha)}</div></details>}
+  </section>;
 }
 
 function Agenda({ resumo, categorias }: { resumo: Resumo; categorias: Categoria[] }) {

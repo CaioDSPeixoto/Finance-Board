@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 const projeto = "demo-finance-board";
 const raiz = fileURLToPath(new URL("../../../", import.meta.url));
 const segredo = () => randomBytes(32).toString("hex");
+const suporteLocal="suporte-"+segredo().slice(0,12)+"@example.test";
 const ambiente = {
   ...process.env, GCLOUD_PROJECT: projeto, GOOGLE_CLOUD_PROJECT: projeto, AMBIENTE: "desenvolvimento", PROJETO_FIREBASE_ESPERADO: projeto,
   FIREBASE_AUTH_EMULATOR_HOST: "127.0.0.1:9099", FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080",
   FIREBASE_WEB_API_KEY: "demo-key", FIREBASE_SERVICE_ACCOUNT_KEY_BASE64: "local",
   SEGREDO_DO_LIMITE_DE_TENTATIVAS: segredo(), SEGREDO_DAS_CHAVES_DA_SESSAO: segredo(),
   SEGREDO_DA_RECUPERACAO: segredo(), SESSAO_DURACAO_DIAS: "1", COOKIE_SEGURO: "false",
-  ADMINISTRADORES_DO_SISTEMA: "demo@example.test", ORIGEM_PERMITIDA: "http://localhost:5173",
+  ADMINISTRADORES_DO_SISTEMA: suporteLocal, ORIGEM_PERMITIDA: "http://localhost:5173",
   PORTA_LOCAL: "8787", API_LOCAL_URL: "http://127.0.0.1:8787",
 };
 delete ambiente.GOOGLE_APPLICATION_CREDENTIALS;
@@ -115,6 +116,34 @@ cookie = "";
 await chamar("/auth/entrar",{email:segundo,senha});
 await chamar("/convites/"+convite.codigo+"/aceite",{},"POST");
 const membro = cookie;
+{
+  const pedido={acao:"criar",categoria:"erro",titulo:"Tela de exemplo",texto:"Relato fictício"};
+  const t=await chamar("/chamados",pedido);
+  const url="/chamados/"+t.id;
+  const resposta={acao:"responder",admin:true,versao:1,texto:"Resposta local",id:t.id};
+  await chamar("/chamados",resposta,"POST",403);
+  await chamar("/chamados?admin=sim",null,"GET",403);
+  cookie=dono;
+  await chamar(url+"?admin=nao",null,"GET",403);
+  await chamar(url+"/imagens/1?admin=nao",null,"GET",403);
+  if((await chamar("/chamados?admin=nao")).length)throw Error("Chamado visível a terceiro");
+  await obterAutenticacao().createUser({email:suporteLocal,password:senha});
+  cookie="";
+  await chamar("/auth/entrar",{email:suporteLocal,senha});
+  const equipe=cookie;
+  if(!(await chamar("/chamados?admin=sim")).some(i=>i.id===t.id)) throw Error("Fila administrativa incompleta");
+  await chamar("/chamados",resposta);
+  await chamar("/chamados",resposta,"POST",409);
+  await chamar("/chamados",{...resposta,versao:2,estado:"finalizado"});
+  cookie=membro;
+  const reaberto=await chamar("/chamados",{...resposta,admin:false,versao:3});
+  if(reaberto.estado!=="aberto")throw Error("Reabertura");
+  cookie=equipe;
+  await chamar("/chamados",{...resposta,versao:4,estado:"encerrado"});
+  cookie=membro;
+  await chamar("/chamados",{...resposta,admin:false,versao:5},"POST",409);
+  if((await chamar(url+"?admin=nao")).mensagens.length!==5)throw Error("Histórico de suporte");
+}
 cookie = dono;
 await chamar("/familias");
 base = caminhoFamilia;

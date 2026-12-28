@@ -69,6 +69,7 @@ export const ptBR = {
       { rota: "/cartoes", alvo: "cartoes", titulo: "Acompanhe as faturas", texto: "Abra o cartão e escolha o mês de fechamento. Use Registrar fatura para um saldo existente ou Registrar compra para uma compra nova." },
       { rota: "/menu", alvo: "contas", titulo: "Onde está o dinheiro?", texto: "Em Contas, confira o extrato. Para mover dinheiro entre contas da família, use uma transferência." },
       { rota: "/menu", alvo: "metas", titulo: "Quando quiser guardar dinheiro", texto: "Metas é opcional. Escolha um objetivo e acompanhe quanto falta para alcançá-lo." },
+      { rota: "/chamados", alvo: "suporte", titulo: "Fale com a equipe", texto: "Em Menu → Extras opcionais → Sugestões e problemas, envie uma ideia ou relate um erro com um print. Volte aqui para acompanhar o chamado e responder." },
       { rota: "/planejamento", alvo: "planejamento", titulo: "Planeje os próximos meses", texto: "Abra um mês para revisar o saldo previsto e as parcelas. No Menu, busque uma tarefa ou reveja os primeiros passos." },
       { rota: "/", alvo: "privacidade", titulo: "Proteja seus valores", texto: "O olho esconde os valores nas telas. Use-o quando alguém estiver por perto." },
     ],

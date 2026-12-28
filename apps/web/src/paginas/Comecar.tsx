@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useIsMutating } from "@tanstack/react-query";
+import { OpcoesCartao } from "../componentes/OpcoesCartao";
+import { useValoresOcultos } from "../api/usuario";
+import { useExcluirConta, useExcluirFixo, useEncerrarMeta } from "../api/financeiro";
 import { ValorProtegido } from "../componentes/ValorProtegido";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { pode, useCartoes, useContas, useFixos, useMetas } from "../api/financeiro";
@@ -97,7 +100,7 @@ function Roteiro({ usuario }: { usuario: string }) {
           </button>
         </div>
       </>}
-      <Registros etapa={etapa.id} familiaId={familia.id}/>
+      <Registros key={etapa.id} etapa={etapa.id} familiaId={familia.id}/>
       <p className={classes.textoPequenoSuave}>Cada cadastro é salvo ao confirmar. Retome pelo Menu neste navegador.</p>
     </> : <>
       <h1 ref={titulo} tabIndex={-1} className={classes.tituloDaPagina}>{lista.length ? "Próximo passo" : "Acompanhe sua família"}</h1>
@@ -111,12 +114,32 @@ function Roteiro({ usuario }: { usuario: string }) {
 }
 
 function Registros({etapa,familiaId}:{etapa:string;familiaId:string}) {
+  const {familia}=useFamiliaAtual();
+  const ocultos=useValoresOcultos();
+  const excluirConta=useExcluirConta({familiaId});
+  const excluirFixo=useExcluirFixo({familiaId});
+  const encerrar=useEncerrarMeta({familiaId});
+  const [alvo,confirmar]=useState("");
+  const [destino,mudar]=useState("");
+  const [erro,avisar]=useState("");
+  const ocupado=excluirConta.isPending || excluirFixo.isPending || encerrar.isPending;
+  const dono=familia.papel==="dono";
   const contas=useContas({familiaId,enabled:etapa==="saldo"});
   const fixos=useFixos({familiaId,enabled:etapa==="renda" || etapa==="despesa"});
   const metas=useMetas({familiaId,enabled:etapa==="meta"});
   const credito=["cartao","parcelas","fatura"].includes(etapa);
   const cartoes=useCartoes({familiaId,enabled:credito});
   const consulta=credito?cartoes:etapa==="saldo"?contas:etapa==="meta"?metas:fixos;
+  const destinos=contas.data?.filter(c=>c.tipo!=="reserva" && c.id!==alvo)??[];
+  async function remover(id:string){
+    if(ocupado || alvo!==id) return;
+    try{
+      if(etapa==="saldo") await excluirConta.mutateAsync({contaId:id,contaDestinoId:destino});
+      else if(etapa==="meta") await encerrar.mutateAsync({metaId:id});
+      else await excluirFixo.mutateAsync({fixoId:id});
+      confirmar("");
+    }catch(e){avisar((e as Error).message)}
+  }
   if(consulta.isError) return <button onClick={()=>void consulta.refetch()}>Tentar carregar os cadastros novamente</button>;
   const linhas=credito?cartoes.data?.map(c=>({
     id:c.id,nome:c.nome,rotulo:etapa==="cartao"?"Limite":etapa==="fatura"?"Fatura em aberto":"Limite utilizado",
@@ -132,6 +155,25 @@ function Registros({etapa,familiaId}:{etapa:string;familiaId:string}) {
       <ul>{linhas.map(l=><li key={l.id} className="flex flex-wrap justify-between gap-2 border-t border-borda py-2 text-sm">
         <span className="break-all"><ValorProtegido>{l.nome}</ValorProtegido></span>
         <span>{l.rotulo} · <ValorProtegido>{formatarCentavos(l.valor)}</ValorProtegido></span>
+        {!ocultos && credito && etapa==="cartao" && dono && cartoes.data?.find(c=>c.id===l.id) &&
+          <OpcoesCartao cadastro cartao={cartoes.data.find(c=>c.id===l.id)!}/>}
+        {credito && etapa!=="cartao" && <Link className={classes.linkDeAcao} to={"/cartoes/"+l.id}>Revisar ou excluir compras</Link>}
+        {!ocultos && !credito && (etapa==="meta"?pode(familia,"editarMetas"):dono) &&
+          !(etapa==="saldo" && contas.data?.find(c=>c.id===l.id)?.padrao) &&
+          (alvo!==l.id?<button disabled={ocupado} className={classes.botaoPerigoSuave}
+            onClick={()=>{confirmar(l.id);mudar("");avisar("")}}>{etapa==="meta"?"Encerrar meta":"Excluir"}</button>:
+          <fieldset disabled={ocupado} className="grid w-full min-w-0 gap-2">
+            {etapa==="saldo"?<label>Para onde transferir o saldo e os vínculos?
+              <select value={destino} className={classes.selecao+" w-full"} onChange={e=>mudar(e.target.value)}>
+                <option value="">Escolha uma conta</option>
+                {destinos.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
+              </select></label>:<p>{etapa==="meta"?"A meta sairá desta lista. O dinheiro já guardado continua reservado.":
+                "Excluir este cadastro e retirar os lançamentos em aberto? O histórico pago será preservado."}</p>}
+            {erro && <p role="alert">{erro}</p>}
+            <button className={classes.botaoPerigo} disabled={etapa==="saldo" && !destinos.some(c=>c.id===destino)}
+              onClick={()=>void remover(l.id)}>{etapa==="meta"?"Confirmar encerramento":"Confirmar exclusão"}</button>
+            <button className={classes.botaoSecundario} onClick={()=>confirmar("")}>Cancelar</button>
+          </fieldset>)}
       </li>)}</ul>
     </div>}
   </section>;

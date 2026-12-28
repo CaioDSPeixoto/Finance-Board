@@ -3,8 +3,7 @@ import { useValoresOcultos } from "../api/usuario";
 import { RegistrarFatura } from "../componentes/RegistrarFatura";
 import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
-import { Parcelas } from "../componentes/AcoesDoLancamento";
-import { pode, useOperar, useRegistrarCompra } from "../api/financeiro";
+import { pode } from "../api/financeiro";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
@@ -161,7 +160,6 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
         {podePagar && pagando && <FormularioDePagamento cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}
       </section>
       <CategoriasDaFatura itens={itens} categorias={categorias.data??[]} total={fatura.totalCentavos}/>
-      <Conferencia cartao={cartao} mes={mes} total={fatura.totalCentavos} />
       <Secao titulo={textos.cartoes.compras}>
         {itens.length === 0 ? (
           <EstadoVazio icone="vazio" titulo={textos.cartoes.nenhumaCompra} />
@@ -491,48 +489,4 @@ function FormularioDeEdicao({ cartao, aoTerminar }: { cartao: DadosDoCartao; aoT
       </div>
     </form>
   );
-}
-
-function Conferencia({ cartao, mes, total }: { cartao: DadosDoCartao; mes: string; total: number }) {
-  const textos = useTextos();
-  const t = textos.operacoes;
-  const { familia, mostrarAviso } = useFamiliaAtual();
-  const conferir = useOperar(familia.id);
-  const [banco, setBanco] = useState(0);
-  const [valorCentavos, setValor] = useState(0);
-  const [parcelas, setParcelas] = useState(1);
-  const [chave, setChave] = useState(() => crypto.randomUUID());
-  const compra = useRegistrarCompra({ familiaId: familia.id });
-  function registrar() {
-    compra.mutate({ cartaoId: cartao.id, chaveDeIdempotencia: chave,
-      dados: { saldoAnteriorMes: mes, titulo: t.anterior, valorCentavos, parcelas, data: obterHojeNoFuso({ fuso: familia.fuso }) }
-    }, { onSuccess() {
-      setChave(crypto.randomUUID());
-      setValor(0);
-      setParcelas(1);
-      mostrarAviso({ texto: t.confirmado });
-    } });
-  }
-  return <>
-    <details className={classes.cartao}>
-      <summary>{t.conferir}</summary>
-      <label>{t.banco}<CampoDeValor tamanho="normal" centavos={banco} aoMudar={setBanco} /></label>
-      <p>{t.diferenca} <ValorProtegido>{formatarCentavos(banco - total)}</ValorProtegido></p>
-      {pode(familia,"conferir") && <button className={classes.botaoSecundario} disabled={conferir.isPending}
-        onClick={() => conferir.mutate({ acao:"conferir", cartaoId:cartao.id, mes, esperado:total, valorCentavos:banco }, {onSuccess:() => mostrarAviso({reacao:"recibo", texto:textos.gestao.salvo})})}>{textos.gestao.conferir}</button>}
-      {conferir.error && <p role="alert">{conferir.error.message}</p>}
-    </details>
-    {cartao.limiteJaUsadoCentavos > 0 && pode(familia, "comprar") && pode(familia, "editarCartoes") &&
-      <details className={classes.cartao}>
-        <summary>Distribuir saldo anterior em parcelas</summary>
-        <div className="grid gap-3">
-          <p>{t.anteriorInfo} <ValorProtegido>{formatarCentavos(cartao.limiteJaUsadoCentavos)}</ValorProtegido></p>
-          <label>{t.valor}<CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={setValor} /></label>
-          <Parcelas valor={parcelas} mudar={setParcelas} />
-          {compra.error && <p role="alert">{compra.error.message}</p>}
-          <button className={classes.botaoPrimario} disabled={compra.isPending || valorCentavos < parcelas || valorCentavos > cartao.limiteJaUsadoCentavos}
-            onClick={registrar}>{textos.geral.salvar}</button>
-        </div>
-      </details>}
-  </>;
 }

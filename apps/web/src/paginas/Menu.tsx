@@ -45,6 +45,8 @@ export function Menu() {
   ];
   if (pode(familia,"comprar") || (pode(familia,"lancar") && pode(familia,"pagar"))) extras.unshift({
     para:"/importar", icone:"contas", titulo:"Importar extrato ou fatura", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco cartão conciliar CSV OFX" });
+  if(pode(familia,"exportar")) extras.push({para:"/exportar",icone:"copiar",titulo:"Exportar dados",descricao:"Baixe o JSON da família e um roteiro para análise com IA.",termos:"baixar arquivo"});
+  extras.push({para:"/chamados",icone:"ideia",titulo:"Sugestões e problemas",descricao:"Envie uma ideia ou erro com imagem e acompanhe a resposta.",termos:"ticket ajuda suporte bug chamado"});
   const ajustes: Item[] = [
     { para:"/familia", icone:"familia", titulo:textos.familia.titulo, descricao:textos.familia.descricaoNoMenu, termos:"permissões convidar trocar" },
     { para:"/configuracoes", icone:"configuracoes", titulo:textos.configuracoes.titulo, descricao:"Senha, notificações, aparência e privacidade.", termos:"tema cores letra push segurança" },
@@ -62,8 +64,8 @@ export function Menu() {
     .sort((a,b)=>Number(combina(b.titulo))-Number(combina(a.titulo))) : [];
   const lancar = filtro && pode(familia,"lancar") && combina("novo lançamento lançar registrar adicionar entrada gasto despesa receita");
   const exibirSaida = combina("sair da conta encerrar sessão logout");
-  const exportar = pode(familia,"exportar") && combina(textos.baixar+" baixar json IA dados");
-  const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado");
+
+  const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado chamados sugestões suporte tickets");
   const guia = combina("Guia da Caju ajuda tutorial por onde começar primeiros passos");
   return <main className={classes.pagina}>
     <header className="grid gap-3">
@@ -76,7 +78,7 @@ export function Menu() {
     </header>
     {guia && <div className="grid items-start gap-2 sm:grid-cols-2"><PrimeirosPassos /><GuiaDaCaju /></div>}
     {filtro ? <>
-      <p role="status" className={classes.textoSuave}>{resultados.length || exportar || admin || guia || lancar || exibirSaida
+      <p role="status" className={classes.textoSuave}>{resultados.length || admin || guia || lancar || exibirSaida
         ? "Resultados da busca" : "Nada encontrado. Tente buscar por saldo, cartão ou metas."}</p>
       {lancar && <button className={classes.botaoPrimario} onClick={abrirLancamento}>
         <Icone nome="mais" />{textos.navegacao.novoLancamento}
@@ -85,15 +87,13 @@ export function Menu() {
     </> : <>
       <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
       <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
-      <Grupo titulo="Extras opcionais" itens={extras} detalhe={exportar ? "Exportar dados" : undefined}>
-        {exportar && <Exportar key={familia.id} />}
-      </Grupo>
+      <Grupo titulo="Extras opcionais" itens={extras} />
       <Grupo titulo="Família e configurações" itens={ajustes} />
     </>}
-    {filtro && exportar && <Exportar key={familia.id} />}
+
     {admin && <section className="rounded-2xl border border-destaque bg-destaque-fundo p-3">
       <h2 className="mb-2 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</h2>
-      <Lista itens={[{para:"/usuarios",icone:"familia",titulo:textos.usuariosDoSistema.titulo,descricao:textos.usuariosDoSistema.descricaoNoMenu}]} />
+      <Lista itens={[{para:"/admin/chamados",icone:"ideia",titulo:"Gerenciar chamados",descricao:"Responder, finalizar ou encerrar solicitações."},{para:"/usuarios",icone:"familia",titulo:textos.usuariosDoSistema.titulo,descricao:textos.usuariosDoSistema.descricaoNoMenu}]} />
     </section>}
     {exibirSaida && <footer className="grid gap-2 text-center">
       <p className={classes.textoPequenoSuave+" break-all"}>{usuario.data?.email}</p>
@@ -137,13 +137,16 @@ function ItemDoMenu({ para, icone, titulo, descricao }: Item) {
   );
 }
 
-function Exportar() {
+export function Exportar() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const [ocupado, processar] = useState(false);
   const [mensagem, informar] = useState("");
-  return <details className={classes.cartao}>
-    <summary className="cursor-pointer font-semibold">{textos.baixar}</summary>
+  if(!pode(familia,"exportar")) return <Link to="/menu">Voltar ao menu</Link>;
+  return <main className={classes.pagina}>
+    <Link className={classes.linkDeAcao} to="/menu">← Menu</Link>
+    <h1 className={classes.tituloDaPagina}>Exportar dados</h1>
+    <p>Família · {familia.nome}</p>
     <form className="mt-3 grid gap-3" onSubmit={async e => {
       e.preventDefault();
       if (ocupado) return;
@@ -170,7 +173,7 @@ function Exportar() {
       <p role="status" className="empty:hidden">{mensagem}</p>
     </form>
     <AjudaParaIA />
-  </details>;
+  </main>;
 }
 
 function AjudaParaIA() {

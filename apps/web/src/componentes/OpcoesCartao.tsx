@@ -11,7 +11,7 @@ import { classes } from "../tema/classes";
 
 const contar=(n:number,um:string,varios=um+"s")=>n+" "+(n===1?um:varios);
 type Impacto=components["schemas"]["ImpactoCartao"];
-export function OpcoesCartao({cartao}:{cartao:Cartao}) {
+export function OpcoesCartao({cartao,cadastro=false}:{cartao:Cartao;cadastro?:boolean}) {
   const {familia,mostrarAviso}=useFamiliaAtual();
   const oculto=useValoresOcultos();
   const cache=useQueryClient();
@@ -34,16 +34,16 @@ export function OpcoesCartao({cartao}:{cartao:Cartao}) {
         corpo:{acao,senha,versao:impacto?.versao}});
       if(acao==="prever"){prever(previa);return}
       cancelar();
-      navegar("/cartoes",{replace:true});
+      if(!cadastro) navegar("/cartoes",{replace:true});
       if(acao==="excluir" || acao==="apagarTudo") mostrarAviso({texto:"Cartão excluído."});
       await cache.invalidateQueries({queryKey:["familia",familia.id]});
     }catch(e){prever(null);avisar((e as Error).message)}
     finally{bloquear(false)}
   }
-  return <details className={classes.cartao+" text-sm"} onToggle={e=>{if(!e.currentTarget.open && !ocupado) cancelar()}}>
-    <summary className="cursor-pointer font-semibold">Gerenciar cartão</summary>
+  return <details className={cadastro?"w-full text-sm":classes.cartao+" text-sm"} onToggle={e=>{if(!e.currentTarget.open && !ocupado) cancelar();else if(cadastro && e.currentTarget.open && !ocupado) void executar("prever")}}>
+    <summary className="cursor-pointer font-semibold">{cadastro?"Excluir cartão":"Gerenciar cartão"}</summary>
     <fieldset disabled={ocupado} className="mt-3 grid min-w-0 gap-3">
-      {!arquivo && !impacto && <>
+      {!arquivo && !impacto && !cadastro && <>
         <button className={classes.botaoSecundario} onClick={()=>confirmar(true)}>{rotulo}</button>
         {dono && <button className={classes.botaoPerigoSuave} disabled={oculto} onClick={()=>void executar("prever")}>Revisar exclusão</button>}
         {dono && oculto && <p>Mostre os valores para conferir os impactos da exclusão.</p>}

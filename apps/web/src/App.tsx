@@ -5,7 +5,8 @@ import { lazy, Suspense } from "react";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
 import { useFamilias } from "./api/financeiro";
-import { usePreferencias, useUsuarioAtual } from "./api/usuario";
+import { MarcaDoApp } from "./componentes/MarcaDoApp";
+import { usePreferencias, useUsuarioAtual, useSair } from "./api/usuario";
 import { AguardandoAcesso } from "./componentes/AguardandoAcesso";
 import { Layout } from "./componentes/Layout";
 import { Cartoes } from "./paginas/Cartoes";
@@ -18,14 +19,14 @@ import { Entrar } from "./paginas/Entrar";
 import { Familia } from "./paginas/Familia";
 import { Fixos } from "./paginas/Fixos";
 import { Inicio } from "./paginas/Inicio";
-import { Menu } from "./paginas/Menu";
+import { Menu, Exportar } from "./paginas/Menu";
 import { Metas } from "./paginas/Metas";
 import { RecuperarConta } from "./paginas/RecuperarConta";
 import { UsuariosDoSistema } from "./paginas/UsuariosDoSistema";
 import { aplicarPreferencias } from "./tema/aplicarPreferencias";
 import { classes } from "./tema/classes";
 import { useTextos } from "./textos";
-import { guardarFamiliaEscolhida, lerFamiliaEscolhida } from "./utilidades/familiaEscolhida";
+import { guardarFamiliaEscolhida } from "./utilidades/familiaEscolhida";
 import { guardarPreferencias } from "./utilidades/preferenciasGuardadas";
 
 export function App() {
@@ -46,7 +47,7 @@ export function App() {
       <Route path="/convite/:codigo" element={<Convite usuario={usuario ?? null} />} />
       <Route path="/entrar" element={usuario ? <Navigate to="/" replace /> : <Entrar />} />
       <Route path="/recuperar" element={usuario ? <Navigate to="/" replace /> : <RecuperarConta />} />
-      <Route element={usuario ? <PortaDaFamilia /> : <Navigate to="/entrar" replace />}>
+      <Route element={usuario ? <PortaDaFamilia key={usuario.uid} /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/comecar" element={<Comecar />} />
         <Route path="/importar" element={<Importar />} />
@@ -55,6 +56,9 @@ export function App() {
         <Route path="/planejamento" element={<Planejamento />} />
         <Route path="/cartoes" element={<Cartoes />} />
         <Route path="/cartoes/:cartaoId" element={<Cartao />} />
+        <Route path="/chamados" element={<Chamados key="meus"/>} />
+        <Route path="/admin/chamados" element={usuario?.ehAdministrador?<Chamados key="equipe" admin/>:<Navigate to="/menu" replace/>} />
+        <Route path="/exportar" element={<Exportar />} />
         <Route path="/menu" element={<Menu />} />
         <Route path="/contas" element={<Contas />} />
         <Route path="/fixos" element={<Fixos />} />
@@ -75,8 +79,14 @@ export function App() {
 function PortaDaFamilia() {
   const textos = useTextos();
   const familias = useFamilias();
+  const sair=useSair();
   const navegar = useNavigate();
-  const [escolhida, setEscolhida] = useState(()=>new URLSearchParams(location.search).get("avisos")==="1" ? localStorage.getItem("familiaPush") ?? lerFamiliaEscolhida() : lerFamiliaEscolhida());
+  const [escolhida, setEscolhida] = useState<string>();
+  useEffect(()=>{
+    const restaurou=(e:PageTransitionEvent)=>{if(e.persisted)setEscolhida(undefined)};
+    window.addEventListener("pageshow",restaurou);
+    return ()=>window.removeEventListener("pageshow",restaurou);
+  },[]);
   const [criandoFamilia, setCriandoFamilia] = useState(false);
   function escolherFamilia(familiaId: string, destino = "/") {
     guardarFamiliaEscolhida({ familiaId });
@@ -85,8 +95,18 @@ function PortaDaFamilia() {
   }
   if (familias.isPending) return <CarregamentoCaju modo="inicio" />;
   if (familias.isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.naoFoiPossivelCarregar(familias.error.message)}</p>;
-  const familia =
-    familias.data.find((item) => item.id === escolhida && !item.acessoPendente) ?? familias.data.find((item) => !item.acessoPendente) ?? familias.data[0];
+  const selecionada=familias.data.find(f=>f.id===escolhida);
+  if(!criandoFamilia && familias.data.length>1 && !selecionada) return <main className={classes.paginaCentralizada}>
+    <MarcaDoApp subtitulo="Qual família você quer acessar?"/>
+    {familias.data.map(f=><button key={f.id} className={classes.cartao+" flex items-center justify-between gap-2 text-left hover:border-destaque"}
+      onClick={()=>{guardarFamiliaEscolhida({familiaId:f.id});setEscolhida(f.id);
+        if(location.pathname.startsWith("/cartoes/") || (location.search.includes("avisos=1") && localStorage.getItem("familiaPush")!==f.id)) navegar("/",{replace:true});
+      }}>
+      <strong className="break-all">{f.acessoPendente?"Família aguardando acesso":f.nome}</strong><span className={classes.textoPequenoSuave}>{f.acessoPendente?"Acesso pendente":textos.papeis[f.papel]}</span>
+    </button>)}
+    <button className={classes.linkDeAcao} disabled={sair.isPending} onClick={()=>sair.mutate()}>{textos.menu.sairDoApp}</button>
+  </main>;
+  const familia=selecionada??familias.data[0];
   if (!familia || criandoFamilia) {
     return (
       <CriarFamilia
@@ -98,9 +118,9 @@ function PortaDaFamilia() {
     );
   }
   if (familia.acessoPendente) {
-    return <AguardandoAcesso aoAtualizar={() => void familias.refetch()} atualizando={familias.isFetching} aoCriarFamilia={() => setCriandoFamilia(true)} />;
+    return <AguardandoAcesso aoTrocar={familias.data.length>1?()=>setEscolhida(undefined):undefined} aoAtualizar={() => void familias.refetch()} atualizando={familias.isFetching} aoCriarFamilia={() => setCriandoFamilia(true)} />;
   }
-  return <Layout familia={familia} escolherFamilia={escolherFamilia} />;
+  return <Layout key={familia.id} familia={familia} escolherFamilia={escolherFamilia} />;
 }
 
 const Cartao = lazy(() => import("./paginas/Cartao").then(m => ({ default: m.Cartao })));
@@ -111,4 +131,5 @@ const Importar = lazy(() => import("./paginas/Importar").then(m => ({default:m.I
 
 const Jornada = lazy(() => import("./paginas/Jornada").then(m=>({default:m.Jornada})));
 
+const Chamados = lazy(()=>import("./paginas/Chamados"));
 const Comecar = lazy(() => import("./paginas/Comecar"));

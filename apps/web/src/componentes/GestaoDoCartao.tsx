@@ -92,6 +92,7 @@ function Painel({ cartao, abrir, parcelasIniciais }: Props) {
         <label>{mensal ? "Primeira cobrança" : "Data da compra"}<input className={classes.campo} type="date" required value={data} max={mensal ? undefined : hoje} onChange={e => datar(e.target.value)} /></label>
         <label>{anterior ? "Total que falta pagar" : mensal ? "Valor mensal" : "Valor total"}<CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={valorar} /></label>
         {anterior && <>
+          <p className={classes.ajudaDoCampo}>Informe apenas as parcelas que faltam. Se já entraram no limite usado ao cadastrar o cartão, marque a opção abaixo para não contar o valor duas vezes.</p>
           <label>Parcelas já pagas<input type="number" required min={1} max={120-parcelas} className={classes.campo} value={pagas || ""} onChange={e => quitar(Number(e.target.value))} /></label>
           <label>Fechamento da próxima fatura com parcela<input type="month" required min={data.slice(0,7)} className={classes.campo} value={mes} onChange={e => mudarMes(e.target.value)} /></label>
           {cartao.limiteJaUsadoCentavos > 0 && pode(familia,"editarCartoes") && <label><input type="checkbox" checked={incluido} onChange={e => marcar(e.target.checked)} /> Já incluído no limite usado informado no cadastro</label>}

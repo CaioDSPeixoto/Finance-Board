@@ -4,7 +4,7 @@ import { useTextos } from "../textos";
 import { Icone } from "./Icone";
 import { MarcaDoApp } from "./MarcaDoApp";
 
-export function AguardandoAcesso({ aoAtualizar, atualizando, aoCriarFamilia }: { aoAtualizar: () => void; atualizando: boolean; aoCriarFamilia: () => void }) {
+export function AguardandoAcesso({ aoAtualizar, atualizando, aoCriarFamilia, aoTrocar }: { aoTrocar?:()=>void; aoAtualizar: () => void; atualizando: boolean; aoCriarFamilia: () => void }) {
   const textos = useTextos();
   const sair = useSair();
   return (
@@ -15,6 +15,7 @@ export function AguardandoAcesso({ aoAtualizar, atualizando, aoCriarFamilia }: {
         <Icone nome="atualizar" tamanho={18} />
         {atualizando ? textos.geral.aguarde : textos.familia.verificarDeNovo}
       </button>
+      {aoTrocar && <button type="button" className={classes.botaoSecundario} onClick={aoTrocar}>Escolher outra família</button>}
       <button type="button" onClick={aoCriarFamilia} className={`${classes.botaoSecundario} h-12`}>
         <Icone nome="mais" tamanho={18} />
         {textos.familia.criarMinhaFamilia}

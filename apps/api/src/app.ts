@@ -12,6 +12,7 @@ import {
   type AmbienteDaRequisicao,
 } from "./middlewares.ts";
 import { rotasDeAutenticacao } from "./rotas/autenticacao.ts";
+import { rotasDeChamados } from "./rotas/chamados.ts";
 import { rotasDeCartoes } from "./rotas/cartoes.ts";
 import { rotasDeConvites } from "./rotas/convites.ts";
 import { rotasDeFamilias } from "./rotas/familias.ts";
@@ -45,10 +46,10 @@ app.use("*", secureHeaders());
 app.use("/api/*", semCacheNoNavegador);
 app.use(
   "/api/*",
-  bodyLimit({
-    maxSize: TAMANHO_MAXIMO_DO_CORPO_EM_BYTES,
+  (c,next)=>bodyLimit({
+    maxSize: c.req.path==="/api/chamados"?480*1024:TAMANHO_MAXIMO_DO_CORPO_EM_BYTES,
     onError: (contexto) => contexto.json({ codigo: "corpo_grande_demais", mensagem: "Requisição grande demais." }, 413),
-  }),
+  })(c,next),
 );
 app.use("/api/*", exigirOrigemConfiavel);
 app.get("/api/cron/push",async c=>{
@@ -69,6 +70,7 @@ app.route("/", rotasDeFamilias);
 app.route("/", rotasDeLancamentos);
 app.route("/", rotasDeFixos);
 app.route("/", rotasDeCartoes);
+app.route("/", rotasDeChamados);
 app.route("/", rotasDeMetas);
 app.route("/", rotasDePreferencias);
 app.route("/", rotasDeConvites);
