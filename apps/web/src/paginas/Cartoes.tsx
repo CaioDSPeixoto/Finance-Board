@@ -24,9 +24,11 @@ const DIA_DE_VENCIMENTO_SUGERIDO = 5;
 export function Cartoes() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
-  const cartoes = useCartoes({ familiaId: familia.id });
+  const cartoes = useCartoes({ familiaId: familia.id, incluirArquivados:true });
+  const ativos=cartoes.data?.filter(c=>!c.arquivado);
+  const arquivados=cartoes.data?.filter(c=>c.arquivado)??[];
   const [formularioAberto, setFormularioAberto] = useState(false);
-  const totais = (cartoes.data ?? []).reduce((s,c)=>({
+  const totais = (ativos ?? []).reduce((s,c)=>({
     limite:s.limite+c.limiteCentavos, usado:s.usado+c.usadoCentavos, livre:s.livre+c.disponivelCentavos
   }),{limite:0,usado:0,livre:0});
   const podeEscrever = pode(familia, "cartoes");
@@ -41,15 +43,15 @@ export function Cartoes() {
           </button>
         )}
       </header>
-      {!!cartoes.data?.length && <section className={classes.cartaoDestaque} aria-label="Limites de todos os cartões">
-        <h2 className="font-semibold">Todos os cartões · {cartoes.data.length}</h2>
+      {!!ativos?.length && <section className={classes.cartaoDestaque} aria-label="Limites dos cartões ativos">
+        <h2 className="font-semibold">Cartões ativos · {ativos.length}</h2>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
           {([["Limite total",totais.limite],["Utilizado",totais.usado],["Livre",totais.livre]] as const).map(([nome,valor])=>
             <div key={nome} className="flex justify-between sm:block"><dt>{nome}</dt>
               <dd className="font-bold tabular-nums"><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></dd></div>)}
         </dl>
       </section>}
-      <DicaDaCaju cartoes={cartoes.data} />
+      <DicaDaCaju cartoes={ativos} />
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
       {cartoes.isPending && <EsqueletoDeLista linhas={2} />}
       {cartoes.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(cartoes.error.message)} aoTentarDeNovo={() => void cartoes.refetch()} />}
@@ -69,10 +71,20 @@ export function Cartoes() {
         />
       )}
       <ul className="grid gap-3 md:grid-cols-2">
-        {cartoes.data?.map((cartao) => (
+        {ativos?.map((cartao) => (
           <ItemDeCartao key={cartao.id} cartao={cartao} />
         ))}
       </ul>
+      {!!arquivados.length && <details className={classes.cartao} open={arquivados.some(c=>c.usadoCentavos>0)}>
+        <summary className="font-semibold cursor-pointer">Cartões arquivados · {arquivados.length}</summary>
+        <p className={classes.textoPequenoSuave}>Fora do limite total. As faturas pendentes continuam no planejamento.</p>
+        <ul className="grid gap-2 mt-3">{arquivados.map(c=><li key={c.id}>
+          <Link className={classes.itemDeLista+" flex flex-wrap justify-between gap-2 p-3"} to={"/cartoes/"+c.id}>
+            <b>{c.nome}</b><span>Utilizado · <ValorProtegido>{formatarCentavos(c.usadoCentavos)}</ValorProtegido></span>
+            <span className={classes.linkDeAcao}>Ver cartão</span>
+          </Link>
+        </li>)}</ul>
+      </details>}
       {familia.papel === "dono" && familia.otimizarFaturas && <Otimizar key={familia.id} />}
     </main>
   );

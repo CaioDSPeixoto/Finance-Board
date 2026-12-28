@@ -65,7 +65,7 @@ function PorCategoria({familiaId,hoje,aba}: Contexto & {aba:string}) {
 
 function VisaoGeral({familiaId,hoje,nomes}: Contexto & {nomes:Map<string,string>}) {
   const contas = useContas({familiaId});
-  const cartoes = useCartoes({familiaId});
+  const cartoes = useCartoes({familiaId,incluirArquivados:true});
   const plano = usePainel(familiaId,"plano",true);
   const dados = useAnalise(familiaId,hoje.slice(0,7));
   const erro = [contas,cartoes,plano,dados].find(q=>q.error);

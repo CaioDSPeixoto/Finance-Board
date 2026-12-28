@@ -308,6 +308,7 @@ export const esquemaFatura = z
 export const esquemaListaDeFaturas = z.object({ faturas: z.array(esquemaFatura) }).openapi("ListaDeFaturas");
 export const esquemaCartao = z
   .object({
+    arquivado: z.boolean().optional(),
     id: z.string(),
     nome: z.string(),
     titular: z.string(),

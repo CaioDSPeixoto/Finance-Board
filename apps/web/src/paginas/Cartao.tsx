@@ -1,3 +1,4 @@
+import { OpcoesCartao } from "../componentes/OpcoesCartao";
 import { useValoresOcultos } from "../api/usuario";
 import { RegistrarFatura } from "../componentes/RegistrarFatura";
 import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
@@ -43,7 +44,7 @@ export function Cartao() {
   const { familia } = useFamiliaAtual();
   const { cartaoId = "" } = useParams();
   const [parametros, setParametros] = useSearchParams();
-  const cartoes = useCartoes({ familiaId: familia.id });
+  const cartoes = useCartoes({ familiaId: familia.id, incluirArquivados:true });
   const [editando, setEditando] = useState(false);
   const cartao = cartoes.data?.find((item) => item.id === cartaoId);
   const mes = parametros.get("mes") ?? cartao?.faturaAPagar?.mes ?? cartao?.faturaAtual.mes ?? "";
@@ -84,21 +85,22 @@ export function Cartao() {
             <p className={classes.subtituloDaPagina}>{cartao.titular}</p>
           </div>
         </div>
-        {podeEscrever && !editando && (
+        {!cartao.arquivado && podeEscrever && !editando && (
           <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} text-sm`}>
             <Icone nome="editar" tamanho={18} />
             <span className="sr-only sm:not-sr-only">{textos.cartoes.editarCartao}</span>
           </button>
         )}
       </header>
-      <DicaDaCaju cartoes={[cartao]} />
+      {cartao.arquivado?<p className={classes.etiquetaAviso}>Arquivado · faturas disponíveis para consulta e pagamento</p>:<DicaDaCaju cartoes={[cartao]} />}
+      {!editando && <OpcoesCartao key={cartao.id} cartao={cartao}/>}
       {editando ? (
         <FormularioDeEdicao cartao={cartao} aoTerminar={() => setEditando(false)} />
       ) : (
         <div className="flex flex-col gap-3">
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
-          <GestaoDoCartao parcelasIniciais={parametros.get("modo")==="parcelas"} key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />
+          {!cartao.arquivado && <GestaoDoCartao parcelasIniciais={parametros.get("modo")==="parcelas"} key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />}
         </div>
       )}
       <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
@@ -149,7 +151,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
           </p>
         )}
         {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}><ValorProtegido>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</ValorProtegido></p>}
-        {(!pagando || !podePagar) && <RegistrarFatura cartao={cartao} fatura={fatura} aoAbrir={setRegistrando} />}
+        {!cartao.arquivado && (!pagando || !podePagar) && <RegistrarFatura cartao={cartao} fatura={fatura} aoAbrir={setRegistrando} />}
         {podePagar && !pagando && !registrando && (
           <button type="button" onClick={() => setPagando(true)} className={`${classes.botaoPrimario} h-12`}>
             <Icone nome="confirmar" />

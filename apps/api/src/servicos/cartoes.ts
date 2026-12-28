@@ -60,6 +60,7 @@ export type FaturaDto = {
 };
 
 export type CartaoDto = {
+  arquivado?: boolean;
   id: string;
   nome: string;
   titular: string;
@@ -156,6 +157,7 @@ export type DadosDaCompra = {
 };
 
 type DadosDoCartaoGravado = {
+  arquivado: boolean;
   nome: string;
   titular: string;
   emissor: EmissorDeCartao;
@@ -207,6 +209,7 @@ export async function lerCartoesComFaturas({ familiaId, hoje, indexada }: { fami
           .sort((a, b) => a.vencimento.localeCompare(b.vencimento))[0] ?? null;
       return {
         id: documento.id,
+        arquivado: !!dados.arquivado,
         ...lerIdentidadeDoCartao({ dados }),
         titular: dados.titular,
         limiteCentavos: dados.limiteCentavos,
@@ -292,6 +295,7 @@ export async function editarCartao({
     acao: async (transacao) => {
       if (alteracoes.contaId) await exigirContaAtiva({ familiaId, contaId: alteracoes.contaId, transacao });
       const atual = await lerCartao({ transacao, familiaId, cartaoId });
+      if (atual.arquivado) throw new ErroDeNegocio({codigo:"cartao_arquivado",status:409,mensagem:"Reative o cartão antes de editar."});
       if ((alteracoes.limiteJaUsadoCentavos ?? atual.limiteJaUsadoCentavos) > (alteracoes.limiteCentavos ?? atual.limiteCentavos)) {
         throw new ErroDeNegocio({ codigo: "limite_ja_usado_acima_do_limite", mensagem: "O limite já usado não pode passar do limite do cartão.", status: 400 });
       }
@@ -350,6 +354,7 @@ export async function registrarCompra({
     acao: async (transacao) => {
       await exigirDataEfetiva(transacao, familiaId, dados.data);
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
+      if (cartao.arquivado) throw new ErroDeNegocio({codigo:"cartao_arquivado",status:409,mensagem:"Reative o cartão antes de lançar compras."});
       const primeiroCiclo = calcularCicloDaCompra({ data: dados.data, diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
       const ciclos = valoresDasParcelas.map((_, indice) =>
         calcularCicloDoMes({
@@ -1004,6 +1009,7 @@ async function lerCartao({
   const dados = lerDocumento(documento);
   if (!documento.exists || !dados || dados.ativo !== true) throw erroDeCartaoNaoEncontrado();
   return {
+    arquivado: !!dados.arquivado,
     nome: dados.nome,
     titular: dados.titular,
     emissor: dados.emissor ?? EMISSOR_NAO_INFORMADO,

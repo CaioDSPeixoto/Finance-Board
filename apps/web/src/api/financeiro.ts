@@ -268,8 +268,9 @@ export function useExcluirFixo({ familiaId }: { familiaId: string }) {
     onSuccess: invalidar,
   });
 }
-export function useCartoes({ familiaId, enabled = true }: { familiaId: string; enabled?: boolean }) {
+export function useCartoes({ familiaId, enabled = true, incluirArquivados=false }: { familiaId: string; enabled?: boolean; incluirArquivados?:boolean }) {
   return useQuery({
+    select: lista=>incluirArquivados?lista:lista.filter(c=>!c.arquivado),
     enabled,
     staleTime: 60_000,
     queryKey: ["familia", familiaId, "cartoes"],

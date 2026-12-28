@@ -171,7 +171,7 @@ function Fechamento({dados,mes,familiaId}:{dados:Analise;mes:string;familiaId:st
 
 function Posicao({familiaId}:{familiaId:string}) {
   const contas = useContas({familiaId});
-  const cartoes = useCartoes({familiaId});
+  const cartoes = useCartoes({familiaId,incluirArquivados:true});
   const metas = useMetas({familiaId});
   const erro = [contas,cartoes,metas].find(q=>q.error);
   if (erro) return <button onClick={()=>void erro.refetch()}>Falha ao carregar. Tentar novamente</button>;

@@ -121,6 +121,7 @@ base = caminhoFamilia;
 cookie = membro;
 await chamar("/resumo");
 await chamar("/transferencias",dados,"POST",403);
+await chamar(cartoes+"/gestao",{acao:"prever"},"POST",403);
 await chamar("/exportacao",{senha},"POST",403);
 await chamar("/operacoes",{acao:"ajustar",contaId:conta.id,esperado:89000,saldoCentavos:0,motivo:"Sem acesso"},"POST",403);
 cookie = dono;
@@ -441,6 +442,45 @@ if (pendenteMes!==planoLocal.meses[0].comprometidoCentavos ||
       .filter(i=>i.data.startsWith(m.mes)).reduce((s,i)=>s+i.valorCentavos,0)))
   throw Error("Compromissos diários e mensais divergentes");
 console.log("7.1: vencimentos, baixa parcial e projeção conferidos");
+{
+  const criar=()=>chamar("/cartoes",{nome:"Remoção local",titular:"Demo",emissor:"outro",bandeira:"semBandeira",
+    limiteCentavos:500000,limiteJaUsadoCentavos:0,diaDeFechamento:31,diaDeVencimento:7});
+  const vazio="/cartoes/"+(await criar()).id+"/gestao";
+  const simples=await chamar(vazio,{acao:"prever"});
+  if(!simples.simples) throw Error("Cartão vazio");
+  await chamar(vazio,{acao:"excluir",versao:simples.versao});
+  const id=(await criar()).id, url="/cartoes/"+id, gerir=url+"/gestao";
+  const saldo=async()=>(await chamar("/contas")).contas.find(c=>c.id===conta.id).saldoCentavos;
+  const antes=await saldo();
+  const original=await chamar("/lancamentos",{tipo:"despesa",titulo:"Vinculada",valorCentavos:4500,vencimento:data});
+  await chamar(url+"/compras",{data,parcelas:1,lancamentoId:original.id,abertoEsperadoCentavos:4500,valorCentavos:4500});
+  const compra={data,parcelas:2,valorCentavos:10000,titulo:"Parcelada",primeiroFechamento:mes};
+  await chamar(url+"/compras",compra);
+  await chamar("/operacoes",{acao:"assinatura",cartaoId:id,inicio:data,titulo:"Mensal",categoriaId:"assinaturas",valorCentavos:500});
+  await chamar(gerir,{acao:"arquivar"});
+  await chamar(url+"/compras",compra,"POST",409);
+  const fat=url+"/faturas/"+mes;
+  if((await chamar(fat)).fatura.abertoCentavos!==9500) throw Error("Fatura arquivada");
+  const adiantamento=await chamar(fat+"/pagamentos",{modo:"antecipacao",valorCentavos:1000,data,contaId:conta.id,abertoEsperadoCentavos:9500});
+  const pg=(await chamar(fat)).pagamentos.find(p=>!p.estornado);
+  if(adiantamento.fatura.abertoCentavos!==8500 || !pg) throw Error("Pagamento durante arquivamento");
+  await chamar(fat+"/pagamentos/"+pg.id+"/estorno",{data});
+  await chamar(gerir,{acao:"reativar"});
+  if(!(await chamar("/plano")).assinaturas.some(a=>a.cartaoId===id && a.pausada)) throw Error("Assinatura reativada sem autorização");
+  const previa=await chamar(gerir,{acao:"prever"});
+  await chamar(gerir,{acao:"excluir",versao:previa.versao},"POST",409);
+  await chamar(fat+"/pagamentos",{modo:"total",valorCentavos:9500,data,contaId:conta.id,abertoEsperadoCentavos:9500});
+  await chamar(gerir,{acao:"apagarTudo",versao:previa.versao,senha},"POST",409);
+  const atual=await chamar(gerir,{acao:"prever"});
+  if(atual.contas[0]?.devolver!==9500 || atual.reabrir[0]?.valor!==4500 || atual.aberto!==5000 || atual.assinaturas!==1) throw Error("Impacto incorreto");
+  await chamar(gerir,{acao:"apagarTudo",versao:atual.versao,senha:segredo()},"POST",401);
+  if(await saldo()!==antes-9500) throw Error("Senha inválida alterou saldo");
+  await chamar(gerir,{acao:"apagarTudo",versao:atual.versao,senha});
+  const reaberto=(await chamar("/lancamentos?mes="+mes)).lancamentos.find(i=>i.id===original.id);
+  if(!reaberto || reaberto.quitado || reaberto.pagoCentavos!==0 || await saldo()!==antes ||
+    (await chamar("/cartoes")).cartoes.some(c=>c.id===id)) throw Error("Falha na exclusão");
+  console.log("Gestão de cartões conferida");
+}
 base = "/api";
 await chamar("/eu/recuperacao",{senhaAtual:senha,nome:nomeDoResponsavel,responsavel:"mae"});
 await chamar("/auth/solicitar-recuperacao",{email});

@@ -2756,6 +2756,92 @@
           "ultimoMes"
         ]
       },
+      "ImpactoCartao": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "versao": {
+            "type": "string"
+          },
+          "simples": {
+            "type": "boolean"
+          },
+          "faturas": {
+            "type": "number"
+          },
+          "aberto": {
+            "type": "number"
+          },
+          "itens": {
+            "type": "number"
+          },
+          "anterior": {
+            "type": "number"
+          },
+          "pagamentos": {
+            "type": "number"
+          },
+          "assinaturas": {
+            "type": "number"
+          },
+          "conferencias": {
+            "type": "number"
+          },
+          "contas": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "saldo": {
+                  "type": "number"
+                },
+                "devolver": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "nome",
+                "saldo",
+                "devolver"
+              ]
+            }
+          },
+          "reabrir": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "valor": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "nome",
+                "valor"
+              ]
+            }
+          }
+        },
+        "required": [
+          "versao",
+          "simples",
+          "faturas",
+          "aberto",
+          "itens",
+          "anterior",
+          "pagamentos",
+          "assinaturas",
+          "conferencias",
+          "contas",
+          "reabrir"
+        ]
+      },
       "ListaDeCartoes": {
         "type": "object",
         "properties": {
@@ -2773,6 +2859,9 @@
       "Cartao": {
         "type": "object",
         "properties": {
+          "arquivado": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -9319,6 +9408,200 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Fixo"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/gestao": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "tags": [
+          "Cartões"
+        ],
+        "summary": "Arquivar, reativar ou conferir e excluir um cartão",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "cartaoId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "arquivar"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "reativar"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "prever"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "excluir"
+                        ]
+                      },
+                      "versao": {
+                        "type": "string",
+                        "minLength": 64,
+                        "maxLength": 64
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "versao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "apagarTudo"
+                        ]
+                      },
+                      "versao": {
+                        "type": "string",
+                        "minLength": 64,
+                        "maxLength": 64
+                      },
+                      "senha": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1024
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "versao",
+                      "senha"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Impacto da exclusão ou confirmação",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImpactoCartao"
                 }
               }
             }

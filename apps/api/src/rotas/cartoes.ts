@@ -1,3 +1,4 @@
+import { gerirCartao, impactoCartao, pedidoCartao } from "../servicos/gestaoCartoes.ts";
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 import {
   esquemaAlteracoesDoCartao,
@@ -136,6 +137,15 @@ const rotaListarFaturasDoMes = createRoute({
 });
 
 export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
+  .openapi(createRoute({
+    method:"post", path:"/api/familias/{familiaId}/cartoes/{cartaoId}/gestao",
+    security:seguranca,tags:["Cartões"],summary:"Arquivar, reativar ou conferir e excluir um cartão",
+    request:{params:esquemaParametrosDoCartao,body:corpoJson(pedidoCartao)},
+    responses:{200:respostaJson({descricao:"Impacto da exclusão ou confirmação",schema:impactoCartao.nullable()}),...respostasPadrao},
+  }),async c=>{
+    const {familiaId,cartaoId}=c.req.valid("param");
+    return c.json(await gerirCartao(familiaId,cartaoId,c.get("usuario"),c.req.valid("json")),200);
+  })
   .openapi(rotaListarCartoes, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");
     const cartoes = await listarCartoes({ familiaId, uid: contexto.get("usuario").uid });

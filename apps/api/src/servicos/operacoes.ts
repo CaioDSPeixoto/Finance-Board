@@ -60,7 +60,7 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
       }
       if (op.acao === "assinatura") {
         const cartao = lerDocumento(await transacao.get(raiz.collection("cartoes").doc(op.cartaoId)));
-        if (!cartao?.ativo) conflito("Cartão indisponível.");
+        if (!cartao?.ativo || cartao.arquivado) conflito("Cartão indisponível.");
         const ref = raiz.collection("assinaturas").doc();
         gravarDocumento(transacao, ref, { ...op, ...autor, ativa: true, proxima: op.inicio,
           diaDeFechamento: cartao.diaDeFechamento, diaDeVencimento: cartao.diaDeVencimento });
@@ -84,6 +84,8 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
             mudancas.pausada = true;
             break;
           case "retomar": {
+            const cartao=lerDocumento(await transacao.get(raiz.collection("cartoes").doc(a.cartaoId)));
+            if(!cartao?.ativo || cartao.arquivado) conflito("Reative o cartão antes de retomar a assinatura.");
             if (!a.pausada) conflito("A assinatura não está pausada.");
             const mes = data.slice(0,7);
             const candidata = montarDataNoMes({ mes, dia });

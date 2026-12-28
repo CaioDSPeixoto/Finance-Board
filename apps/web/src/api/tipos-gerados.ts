@@ -4840,6 +4840,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/cartoes/{cartaoId}/gestao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Arquivar, reativar ou conferir e excluir um cartão */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                    cartaoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        acao: "arquivar";
+                    } | {
+                        /** @enum {string} */
+                        acao: "reativar";
+                    } | {
+                        /** @enum {string} */
+                        acao: "prever";
+                    } | {
+                        /** @enum {string} */
+                        acao: "excluir";
+                        versao: string;
+                    } | {
+                        /** @enum {string} */
+                        acao: "apagarTudo";
+                        versao: string;
+                        senha: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Impacto da exclusão ou confirmação */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ImpactoCartao"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/cartoes": {
         parameters: {
             query?: never;
@@ -7408,10 +7514,31 @@ export interface components {
              */
             ultimoMes: string;
         };
+        ImpactoCartao: {
+            versao: string;
+            simples: boolean;
+            faturas: number;
+            aberto: number;
+            itens: number;
+            anterior: number;
+            pagamentos: number;
+            assinaturas: number;
+            conferencias: number;
+            contas: {
+                nome: string;
+                saldo: number;
+                devolver: number;
+            }[];
+            reabrir: {
+                nome: string;
+                valor: number;
+            }[];
+        } | null;
         ListaDeCartoes: {
             cartoes: components["schemas"]["Cartao"][];
         };
         Cartao: {
+            arquivado?: boolean;
             id: string;
             nome: string;
             titular: string;
