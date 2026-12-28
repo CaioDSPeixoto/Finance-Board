@@ -1,3 +1,4 @@
+import { datasDaFatura } from "../utilidades/cicloFatura";
 import { useState } from "react";
 import { useHistorico, pode, useCategorias, useOperar, usePainel, useRegistrarCompra, useTentativaDeCriacao, type Cartao } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -41,8 +42,12 @@ function Painel({ cartao, abrir, parcelasIniciais }: Props) {
   const [categoriaId, escolher] = useState("");
   const [data, datar] = useState(hoje);
   const [mes, mudarMes] = useState(cartao.faturaAtual.mes);
-  const [parcelas, dividir] = useState(1);
-  const [pagas, quitar] = useState(1);
+  const [quantidade, dividir] = useState(1);
+  const [numero, numerar] = useState(1);
+  const [total, totalizar] = useState(2);
+  const [paga, quitar] = useState(false);
+  const pagas=numero-1+Number(paga);
+  const parcelas=modo==="anterior"?total-pagas:quantidade;
   const [incluido, marcar] = useState(false);
   const anterior = modo === "anterior";
   const mensal = modo === "mensal";
@@ -53,7 +58,7 @@ function Painel({ cartao, abrir, parcelasIniciais }: Props) {
   }
   const ciclo = anterior ? (/^\d{4}-\d{2}$/.test(mes) ? mes : "") : data && fechamento(data);
   function limpar() {
-    nomear(""); valorar(0); dividir(1); quitar(1); marcar(false); datar(hoje);
+    nomear(""); valorar(0); dividir(1); quitar(false);numerar(1);totalizar(2); marcar(false); datar(hoje);
     mostrarAviso({ texto: mensal ? "Assinatura agendada" : "Compra registrada", reacao: "recibo" });
   }
   function registrar(dados: Parameters<typeof compra.mutate>[0]["dados"], destino: string) {
@@ -72,13 +77,14 @@ function Painel({ cartao, abrir, parcelasIniciais }: Props) {
   return <div className="grid gap-4 py-3 text-sm">
     {comprar && <form onSubmit={e => {
       e.preventDefault();
-      const base = { titulo: titulo.trim(), valorCentavos, categoriaId };
+      if(anterior && (parcelas<1 || numero<1 || numero>total))return;
+      const base = { titulo: titulo.trim(), valorCentavos:anterior?valorCentavos*parcelas:valorCentavos, categoriaId };
       if (mensal) operar.mutate({ ...base, acao: "assinatura", inicio: data, cartaoId }, { onSuccess: limpar });
       else registrar({ ...base, data, parcelas, ...(anterior ? { parcelasPagas: pagas,
         ...(incluido ? { saldoAnteriorMes: mes } : { primeiroFechamento: mes }) } : {}) }, ciclo);
     }}>
       <fieldset disabled={ocupado} className="grid min-w-0 gap-3">
-        <label>Tipo de registro<select className={classes.selecao} value={modo} onChange={e => trocar(e.target.value)}>
+        <label>Tipo de registro<select className={classes.selecao} value={modo} onChange={e => {trocar(e.target.value);valorar(0);marcar(false)}}>
           <option value="nova">Nova compra</option>
           <option value="anterior">Parcelamento em andamento</option>
           {pode(familia,"fixos") && <option value="mensal">Assinatura mensal</option>}
@@ -90,19 +96,23 @@ function Painel({ cartao, abrir, parcelasIniciais }: Props) {
         </select></label>
         {categorias.error && <p role="alert">{categorias.error.message}</p>}
         <label>{mensal ? "Primeira cobrança" : "Data da compra"}<input className={classes.campo} type="date" required value={data} max={mensal ? undefined : hoje} onChange={e => datar(e.target.value)} /></label>
-        <label>{anterior ? "Total que falta pagar" : mensal ? "Valor mensal" : "Valor total"}<CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={valorar} /></label>
+        <label>{anterior ? "Valor de cada parcela" : mensal ? "Valor mensal" : "Valor total"}<CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={valorar} /></label>
         {anterior && <>
-          <p className={classes.ajudaDoCampo}>Informe apenas as parcelas que faltam. Se já entraram no limite usado ao cadastrar o cartão, marque a opção abaixo para não contar o valor duas vezes.</p>
-          <label>Parcelas já pagas<input type="number" required min={1} max={120-parcelas} className={classes.campo} value={pagas || ""} onChange={e => quitar(Number(e.target.value))} /></label>
-          <label>Fechamento da próxima fatura com parcela<input type="month" required min={data.slice(0,7)} className={classes.campo} value={mes} onChange={e => mudarMes(e.target.value)} /></label>
+          <div className="grid grid-cols-2 gap-2">
+            <label>Parcela atual<input type="number" min={1} max={total} required className={classes.campo} value={numero||""} onChange={e=>numerar(Number(e.target.value))}/></label>
+            <label>Total de parcelas<input type="number" min={2} max={120} required className={classes.campo} value={total||""} onChange={e=>totalizar(Number(e.target.value))}/></label>
+          </div>
+          <label className="flex items-center gap-2"><input type="checkbox" checked={paga} onChange={e=>quitar(e.target.checked)}/>Já paguei a parcela {numero}</label>
+          <label>Fechamento da primeira fatura ainda em aberto<input type="month" required min={data.slice(0,7)} className={classes.campo} value={mes} onChange={e => mudarMes(e.target.value)} /></label>
           {cartao.limiteJaUsadoCentavos > 0 && pode(familia,"editarCartoes") && <label><input type="checkbox" checked={incluido} onChange={e => marcar(e.target.checked)} /> Já incluído no limite usado informado no cadastro</label>}
-          <strong>Quantas parcelas faltam?</strong>
+          {ciclo && <p>{datasDaFatura(ciclo,cartao).rotulo}</p>}
+          {parcelas>0 && numero>0 && numero<=total?<strong>{parcelas} restantes · <ValorProtegido>{formatarCentavos(parcelas*valorCentavos)}</ValorProtegido></strong>:<p role="alert">Confira os números. É preciso ter pelo menos uma parcela em aberto.</p>}
         </>}
         {mensal ? <p>O Planejar prevê as cobranças mensais. Confirme cada cobrança aqui quando aparecer no cartão para usar o limite.</p> : <>
-          <Parcelas valor={parcelas} mudar={dividir} />
-          {ciclo && <p>Último vencimento em {formatarNomeDoMes({ mes: deslocarMes({ mes: ciclo, deslocamento: parcelas - 1 + Number(cartao.diaDeVencimento <= cartao.diaDeFechamento) }) })}</p>}
+          {!anterior && <Parcelas valor={parcelas} mudar={dividir} />}
+          {ciclo && parcelas>0 && <p>Último vencimento em {formatarNomeDoMes({ mes: deslocarMes({ mes: ciclo, deslocamento: parcelas - 1 + Number(cartao.diaDeVencimento <= cartao.diaDeFechamento) }) })}</p>}
         </>}
-        <button className={classes.botaoPrimario} disabled={(!mensal && !ciclo) || !titulo.trim() || valorCentavos < (mensal ? 1 : parcelas)}>{mensal ? "Agendar assinatura" : "Registrar compra"}</button>
+        <button className={classes.botaoPrimario} disabled={(!mensal && !ciclo) || !titulo.trim() || parcelas<1 || valorCentavos < (mensal || anterior ? 1 : parcelas)}>{mensal ? "Agendar assinatura" : "Registrar compra"}</button>
       </fieldset>
     </form>}
     {(compra.error || operar.error) && <p role="alert">{(compra.error ?? operar.error)?.message}</p>}

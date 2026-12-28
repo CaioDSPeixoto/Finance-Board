@@ -44,7 +44,7 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
       const temAcesso = carregarChaveDaFamilia({ familiaId, membro: lerDocumento(membro) });
       if (temAcesso) await liberarAcessosPendentes({ familiaId });
       const nome = temAcesso ? (lerDocumento(familia)?.nome as string) : "";
-      return { id: familia.id, nome: ehPacoteLegado(nome) ? "Família · nome indisponível" : nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, otimizarFaturas: abertos.indiceFaturas !== 1, acessoPendente: !temAcesso } as FamiliaDto;
+      return { id: familia.id, nome: ehPacoteLegado(nome) ? "Família · nome indisponível" : nome, permissoes: permissoesDe(lerDocumento(membro)), papel: lerDocumento(membro)?.papel, fuso: abertos.fuso, inicioAcompanhamento: abertos.inicioAcompanhamento??undefined, otimizarFaturas: abertos.indiceFaturas !== 1, acessoPendente: !temAcesso } as FamiliaDto;
     }),
   );
   return familias.filter((familia): familia is FamiliaDto => familia !== null);

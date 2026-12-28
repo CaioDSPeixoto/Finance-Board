@@ -28,6 +28,7 @@ export type ConsultaDeConviteDto = {
   tipo: TipoDeConvite;
   familiaNome: string | null;
   papel: PapelConvidavel | null;
+  permissoes?:Permissao[]; recebeNotificacoes?:boolean;
   permiteContaNova: boolean;
   expiraEm: string;
 };
@@ -126,7 +127,7 @@ export async function consultarConvite({ codigo }: { codigo: string }): Promise<
   return {
     tipo: TIPOS_DE_CONVITE.familia,
     familiaNome: null,
-    papel: dados.papel,
+    papel: dados.papel, permissoes:permissoesDe(dados),recebeNotificacoes:dados.recebeNotificacoes!==false,
     permiteContaNova: (await lerQuemConvidou({ criadoPor: dados.criadoPor })).contaAtiva,
     expiraEm,
   };

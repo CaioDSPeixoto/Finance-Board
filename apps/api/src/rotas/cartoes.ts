@@ -216,7 +216,7 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
   })
   .openapi(rotaPagarFatura, async (contexto) => {
     const { familiaId, cartaoId, mes } = contexto.req.valid("param");
-    const { abertoEsperadoCentavos, valorCentavos, data, contaId, modo, excedenteLiberaLimite } = contexto.req.valid("json");
+    const { abertoEsperadoCentavos, valorCentavos, data, contaId, modo, confirmarDiferenca, excedenteLiberaLimite } = contexto.req.valid("json");
     const resultado = await pagarFatura({
       familiaId,
       uid: contexto.get("usuario").uid,
@@ -226,7 +226,7 @@ export const rotasDeCartoes = new OpenAPIHono<AmbienteDaRequisicao>()
       data,
       contaId,
       modo,
-      abertoEsperadoCentavos, excedenteLiberaLimite: excedenteLiberaLimite === true,
+      abertoEsperadoCentavos, confirmarDiferenca, excedenteLiberaLimite: excedenteLiberaLimite === true,
       chaveDeIdempotencia: contexto.req.valid("header")["idempotency-key"],
     });
     return contexto.json(resultado, 201);

@@ -113,7 +113,7 @@ function Projecao() {
             </button>
           </div>
           <dl className="grid gap-2 pt-3 text-sm">
-            {([[t.entradas,m.entradas],[t.despesas,m.despesas],[t.faturas,m.faturas],[t.assinaturas,m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
+            {([[t.entradas,m.entradas],[t.despesas,m.despesas],["↳ Faturas já incluídas",m.faturas],["↳ Assinaturas previstas já incluídas",m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
               .map(([nome,valor]) => <div className="flex justify-between gap-2" key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}
             <div className="flex justify-between gap-2"><dt>{t.comprometido}</dt><dd>{m.comprometimento === null ? t.semRenda : <ValorProtegido>{m.comprometimento}%</ValorProtegido>}</dd></div>
           </dl>

@@ -668,7 +668,7 @@ export async function pagarFatura({
   data,
   contaId,
   modo,
-  abertoEsperadoCentavos, excedenteLiberaLimite,
+  abertoEsperadoCentavos, confirmarDiferenca=false, excedenteLiberaLimite,
   chaveDeIdempotencia,
 }: {
   familiaId: string;
@@ -680,6 +680,7 @@ export async function pagarFatura({
   contaId: string | null | undefined;
   modo: ModoDePagamentoDaFatura;
   abertoEsperadoCentavos: number;
+  confirmarDiferenca?: boolean;
   excedenteLiberaLimite: boolean;
   chaveDeIdempotencia: string | undefined;
 }): Promise<ResultadoDoPagamentoDaFaturaDto> {
@@ -695,7 +696,7 @@ export async function pagarFatura({
     familiaId,
     uid,
     chaveDeIdempotencia,
-    pedido: { operacao: "fatura", abertoEsperadoCentavos, cartaoId, mes, valorCentavos, data, contaId, modo, excedenteLiberaLimite },
+    pedido: { operacao: "fatura", abertoEsperadoCentavos, cartaoId, mes, valorCentavos, data, contaId, modo, confirmarDiferenca, excedenteLiberaLimite },
     acao: async (transacao) => {
       await exigirDataEfetiva(transacao, familiaId, data);
       const cartao = await lerCartao({ transacao, familiaId, cartaoId });
@@ -709,6 +710,10 @@ export async function pagarFatura({
       if (abertoEsperadoCentavos !== abertoCentavos) throw new ErroDeNegocio({
         codigo: "fatura_alterada", status: 409, mensagem: "O saldo da fatura mudou. Atualize e confira o valor antes de pagar.",
       });
+      if (modo === MODOS_DE_PAGAMENTO_DA_FATURA.total && valorCentavos !== abertoCentavos && !confirmarDiferenca) {
+        throw new ErroDeNegocio({codigo:"diferenca_nao_confirmada",status:409,
+          mensagem:"Confirme a diferença antes de quitar ou registre apenas a parte paga."});
+      }
       if (modo !== MODOS_DE_PAGAMENTO_DA_FATURA.total && valorCentavos >= abertoCentavos) {
         throw new ErroDeNegocio({
           codigo: "pagamento_parcial_invalido",

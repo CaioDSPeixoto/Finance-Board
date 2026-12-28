@@ -186,3 +186,7 @@ Na validação local, o fluxo com CSV colado em 360 e 1280 px marcou Mercado par
 ## Versões
 
 Consulte o [histórico](CHANGELOG.md) e o [processo de publicação](docs/versionamento.md).
+
+[Como iniciar o acompanhamento e registrar 13º e PPR](docs/acompanhamento-1.1.0.md)
+
+[Etapas 1.1 a 1.5 e validação local](docs/evolucao-1.1-a-1.5.md)

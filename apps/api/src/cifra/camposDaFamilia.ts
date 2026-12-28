@@ -4,7 +4,7 @@ import { obterChaveDaFamilia } from "./chavesDaRequisicao.ts";
 import { erroDeAcessoPendente } from "./errosDasChaves.ts";
 import { cifrarValor, decifrarValor, ehValorCifrado, ehPacoteLegado } from "./criptografia.ts";
 
-const CAMPOS_CIFRADOS = new Set(["motivo", "nome", "titulo", "titular", "observacao", "antes", "depois", "resultado", "assinatura"]);
+const CAMPOS_CIFRADOS = new Set(["saldosDeAbertura", "motivo", "nome", "titulo", "titular", "observacao", "antes", "depois", "resultado", "assinatura"]);
 const SUFIXO_DE_VALOR_EM_DINHEIRO = "Centavos";
 // O caminho lógico faz parte do contexto autenticado, independentemente do banco físico.
 type Campos = Record<string, unknown>;

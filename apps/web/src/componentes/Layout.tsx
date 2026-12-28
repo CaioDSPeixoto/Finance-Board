@@ -21,7 +21,7 @@ import { ValorProtegido } from "./ValorProtegido";
 
 const DURACAO_DO_AVISO_EM_MS = 5000;
 const DURACAO_DA_TRANSICAO_DE_FAMILIA_EM_MS = 1300;
-const ROTAS_DO_MENU = ["/novidades", "/comecar", "/financas", "/conquistas", "/importar", "/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/configuracoes", "/convidar", "/usuarios"] as const;
+const ROTAS_DO_MENU = ["/novidades", "/comecar", "/financas", "/conquistas", "/importar", "/menu", "/cartoes", "/contas", "/fixos", "/metas", "/familia", "/familia/configurar", "/convidar", "/usuarios"] as const;
 const ITENS_DA_NAVEGACAO = [
   { para: "/", icone: "inicio", chaveDoRotulo: "inicio", exato: true, rotasQueAtivam: [] },
   { para: "/lancamentos", icone: "lancamentos", chaveDoRotulo: "lancamentos", exato: false, rotasQueAtivam: [] },
@@ -40,6 +40,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
   const versaoAnterior = useRef<number | undefined>(undefined);
+  const [renda, definirRenda]=useState<"13º salário"|"PPR">();
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
@@ -86,10 +87,10 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   }
 
   return (
-    <ProvedorDaFamilia value={{ familia, abrirLancamento: () => setFolhaAberta(true), mostrarAviso: setAviso, escolherFamilia }}>
+    <ProvedorDaFamilia value={{ familia, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
       <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
-        <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
+        <aside className="hidden md:overflow-y-auto md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
           <div className="flex items-center gap-3 px-2 pt-2">
             <RostoDaCaju />
             <span className="min-w-0">
@@ -107,17 +108,20 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             {ITENS_DA_NAVEGACAO.map((item) => (
               <ItemDaNavegacao key={item.para} {...item} rotulo={textos.navegacao[item.chaveDoRotulo]} formato="lateral" />
             ))}
+            <NavLink to="/configuracoes" className={({isActive})=>"flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold "+(isActive?"bg-destaque-fundo text-destaque-claro":"hover:underline")}>
+              <Icone nome="configuracoes" />Configurações
+            </NavLink>
           </nav>
         </aside>
         <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
-          <div className="sticky top-0 z-10 flex h-14 items-center justify-between gap-3 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
+          <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
               <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><img src="/caju-64.png" alt="" className="hidden h-9 w-9 max-md:peer-empty:block" /></span>
               <AtalhoFamilia nome={familia.nome} celular />
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {mostrarLancamento && (
-                <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className="flex h-11 items-center gap-1 rounded-full bg-destaque px-3 text-sm font-bold text-texto-sobre-destaque md:hidden">
+                <button type="button" data-guia="lancar" onClick={() => setFolhaAberta(true)} className="flex min-h-11 max-w-[36vw] items-center gap-1 rounded-full bg-destaque px-2 text-sm font-bold text-texto-sobre-destaque md:hidden">
                   <Icone nome="mais" tamanho={18} />
                   {textos.navegacao.lancar}
                 </button>
@@ -188,7 +192,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             ))}
           </div>
         </nav>
-        {folhaAberta && <FolhaDeLancar aoFechar={() => setFolhaAberta(false)} />}
+        {folhaAberta && <FolhaDeLancar key={familia.id} renda={renda} aoFechar={() => {definirRenda(undefined);setFolhaAberta(false)}} />}
       </div>
       </PasseioDaCaju>
     </ProvedorDaFamilia>
@@ -250,8 +254,9 @@ function ItemDaNavegacao({
 
 function AtalhoFamilia({nome, celular=false}:{nome:string;celular?:boolean}) {
   return <Link to="/familia" title="Trocar ou configurar família" aria-label={"Trocar ou configurar família · "+nome}
-    className={"flex min-w-0 items-center gap-1 text-sm font-semibold hover:underline "+(celular?"h-11 md:hidden":"min-h-8 text-destaque-claro")}>
-    <span className="truncate">{nome}</span>
+    className={"flex min-w-0 items-center gap-1 text-sm font-semibold hover:underline "+(celular?"min-h-11 md:hidden":"min-h-11 text-destaque-claro")}>
+    <span className="line-clamp-2 break-words">{nome}</span>
     <span className="shrink-0"><Icone nome="trocarFamilia" tamanho={16}/></span>
+    {!celular && <span className="text-xs">Trocar</span>}
   </Link>;
 }

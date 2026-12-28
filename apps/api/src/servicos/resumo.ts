@@ -1,3 +1,4 @@
+import { considerar } from "./acompanhamento.ts";
 import { carregarRecorrencias, montarPlano } from "./plano.ts";
 import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { obterHojeNoFuso, obterIntervaloDoMes, obterMesDaData, somarMeses, somarDias } from "../dominio/datas.ts";
@@ -44,11 +45,12 @@ const DIAS_DA_JANELA_DE_VENCIMENTOS = 7;
 export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: string }): Promise<ResumoDto> {
   const papel = await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
 
-  const { indexada, fuso } = await consultas.familia(familiaId);
+  const { indexada, fuso, corte } = await consultas.familia(familiaId);
   const hoje = obterHojeNoFuso({ fuso });
   const fimDaJanela = somarDias({ data: hoje, dias: DIAS_DA_JANELA_DE_VENCIMENTOS });
   const mesAtual = obterMesDaData({ data: hoje });
   const intervaloDoMes = obterIntervaloDoMes({ mes: mesAtual });
+  if(corte && corte.inicio>intervaloDoMes.inicio) intervaloDoMes.inicio=corte.inicio;
   const fimDaConsulta = fimDaJanela > intervaloDoMes.fim ? fimDaJanela : intervaloDoMes.fim;
   const leitor = !PAPEIS_QUE_ESCREVEM.includes(papel);
   const inicio = leitor ? somarMeses({mes:mesAtual,meses:-3}) + "-01" : intervaloDoMes.inicio;
@@ -57,12 +59,14 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     await completarMesesDasMetas({ familiaId, uid, hoje });
   }
 
-  const [contas, todosOsLancamentos, faturas, recorrencias] = await Promise.all([
+  const [contas, originais, cobrancas, recorrencias] = await Promise.all([
     listarContasDaFamilia({ familiaId }),
     listarLancamentosPorVencimento({ familiaId, inicio, incluirAtrasados: true, fim: fimDaConsulta }),
     listarFaturasPorVencimento({ familiaId, comPendencias: indexada, inicio: indexada ? inicio : "0001-01-01", fim: fimDaConsulta, hoje }),
     lerAssinaturas(familiaId),
   ]);
+  const todosOsLancamentos=originais.filter(l=>considerar(corte,l));
+  const faturas=cobrancas.filter(f=>considerar(corte,f,"f"));
   const lancamentos = todosOsLancamentos.filter((lancamento) => lancamento.metaId === null);
   const lancamentosDeMetas = todosOsLancamentos.filter((lancamento) => lancamento.metaId !== null);
   const saldoTotalCentavos = contas.reduce((total, conta) => total + conta.saldoCentavos, 0);
@@ -79,11 +83,11 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const vencidos = emAberto.filter((lancamento) => lancamento.vencimento < hoje);
   const naJanela = emAberto.filter((lancamento) => lancamento.vencimento >= hoje && lancamento.vencimento <= fimDaJanela);
 
-  const mes = calcularResumoDoMes({ assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias).previsto(mesAtual),
+  const mes = calcularResumoDoMes({ assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias,corte?.inicio).previsto(mesAtual),
     mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos: saldoDisponivelCentavos });
   if (leitor) {
     // Um leitor pode ser a primeira pessoa a abrir a família no mês.
-    const plano = montarPlano({ mes: mesAtual, contas, itens: todosOsLancamentos, faturas, recorrencias,
+    const plano = montarPlano({ corte:corte?.inicio, mes: mesAtual, contas, itens: todosOsLancamentos, faturas, recorrencias,
       limites: [], compras: [], ...await carregarRecorrencias(familiaId, mesAtual, todosOsLancamentos) });
     const atual = plano.meses[0]!;
     mes.entradasCentavos = atual.entradas;

@@ -5,7 +5,7 @@ export type Aviso = { reacao?: "recibo" | "selo" | "muda"; texto: string; comVal
 
 type ContextoDaFamilia = {
   familia: Familia;
-  abrirLancamento: () => void;
+  abrirLancamento: (renda?:"13º salário"|"PPR") => void;
   mostrarAviso: (aviso: Aviso) => void;
   escolherFamilia: (familiaId: string, destino?: "/comecar") => void;
 };

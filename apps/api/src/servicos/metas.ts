@@ -1,3 +1,5 @@
+import { consultas } from "../repositorios/index.ts";
+import { considerar } from "./acompanhamento.ts";
 import { listarContasDaFamilia } from "./contas.ts";
 import { lerAssinaturas, projetarAssinaturas } from "./previsoes.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -41,6 +43,7 @@ export type PlanoDoMesDto = {
 export type MetaDto = {
   id: string;
   nome: string;
+  reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
   guardadoCentavos: number;
   faltaCentavos: number;
@@ -56,6 +59,7 @@ export type MetaDto = {
 
 export type DadosDaMeta = {
   nome: string;
+  reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
   prazoMes: string;
   jaGuardadoCentavos: number;
@@ -134,6 +138,7 @@ export async function criarMeta({
   const metaRef = banco.collection(`familias/${familiaId}/metas`).doc();
   const contaRef = banco.collection(`familias/${familiaId}/contas`).doc();
   const documento = {
+    reservaEmergencia:dados.reservaEmergencia===true,
     nome: dados.nome,
     valorAlvoCentavos: dados.valorAlvoCentavos,
     prazoMes: dados.prazoMes,
@@ -199,6 +204,7 @@ export async function editarMeta({
       const reaberta = dados.situacao === SITUACOES_DA_META.concluida && alteracoes.valorAlvoCentavos !== undefined;
       atualizarDocumento(transacao, metaRef, {
         ...alteracoes,
+        reservaEmergencia:ehReserva(dados),
         ...(reaberta ? { situacao: SITUACOES_DA_META.ativa } : {}),
         atualizadoPor: uid,
         atualizadoEm: FieldValue.serverTimestamp(),
@@ -430,16 +436,19 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa =
   const primeiroMes = somarMeses({ mes: mesAtual, meses: -MESES_ANTERIORES_DA_MEDIA });
   const inicio = obterIntervaloDoMes({ mes: primeiroMes }).inicio;
   const fim = obterIntervaloDoMes({ mes: mesAtual }).fim;
-  const indexada = incluirCaixa && (await obterBanco().collection("familias").doc(familiaId).get()).get("indiceFaturas") === 1;
-  const [lancamentos, faturas, recorrencias, contas] = await Promise.all([
+  const {indexada,corte}=await consultas.familia(familiaId);
+  const [originais, cobrancas, recorrencias, contas] = await Promise.all([
     listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: incluirCaixa }),
     listarFaturasPorVencimento({ familiaId, inicio: incluirCaixa && !indexada ? "0001-01-01" : inicio, fim, hoje, comPendencias: indexada }),
     lerAssinaturas(familiaId),
     incluirCaixa ? listarContasDaFamilia({ familiaId }) : [],
   ]);
+  const lancamentos=originais.filter(l=>considerar(corte,l));
+  const faturas=cobrancas.filter(f=>considerar(corte,f,"f"));
   const aportesPorMeta = new Map<string, Map<string, number>>();
   const folgaPorMes = new Map<string, number>();
   for (const lancamento of lancamentos) {
+    if(corte && lancamento.vencimento<corte.inicio) continue;
     const mes = obterMesDaData({ data: lancamento.vencimento });
     if (lancamento.metaId !== null) {
       const pagos = aportesPorMeta.get(lancamento.metaId) ?? new Map<string, number>();
@@ -450,6 +459,7 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa =
     folgaPorMes.set(mes, (folgaPorMes.get(mes) ?? 0) + (lancamento.tipo === "entrada" ? lancamento.valorCentavos : -lancamento.valorCentavos + lancamento.noCreditoCentavos));
   }
   for (const fatura of faturas) {
+    if(corte && fatura.vencimento<corte.inicio) continue;
     const mes = obterMesDaData({ data: fatura.vencimento });
     folgaPorMes.set(mes, (folgaPorMes.get(mes) ?? 0) - (fatura.totalCentavos - fatura.roladoCentavos));
   }
@@ -458,7 +468,7 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa =
     const mes = somarMeses({ mes: mesAtual, meses: -indice });
     if (folgaPorMes.has(mes)) folgasAnterioresCentavos.push(folgaPorMes.get(mes) ?? 0);
   }
-  const estimado = projetarAssinaturas(mesAtual, recorrencias).previsto(mesAtual);
+  const estimado = projetarAssinaturas(mesAtual, recorrencias,corte?.inicio).previsto(mesAtual);
   const caixaLivreCentavos = contas.reduce((s,c) => s + (c.tipo === "reserva" ? 0 : c.saldoCentavos),0)
     - lancamentos.reduce((s,l) => s + (!l.metaId && l.tipo === "despesa" ? l.abertoCentavos : 0),0)
     - faturas.reduce((s,f) => s + Math.max(0,f.abertoCentavos),0) - estimado;
@@ -491,7 +501,7 @@ function paraMetaDto({
       : null;
   return {
     id,
-    nome: dados.nome,
+    nome: dados.nome, reservaEmergencia:ehReserva(dados),
     valorAlvoCentavos: dados.valorAlvoCentavos,
     guardadoCentavos,
     faltaCentavos: Math.max(0, dados.valorAlvoCentavos - guardadoCentavos),
@@ -541,4 +551,8 @@ async function obterHojeDaFamilia({ familiaId }: { familiaId: string }): Promise
 
 function erroDeMetaNaoEncontrada(): ErroDeNegocio {
   return new ErroDeNegocio({ codigo: "meta_nao_encontrada", mensagem: "Meta não encontrada.", status: 404 });
+}
+
+function ehReserva(dados:{nome?:string;reservaEmergencia?:boolean}){
+  return dados.reservaEmergencia ?? /^reserva (de )?emerg[eê]ncia$/i.test(dados.nome?.trim()??"");
 }

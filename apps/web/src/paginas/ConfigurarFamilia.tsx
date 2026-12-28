@@ -1,3 +1,4 @@
+import { Acompanhamento } from "../componentes/Acompanhamento";
 import type { Permissao } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router";
@@ -39,6 +40,7 @@ export function ConfigurarFamilia() {
         <p className={`mt-2 ${classes.subtituloDaPagina}`}>{textos.familia.voceE[familia.papel]}</p>
       </div>
       {ehDono ? <NomeDaFamilia /> : <p className={`${classes.cartao} text-lg font-semibold`}>{familia.nome}</p>}
+      {ehDono && <Acompanhamento key={familia.id} />}
       <Membros />
       {ehDono && <Convites key={familia.id} />}
       <ZonaDeSaida />
@@ -79,12 +81,18 @@ function NomeDaFamilia() {
 function Membros() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
+  const uid=useUsuarioAtual().data?.uid;
   const membros = useMembros({ familiaId: familia.id });
   const [membroEscolhido, setMembroEscolhido] = useState<Membro | null>(null);
   const ehDono = familia.papel === "dono";
 
   return (
     <section>
+      {!ehDono && membros.data && <section className={classes.cartao+" mb-4"}>
+        <h2 className="font-semibold">Meu acesso nesta família</h2>
+        <p>{familia.permissoes?.map(p=>textos.permissoes[p]).join(" · ")||"Somente ver"}</p>
+        <p>{membros.data.find(m=>m.uid===uid)?.recebeNotificacoes?"Recebe notificações":"Sem notificações"}</p>
+      </section>}
       <h2 className={classes.tituloDaSecao}>{textos.familia.membros}</h2>
       {membros.isPending && <EsqueletoDeLista linhas={2} />}
       {membros.isError && <EstadoDeErro mensagem={membros.error.message} aoTentarDeNovo={() => void membros.refetch()} />}
@@ -225,7 +233,7 @@ function Permissoes({ valores, mudar }: { valores: Permissao[]; mudar: (p: Permi
     </label>
     <fieldset className="grid min-w-0 gap-2">
       <legend className="mb-2 font-semibold">Edição e outras ações</legend>
-      <p className={classes.ajudaDoCampo}>Escolha um perfil para substituir a seleção.</p>
+      <p className={classes.ajudaDoCampo}>Cada perfil substitui as escolhas anteriores. Dia a dia permite registrar compras e lançamentos. Pagamentos permite confirmar baixas.</p>
       <div className="flex flex-wrap gap-2 text-sm">
         {perfis.map(({ nome, itens }) => {
           const ativo = valores.length === itens.length && itens.every(p => valores.includes(p));
@@ -245,6 +253,7 @@ function Permissoes({ valores, mudar }: { valores: Permissao[]; mudar: (p: Permi
         {valores.includes("ia") && " · Inclui acesso à IA"}
         {valores.includes("exportar") && " · Inclui exportação de dados"}
       </p>
+      {valores.includes("exportar") && <p className={classes.alertaDeAtencao}>Este acesso permite baixar todo o histórico financeiro da família.</p>}
       {!leitura && valores.length <= 5 && <p className={classes.ajudaDoCampo}>{valores.map(p => permissoes[p]).join(" · ")}</p>}
       <div className="divide-y divide-borda">
         {gruposDeAcesso.map(({ nome, itens }) => (

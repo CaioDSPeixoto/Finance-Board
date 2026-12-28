@@ -43,6 +43,7 @@ export function Cartoes() {
           </button>
         )}
       </header>
+      {!!ativos?.length && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to="/cartoes/importar">Importar fatura · CSV ou OFX</Link>}
       {!!ativos?.length && <section className={classes.cartaoDestaque} aria-label="Limites dos cartões ativos">
         <h2 className="font-semibold">Cartões ativos · {ativos.length}</h2>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">

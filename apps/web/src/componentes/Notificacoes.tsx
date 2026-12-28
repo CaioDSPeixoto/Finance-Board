@@ -148,9 +148,10 @@ function PainelDeNotificacoes({ avisos, erroSuporte, consulta, aoFechar }: { avi
             <span className={"block "+classes.textoPequenoSuave}>{new Date(a.data).toLocaleString("pt-BR")}</span>
           </Link>)}
         </section>}
+        {avisos.length>0 && <h3 className="font-semibold">Avisos financeiros</h3>}
         {consulta.isPending && <EsqueletoDeLista linhas={2} />}
         {consulta.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(consulta.error.message)} aoTentarDeNovo={() => void consulta.refetch()} />}
-        {!avisos.length && consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}
+        {consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}
         {consulta.data && consulta.data.length > 0 && (
           <ul className={classes.listaAgrupada}>
             {consulta.data.map((notificacao) => (

@@ -50,7 +50,7 @@ export interface ConsultasFinanceiras {
   contas(familiaId: string): Promise<Item[]>;
   vencimentos(familiaId: string, inicio: string, fim: string, incluirAtrasados: boolean, somenteAbertos: boolean): Promise<(Item & { revisao: string })[]>;
   faturas(familiaId: string, inicio: string, fim: string, comPendencias: boolean): Promise<{ cartoes: Item[]; faturas: Item[] }>;
-  familia(familiaId: string): Promise<{ fuso: string; indexada: boolean }>;
+  familia(familiaId: string): Promise<{ fuso: string; corte?: {inicio:string;manter:string[]}; indexada: boolean }>;
   limites(familiaId: string): Promise<Registro[]>;
   parcelas(familiaId: string, mes: string): Promise<Registro[]>;
   assinaturas(familiaId: string): Promise<(Registro & { id: string })[]>;

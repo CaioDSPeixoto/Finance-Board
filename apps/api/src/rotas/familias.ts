@@ -1,3 +1,4 @@
+import { revisar, configurar, previaInicio, pedidoInicio, dataInicio } from "../servicos/acompanhamento.ts";
 import { resumoImportacao, listarImportacoes, desfazerImportacao } from "../servicos/importacoes.ts";
 import { dispositivo, estadoPush, pedidoPush } from "../servicos/push.ts";
 import { assistente, estadoIA, perguntaIA } from "../servicos/assistente.ts";
@@ -289,6 +290,14 @@ const rotaCancelarConvite = createRoute({
 });
 
 export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
+  .openapi(createRoute({method:"get",path:"/api/familias/{familiaId}/acompanhamento",security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,query:z.object({inicio:dataInicio})},
+    responses:{...respostasPadrao,200:{description:"Prévia",content:{"application/json":{schema:previaInicio}}}}
+  }),async c=>c.json(await revisar(c.req.valid("param").familiaId,c.get("usuario").uid,c.req.valid("query").inicio),200))
+  .openapi(createRoute({method:"post",path:"/api/familias/{familiaId}/acompanhamento",security:seguranca,
+    request:{params:esquemaParametrosDaFamilia,headers:esquemaCabecalhoDeIdempotencia.required(),body:{required:true,content:{"application/json":{schema:pedidoInicio}}}},
+    responses:{...respostasPadrao,200:{description:"Salvo",content:{"application/json":{schema:z.object({ok:z.boolean()})}}}}
+  }),async c=>c.json(await configurar(c.req.valid("param").familiaId,c.get("usuario").uid,c.req.valid("header")["idempotency-key"],c.req.valid("json")),200))
   .openapi(createRoute({
     method:"get", path:"/api/familias/{familiaId}/importacoes", security:seguranca,
     request:{params:esquemaParametrosDaFamilia,query:z.object({cursor:z.string().uuid().optional()})},

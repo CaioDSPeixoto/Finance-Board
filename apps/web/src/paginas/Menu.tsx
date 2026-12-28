@@ -34,7 +34,7 @@ export function Menu() {
   };
   const rotina: Item[] = [
     { para:"/contas", icone:"contas", titulo:textos.contas.titulo, descricao:"Confira saldos, extratos e transferências.", termos:"banco carteira dinheiro ajustar pix" },
-    { para:"/cartoes", icone:"cartoes", titulo:textos.cartoes.titulo, descricao:"Veja compras, parcelas, assinaturas e faturas.", termos:"ver cartão crédito pagar registrar lançar fatura aberta próxima limite compra" },
+    { para:"/cartoes", icone:"cartoes", titulo:textos.cartoes.titulo, descricao:"Veja compras, parcelas, assinaturas e faturas.", termos:"importar fatura CSV OFX ver cartão crédito pagar registrar lançar fatura aberta próxima limite compra" },
     { para:"/fixos", icone:"fixos", titulo:textos.fixos.titulo, descricao:"Organize o que se repete, como aluguel e salário.", termos:"mensal recorrente água luz" },
   ];
   const estrategia: Item[] = [
@@ -44,18 +44,19 @@ export function Menu() {
   const extras: Item[] = [
     { para:"/conquistas", icone:"trofeu", titulo:"Conquistas da Caju", descricao:"Veja as missões e os selos da família." },
   ];
-  if (pode(familia,"comprar") || (pode(familia,"lancar") && pode(familia,"pagar"))) extras.unshift({
-    para:"/importar", icone:"contas", titulo:"Importar extrato ou fatura", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco cartão conciliar CSV OFX" });
+  if (pode(familia,"lancar") && pode(familia,"pagar")) extras.unshift({
+    para:"/importar", icone:"contas", titulo:"Importar extrato bancário", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco conciliar CSV OFX" });
   if(pode(familia,"exportar")) extras.push({para:"/exportar",icone:"copiar",titulo:"Exportar dados",descricao:"Baixe o JSON da família e um roteiro para análise com IA.",termos:"baixar arquivo"});
   extras.push({para:"/novidades",icone:"ideia",titulo:"Novidades da Caju"+(usuario.data && !marcador(usuario.data.uid,"lida")?" · Novo":""),descricao:"Veja o que mudou na versão "+versao+" e consulte o histórico.",termos:"release atualização versão"});
   extras.push({para:"/chamados",icone:"ideia",titulo:"Sugestões e problemas",descricao:"Envie uma ideia ou erro com imagem e acompanhe a resposta.",termos:"ticket ajuda suporte bug chamado"});
   const ajustes: Item[] = [
-    { para:"/familia", icone:"familia", titulo:textos.familia.titulo, descricao:textos.familia.descricaoNoMenu, termos:"permissões convidar trocar" },
+    { para:"/familia/configurar", icone:"familia", titulo:"Membros e configurações da família", descricao:familia.papel==="dono"?"Início do acompanhamento, convites e permissões.":"Veja os membros e confira seu acesso.",termos:"configurar família" },
+    { para:"/familia", icone:"familia", titulo:"Trocar ou criar família", descricao:"Escolha qual família usar.", termos:"permissões convidar trocar" },
     { para:"/configuracoes", icone:"configuracoes", titulo:textos.configuracoes.titulo, descricao:"Senha, notificações, aparência e privacidade.", termos:"tema cores letra push segurança" },
   ];
   if (usuario.data?.podeConvidar) ajustes.push({ para:"/convidar", icone:"convite", titulo:textos.convidarPessoas.titulo, descricao:textos.convidarPessoas.descricaoNoMenu });
   const atalhos: Item[] = [
-    { para:"/comecar", icone:"ideia", titulo:"Configuração guiada", descricao:"Organize sua família com a Caju.", termos:"cadastro inicial começar" },
+    { para:"/comecar", icone:"ideia", titulo:"Primeiros passos", descricao:"Organize sua família com a Caju.", termos:"cadastro inicial começar" },
     { para:"/", icone:"inicio", titulo:"Início", descricao:"Confira o saldo e os próximos vencimentos.", termos:"vencidos resumo" },
     { para:"/lancamentos", icone:"lancamentos", titulo:"Lançamentos", descricao:"Veja entradas, gastos e pagamentos do mês.", termos:"ver pagar receber lixeira histórico despesas" },
     { para:"/planejamento", icone:"calendario", titulo:"Planejar", descricao:"Veja parcelas e saldos previstos para os próximos meses.", termos:"calendário ver parcelas futuro planejamento" },
@@ -64,7 +65,8 @@ export function Menu() {
   const resultados = filtro ? [...rotina,...estrategia,...extras,...ajustes,...atalhos]
     .filter(i=>combina([i.titulo,i.descricao,i.termos].join(" ")))
     .sort((a,b)=>Number(combina(b.titulo))-Number(combina(a.titulo))) : [];
-  const lancar = filtro && pode(familia,"lancar") && combina("novo lançamento lançar registrar adicionar entrada gasto despesa receita");
+  const renda=/13|decimo terceiro/.test(filtro)?"13º salário":/ppr|participacao|lucros/.test(filtro)?"PPR":undefined;
+  const lancar = filtro && pode(familia,"lancar") && (renda || combina("novo lançamento lançar registrar adicionar entrada gasto despesa receita"));
   const exibirSaida = combina("sair da conta encerrar sessão logout");
 
   const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado chamados sugestões suporte tickets");
@@ -82,15 +84,15 @@ export function Menu() {
     {filtro ? <>
       <p role="status" className={classes.textoSuave}>{resultados.length || admin || guia || lancar || exibirSaida
         ? "Resultados da busca" : "Nada encontrado. Tente buscar por saldo, cartão ou metas."}</p>
-      {lancar && <button className={classes.botaoPrimario} onClick={abrirLancamento}>
-        <Icone nome="mais" />{textos.navegacao.novoLancamento}
+      {lancar && <button className={classes.botaoPrimario} onClick={()=>abrirLancamento(renda)}>
+        <Icone nome="mais" />{renda?"Registrar "+renda:textos.navegacao.novoLancamento}
       </button>}
       {resultados.length>0 && <Lista itens={resultados} />}
     </> : <>
       <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
       <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
       <Grupo titulo="Extras opcionais" itens={extras} />
-      <Grupo titulo="Família e configurações" itens={ajustes} />
+      <section><h2 className={classes.tituloDaSecao}>Família e configurações</h2><Lista itens={ajustes} /></section>
     </>}
 
     {admin && <section className="rounded-2xl border border-destaque bg-destaque-fundo p-3">
@@ -143,6 +145,7 @@ export function Exportar() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const [ocupado, processar] = useState(false);
+  const [identificar, incluirNome] = useState(false);
   const [mensagem, informar] = useState("");
   if(!pode(familia,"exportar")) return <Link to="/menu">Voltar ao menu</Link>;
   return <main className={classes.pagina}>
@@ -160,7 +163,7 @@ export function Exportar() {
         const dados = await chamarApi({ caminho: "/api/familias/" + familia.id + "/exportacao", metodo: "POST", corpo: { senha } });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(new Blob([JSON.stringify(dados,null,2)], {type:"application/json"}));
-        link.download = "finance-board-" + new Date().toISOString().slice(0,10) + ".json";
+        link.download = "finance-board-" + (identificar?normalizar(familia.nome).replace(/[^a-z0-9]+/g,"-")+"-"+familia.id.slice(-4)+"-":"") + new Date().toISOString().slice(0,10) + ".json";
         link.click();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
         informar(textos.prontoExportar);
@@ -168,6 +171,8 @@ export function Exportar() {
       finally { processar(false); }
     }}>
       <p className={classes.textoSuave}>{textos.avisoExportar}</p>
+      {familia.inicioAcompanhamento && <p>O arquivo inclui o histórico anterior a {familia.inicioAcompanhamento.split("-").reverse().join("/")}.</p>}
+      <label className="flex items-center gap-2"><input type="checkbox" checked={identificar} onChange={e=>incluirNome(e.target.checked)}/>Incluir a família no nome do arquivo</label>
       <label className={classes.rotuloDeCampo}>{textos.senhaExportar}
         <input className={classes.campo} name="senha" type="password" autoComplete="current-password" required disabled={ocupado} />
       </label>

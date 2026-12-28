@@ -94,6 +94,11 @@ export function Convite({ usuario }: { usuario: Usuario | null }) {
               ? textos.convite.convidadoParaOSistema
               : textos.convite.convidadoParaUmaFamilia(textos.convite.papelNoConvite[consulta.data.papel])}
           </p>
+          {consulta.data.tipo==="familia" && consulta.data.permissoes && <section className={classes.cartaoCompacto}>
+            <strong>Seu acesso ao aceitar</strong>
+            <p>{consulta.data.permissoes.map(p=>textos.permissoes[p]).join(" · ")||"Somente ver"}</p>
+            <p>{consulta.data.recebeNotificacoes?"Recebe notificações":"Sem notificações"}</p>
+          </section>}
           {usuario && ehDoSistema ? (
             <div className="flex flex-col gap-3">
               <p className={classes.textoSuave}>{textos.convite.conviteSoParaContaNova}</p>

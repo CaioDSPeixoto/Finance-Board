@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DecisoesDoMes } from "../componentes/DecisoesDoMes";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Link } from "react-router";
@@ -62,7 +61,7 @@ export function Inicio() {
               <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
                 <strong><ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></strong>
               </Link>
-              <Link to="/planejamento"><span className={"block "+classes.textoPequenoSuave}>Previsão no fim do mês</span>
+              <Link to="/planejamento"><span className={"block "+classes.textoPequenoSuave}>Se receber tudo até o fim do mês</span>
                 <strong className={resumo.data.mes.saldoPrevistoNoFimDoMesCentavos<0 ? classes.valorDeFalta : ""}>
                   <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
                 </strong>
@@ -73,7 +72,6 @@ export function Inicio() {
           {!ocultos && grafico && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
-          {!ocultos && <DecisoesDoMes key={familia.id+resumo.data.hoje} resumo={resumo.data}/>}
           <ResumoDoMes mes={resumo.data.mes}/>
           <div className="empty:hidden"><DicaDaCaju resumo={resumo.data} /></div>
         </>

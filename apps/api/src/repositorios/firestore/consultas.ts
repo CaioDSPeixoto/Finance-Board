@@ -1,5 +1,6 @@
+import { vigente,saldosDesde } from "./acompanhamento.ts";
 import type { QuerySnapshot, QueryDocumentSnapshot } from "firebase-admin/firestore";
-import { ORIGENS_DE_LANCAMENTO } from "../../dominio/tipos.ts";
+import { CONTA_PADRAO, ID_DA_CONTA_PADRAO, ORIGENS_DE_LANCAMENTO } from "../../dominio/tipos.ts";
 import { consultarComIndice } from "../../servicos/consultaComIndice.ts";
 import { Filter } from "firebase-admin/firestore";
 import { obterBanco } from "../../firebase.ts";
@@ -15,7 +16,16 @@ function item(doc: QueryDocumentSnapshot) {
 export const consultasFirestore: ConsultasFinanceiras = {
   async contas(familiaId) {
     const lote = await obterBanco().collection("familias/" + familiaId + "/contas").get();
-    return lote.docs.map(item);
+    const raiz=obterBanco().doc("familias/"+familiaId);
+    const corte=vigente(lerDocumento(await raiz.get())!);
+    const contas=lote.docs.map(item);
+    if(corte){
+      const saldos=await saldosDesde(raiz,corte);
+      for(const c of contas) if(saldos.has(c.id)) c.dados.saldoAcompanhadoCentavos=saldos.get(c.id);
+      if(saldos.has(ID_DA_CONTA_PADRAO) && !contas.some(c=>c.id===ID_DA_CONTA_PADRAO))
+        contas.push({id:ID_DA_CONTA_PADRAO,dados:{...CONTA_PADRAO,saldoAcompanhadoCentavos:saldos.get(ID_DA_CONTA_PADRAO)}});
+    }
+    return contas;
   },
 
   async vencimentos(familiaId, inicio, fim, incluirAtrasados, somenteAbertos) {
@@ -66,6 +76,15 @@ export const consultasFirestore: ConsultasFinanceiras = {
       intervalo("pagamentos", "data"), intervalo("ajustes", "data"),
       intervalo("orcamentos","mesReferencia"), raiz.get(),
     ]);
+    const corte=vigente(lerDocumento(familia)!);
+    if(corte){
+      for(const lista of [lancamentos,faturas,pagamentos,ajustes,limites]){
+        for(let i=lista.length-1;i>=0;i--){
+          const d=lista[i]!;
+          if((d.vencimento??d.data??d.mesReferencia)<corte.inicio) lista.splice(i,1);
+        }
+      }
+    }
     return {
       lancamentos: lancamentos as Periodos["lancamentos"], faturas: faturas as Periodos["faturas"],
       pagamentos: pagamentos as Periodos["pagamentos"], ajustes: ajustes as Periodos["ajustes"],
@@ -98,7 +117,7 @@ export const consultasFirestore: ConsultasFinanceiras = {
   async familia(familiaId) {
     const raiz = obterBanco().collection("familias").doc(familiaId);
     const familia = await raiz.get();
-    return { fuso: familia.get("fuso"), indexada: familia.get("indiceFaturas") === 1 };
+    return { corte:vigente(lerDocumento(familia)!), fuso: familia.get("fuso"), indexada: familia.get("indiceFaturas") === 1 };
   },
 
   async limites(familiaId) {

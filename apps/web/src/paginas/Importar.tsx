@@ -18,19 +18,17 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { lerExtrato, dadosMovimento, type Movimento } from "../utilidades/importarExtrato";
 
 type Linha = Movimento & { chave:string };
-export function Importar() {
+export function Importar({cartao=false}:{cartao?:boolean}) {
   const {familia} = useFamiliaAtual();
   const privado = useValoresOcultos();
   const banco = pode(familia,"lancar") && pode(familia,"pagar");
   const credito = pode(familia,"comprar");
-  const [modo,alternar] = useState(false);
-  const cartao = credito && (!banco || modo);
-  if (!credito && !banco) return <p>Sem permissão para importar.</p>;
+  if (cartao ? !credito : !banco) return <p>Sem permissão para importar.</p>;
   if (privado) return <p>Mostre os valores para conferir o extrato.</p>;
-  return <Arquivo key={familia.id+cartao} cartao={cartao} alternar={credito && banco ? alternar : undefined} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
+  return <Arquivo key={familia.id+cartao} cartao={cartao} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
 }
 
-function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;cartao:boolean;alternar?: (c:boolean)=>void}) {
+function Arquivo({familiaId,hoje,cartao}:{familiaId:string;hoje:string;cartao:boolean}) {
   const contas = useContas({familiaId,enabled:!cartao});
   const [saldoOfx,definirSaldo] = useState<number|null>(null);
   const [csv,editar] = useState("");
@@ -75,9 +73,6 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
     <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
     <HistoricoImportacoes limpar={()=>{carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
-      {alternar && <label>Tipo de arquivo<select className={classes.selecao+" w-full"} value={cartao?"cartao":"conta"} onChange={e=>alternar(e.target.value==="cartao")}>
-        <option value="conta">Extrato bancário</option><option value="cartao">Fatura de cartão</option>
-      </select></label>}
       {!cartao && <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
         <option value="">Escolha sua conta</option>
         {contas.data?.filter(c=>c.tipo!=="reserva").map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
@@ -92,7 +87,7 @@ function Arquivo({familiaId,hoje,cartao,alternar}:{familiaId:string;hoje:string;
         <button type="button" className={classes.botaoSecundario} disabled={!csv.trim()}
           onClick={e=>{e.currentTarget.closest("details")?.removeAttribute("open");void abrir(new File([csv],"Dados colados.csv"))}}>Revisar CSV</button>
       </details>}
-      {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} movimentos</p>}
+      {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} {linhas.length===1?"movimento":"movimentos"}</p>}
       <details className="text-sm"><summary>Como preparar o arquivo?</summary>
         <p>{cartao?"OFX de um cartão em reais ou CSV com Data, Descrição e Valor. Escolha o sinal das compras no CSV.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Também aceita Histórico ou Lançamento e colunas separadas de Débito e Crédito. Até 500 movimentos e 1 MB.</p>
         <pre className="whitespace-pre-wrap">{"Data;Descrição;Valor\n10/01/2026;Mercado;-32,90"}</pre>

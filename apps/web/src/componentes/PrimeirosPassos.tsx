@@ -17,7 +17,7 @@ export function PrimeirosPassos({ inicio = false }: { inicio?: boolean }) {
   }
   const configurar = pode(familia, "contas", "fixos", "metas", "cartoes", "comprar");
   const link = <Link to="/comecar" className={classes.botaoSecundario+" w-full gap-2 py-2"}>
-    <Icone nome="ideia" tamanho={18} />{configurar ? "Configurar com a Caju" : "Por onde começar?"}
+    <Icone nome="ideia" tamanho={18} />{configurar ? "Primeiros passos" : "Por onde começar?"}
   </Link>;
   if (!inicio) return link;
   return <div className={classes.cartaoCompacto+" flex flex-wrap items-center gap-2"}>

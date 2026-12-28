@@ -51,6 +51,7 @@ export function App() {
       <Route element={usuario ? <PortaDaFamilia key={usuario.uid} /> : <Navigate to="/entrar" replace />}>
         <Route path="/" element={<Inicio />} />
         <Route path="/comecar" element={<Comecar />} />
+        <Route path="/cartoes/importar" element={<Importar cartao />} />
         <Route path="/importar" element={<Importar />} />
         <Route path="/lancamentos" element={<Lancamentos />} />
         <Route path="/financas" element={<Financas />} />
@@ -102,9 +103,9 @@ function PortaDaFamilia() {
     <MarcaDoApp subtitulo="Qual família você quer acessar?"/>
     {familias.data.map(f=><button key={f.id} className={classes.cartao+" flex items-center justify-between gap-2 text-left hover:border-destaque"}
       onClick={()=>{guardarFamiliaEscolhida({familiaId:f.id});setEscolhida(f.id);
-        if(location.pathname.startsWith("/cartoes/") || (location.search.includes("avisos=1") && localStorage.getItem("familiaPush")!==f.id)) navegar("/",{replace:true});
+        if((location.pathname.startsWith("/cartoes/") && location.pathname!=="/cartoes/importar") || (location.search.includes("avisos=1") && localStorage.getItem("familiaPush")!==f.id)) navegar("/",{replace:true});
       }}>
-      <strong className="break-all">{f.acessoPendente?"Família aguardando acesso":f.nome}</strong><span className={classes.textoPequenoSuave}>{f.acessoPendente?"Acesso pendente":textos.papeis[f.papel]}</span>
+      <strong className="break-all">{f.acessoPendente?"Família aguardando acesso":f.nome+" · #"+f.id.slice(-4)}</strong><span className={classes.textoPequenoSuave}>{f.acessoPendente?"Acesso pendente":textos.papeis[f.papel]}</span>
     </button>)}
     <button className={classes.linkDeAcao} disabled={sair.isPending} onClick={()=>sair.mutate()}>{textos.menu.sairDoApp}</button>
   </main>;

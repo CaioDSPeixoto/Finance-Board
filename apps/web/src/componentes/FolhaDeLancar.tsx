@@ -1,3 +1,5 @@
+import { ConferirRepeticao } from "./AvisoDaCaju";
+import { DataDaBaixa } from "./DataDaBaixa";
 import { PreviaDeParcelas } from "./PreviaDeParcelas";
 import { Link } from "react-router";
 import { pode } from "../api/financeiro";
@@ -22,13 +24,13 @@ import { obterHojeNoFuso, obterMesDaData, somarDias } from "../utilidades/datas"
 import { formatarCentavos, obterSimboloDaMoeda } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
 import { Icone } from "./Icone";
-import { SeletorDeConta } from "./SeletorDeConta";
+import { SeletorDeConta, useContaPreferida } from "./SeletorDeConta";
 
 const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
 const PARCELAS_MAXIMAS_NO_CARTAO = 24;
 const OPCOES_DE_PARCELAS = Array.from({ length: PARCELAS_MAXIMAS_NO_CARTAO }, (_, indice) => indice + 1);
 
-export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
+export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR";aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
@@ -44,17 +46,21 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   const excluir = useExcluirLancamento({ familiaId: familia.id });
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
   const chaveDaCriacao = useRef<{ assinatura: string; chave: string } | null>(null);
-  const [tipo, setTipo] = useState<"despesa" | "entrada">("despesa");
+  const soCartao=!pode(familia,"lancar","fixos") && pode(familia,"comprar");
+  const fixoObrigatorio=!pode(familia,"lancar") && pode(familia,"fixos");
+  const [tipo, setTipo] = useState<"despesa" | "entrada">(renda?"entrada":"despesa");
   const [centavos, setCentavos] = useState(0);
-  const [titulo, setTitulo] = useState("");
-  const [categoriaId, setCategoriaId] = useState<string | undefined>(undefined);
-  const [contaId, setContaId] = useState("");
-  const [cartaoId, setCartaoId] = useState("");
+  const [titulo, setTitulo] = useState<string>(renda ?? "");
+  const [categoriaId, setCategoriaId] = useState<string | undefined>(renda?(renda==="PPR"?"extras":"salario"):undefined);
+  const {contaId,setContaId,lembrar,pronta}=useContaPreferida(familia.id,contas.data);
+  const [escolhido, setCartaoId] = useState("");
+  const cartaoId=escolhido || (soCartao?cartoes.data?.[0]?.id??"":"");
   const [parcelas, setParcelas] = useState(1);
   const [vencimento, setVencimento] = useState(hoje);
   const [outraData, setOutraData] = useState(false);
+  const [recebidoEm, definirRecebimento] = useState("");
   const [jaPago, setJaPago] = useState(false);
-  const [repeteTodoMes, setRepeteTodoMes] = useState(false);
+  const [repeteTodoMes, setRepeteTodoMes] = useState(fixoObrigatorio);
   const [valorEstimado, setValorEstimado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const categoriasDoTipo = (categorias.data ?? [])
@@ -62,8 +68,9 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
     .sort((a, b) => b.usosRecentes - a.usosRecentes || a.nome.localeCompare(b.nome, textos.formato.localidade));
   const sugestoesDoTipo = (sugestoes.data ?? []).filter((sugestao) => sugestao.tipo === tipo);
   const ocupado = criar.isPending || criarFixo.isPending || registrarCompra.isPending;
-  const podeSalvar = pode(familia, tipo === "despesa" && cartaoId ? "comprar" : repeteTodoMes ? "fixos" : "lancar");
+  const autorizado = pode(familia, tipo === "despesa" && cartaoId ? "comprar" : repeteTodoMes ? "fixos" : "lancar");
   const noCartao = tipo === "despesa" && cartaoId !== "";
+  const podeSalvar=autorizado && (noCartao || pronta) && (!jaPago || (!!recebidoEm && recebidoEm<=hoje));
   const cartaoEscolhido = cartoes.data?.find((cartao) => cartao.id === cartaoId);
   const faltaNomeDoFixo = repeteTodoMes && !noCartao && !titulo.trim();
   const diaDoVencimento = Number(vencimento.slice(8));
@@ -92,8 +99,10 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   function trocarTipo(novoTipo: "despesa" | "entrada") {
     if (novoTipo === tipo) return;
     setTipo(novoTipo);
+    definirRecebimento("");
+    setJaPago(false);
     setCategoriaId(undefined);
-    if (novoTipo === "entrada") setCartaoId("");
+    if (novoTipo === "entrada") {setCartaoId("");setRepeteTodoMes(fixoObrigatorio)}
   }
 
   function mudarDescricao(novaDescricao: string) {
@@ -106,7 +115,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
   function trocarFormaDePagamento(novoCartaoId: string) {
     setCartaoId(novoCartaoId);
     setJaPago(false);
-    setRepeteTodoMes(false);
+    setRepeteTodoMes(!novoCartaoId && fixoObrigatorio);
     setParcelas(1);
     if (novoCartaoId && vencimento > hoje) {
       setVencimento(hoje);
@@ -135,7 +144,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
       }
       const dados = {
         tipo,
-        pagamentoEm: jaPago ? hoje : undefined,
+        pagamentoEm: jaPago ? recebidoEm : undefined,
         titulo: titulo.trim() || undefined,
         valorCentavos: centavos,
         vencimento,
@@ -143,6 +152,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
         contaId: contaId || undefined,
       };
       const lancamento = await criar.mutateAsync({ dados, chaveDeIdempotencia: obterChaveDaCriacao({ dados }) });
+      lembrar();
       mostrarAviso({
         reacao: "recibo",
         texto: (tipo === "entrada" ? textos.folha.entradaLancada : textos.folha.gastoLancado)(formatarCentavos(centavos)),
@@ -150,7 +160,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
         aoDesfazer:
           familia.papel === "dono"
             ? async () => {
-                if (jaPago) await estornar.mutateAsync({ lancamentoId: lancamento.id, data: hoje });
+                if (jaPago) await estornar.mutateAsync({ lancamentoId: lancamento.id, data: recebidoEm });
                 await excluir.mutateAsync({ lancamentoId: lancamento.id });
               }
             : undefined,
@@ -186,6 +196,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
       primeiroMes: obterMesDaData({ data: vencimento }),
     };
     const fixo = await criarFixo.mutateAsync({ dados, chaveDeIdempotencia: obterChaveDaCriacao({ dados }) });
+    lembrar();
     mostrarAviso({
       reacao: "recibo",
       texto: (tipo === "entrada" ? textos.folha.entradaFixaCadastrada : textos.folha.contaFixaCadastrada)(diaDoVencimento),
@@ -219,14 +230,14 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
       >
         <div className="mx-auto h-1.5 w-12 rounded-full bg-superficie-alta md:hidden" />
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold">{textos.navegacao.novoLancamento}</h2>
+          <div className="min-w-0 break-words"><h2 className="text-lg font-bold">{textos.navegacao.novoLancamento}</h2><p className="text-sm">Família · {familia.nome} · #{familia.id.slice(-4)}</p></div>
           <button type="button" onClick={aoFechar} aria-label={textos.geral.fechar} className={classes.botaoDeIcone}>
             <Icone nome="fechar" />
           </button>
         </div>
         <fieldset disabled={ocupado} className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0">
           <div className={classes.segmentado}>
-            {(["despesa", "entrada"] as const).map((opcao) => (
+            {(["despesa", "entrada"] as const).filter(o=>!soCartao || o==="despesa").map((opcao) => (
               <button
                 key={opcao}
                 type="button"
@@ -239,6 +250,16 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
               </button>
             ))}
           </div>
+          {tipo==="entrada" && pode(familia,"lancar") && <div className="flex flex-wrap gap-2">
+            {["13º salário","13º · 1ª parcela","13º · 2ª parcela","PPR"].map(nome=>
+              <button type="button" key={nome} aria-pressed={titulo===nome}
+                className={"rounded-full border border-borda px-3 py-2 text-sm "+(titulo===nome?"bg-destaque-fundo text-destaque-claro":"")}
+                onClick={()=>{
+                  setTitulo(nome); setCategoriaId(nome==="PPR"?"extras":"salario");
+                  setRepeteTodoMes(false); setValorEstimado(false); setJaPago(false); definirRecebimento("");
+                }}>{nome}</button>)}
+            {titulo==="PPR" && <small className="w-full">Participação nos lucros e resultados</small>}
+          </div>}
           <div className={`${classes.cartao} flex items-baseline gap-2`}>
             <span className="text-xl text-texto-suave">{obterSimboloDaMoeda()}</span>
             <CampoDeValor centavos={centavos} aoMudar={setCentavos} tamanho="grande" />
@@ -280,7 +301,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                   onChange={(evento) => trocarFormaDePagamento(evento.target.value)}
                   className={`${classes.selecao} w-full`}
                 >
-                  <option value="">{textos.folha.contaOuDinheiro}</option>
+                  {!soCartao && <option value="">{textos.folha.contaOuDinheiro}</option>}
                   {cartoes.data?.map((cartao) => (
                     <option key={cartao.id} value={cartao.id}>
                       {cartao.nome}
@@ -350,6 +371,7 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
               ))}
             </datalist>
           </label>
+          {!repeteTodoMes && <ConferirRepeticao tipo={tipo} titulo={titulo} data={vencimento} valor={centavos} cartao={cartaoEscolhido} parcelas={parcelas}/>}
           {noCartao && cartaoEscolhido && (
             <div className={classes.painelInterno}>
               {pode(familia,"comprar") && <PreviaDeParcelas cartao={cartaoEscolhido} valor={centavos} parcelas={parcelas} data={vencimento} />}
@@ -360,13 +382,13 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
               </>}
             </div>
           )}
-          {!noCartao && (
+          {!noCartao && !soCartao && (
             <>
               <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
               <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
-                  disabled={!pode(familia,"fixos")} checked={repeteTodoMes}
+                  disabled={fixoObrigatorio || !pode(familia,"fixos")} checked={repeteTodoMes}
                   onChange={(evento) => {
                     setRepeteTodoMes(evento.target.checked);
                     setJaPago(false);
@@ -381,10 +403,12 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
                 </label>
               ) : (
                 <label className="flex items-center gap-3">
-                  <input type="checkbox" disabled={!pode(familia,"pagar")} checked={jaPago} onChange={(evento) => setJaPago(evento.target.checked)} />
+                  <input type="checkbox" disabled={!pode(familia,"pagar")} checked={jaPago} onChange={(evento) => {setJaPago(evento.target.checked); definirRecebimento(vencimento && vencimento<=hoje?vencimento:hoje)}} />
                   {tipo === "entrada" ? textos.folha.jaRecebi : textos.folha.jaPaguei}
                 </label>
               )}
+              {!repeteTodoMes && !pode(familia,"pagar") && <p className={classes.ajudaDoCampo}>Outro membro com permissão poderá confirmar o pagamento ou recebimento.</p>}
+              {jaPago && !repeteTodoMes && <DataDaBaixa entrada={tipo==="entrada"} data={recebidoEm} mudar={definirRecebimento}/>}
             </>
           )}
         </fieldset>
@@ -394,7 +418,8 @@ export function FolhaDeLancar({ aoFechar }: { aoFechar: () => void }) {
           </p>
         )}
         {faltaNomeDoFixo && <p role="status" className={classes.textoSuave}>Dê um nome ao lançamento mensal.</p>}
-        {!podeSalvar && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
+        {soCartao && cartoes.data?.length===0 && <p role="status">Peça ao dono da família para cadastrar um cartão.</p>}
+        {!autorizado && !soCartao && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
         <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={`${classes.botaoPrimario} h-14 text-base`}>
           <Icone nome="confirmar" />
           {rotuloDoSalvar}

@@ -1,14 +1,14 @@
-import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
-import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
+import { AvisoDaCaju } from "./AvisoDaCaju";
+
 import type { Cartao } from "../api/financeiro";
 import { useTextos } from "../textos";
-import { deslocarMes } from "../utilidades/datas";
+import { deslocarMes,formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { ValorProtegido } from "./ValorProtegido";
 
 export function PreviaDeParcelas({cartao,data,valor,parcelas}: {cartao:Cartao;data:string;valor:number;parcelas:number}) {
-  const { gestao: t, caju } = useTextos();
-  const modo = useFrequenciaDaCaju();
+  const { gestao: t } = useTextos();
+
   if (valor < parcelas || !data) return null;
   const mes = data.slice(0,7);
   const inicio = Number(data.slice(8)) > cartao.diaDeFechamento ? 1 : 0;
@@ -17,9 +17,9 @@ export function PreviaDeParcelas({cartao,data,valor,parcelas}: {cartao:Cartao;da
   const resto = valor % parcelas;
   return <div className="grid gap-2 text-sm">
     <p>{t.aposCompra} · <ValorProtegido>{formatarCentavos(cartao.disponivelCentavos - valor)}</ValorProtegido></p>
+    {parcelas>1 && <AvisoDaCaju>{parcelas} parcelas de {resto?"até ":""}{formatarCentavos(base+Number(resto>0))} até {formatarNomeDoMes({mes:deslocarMes({mes,deslocamento:inicio+prazo+parcelas-1})})}.</AvisoDaCaju>}
     <details>
       <summary>{t.parcelasInfo} · {parcelas}×</summary>
-      {parcelas > 1 && modo === "sempre" && <p className="flex items-center gap-2 py-2"><ExpressaoDaCaju pequena tipo="livro" />{caju.parcelamento}</p>}
       {Array.from({length:parcelas},(_,i) => {
         const vencimento = deslocarMes({mes,deslocamento:inicio + prazo + i});
         const ultimo = new Date(deslocarMes({mes:vencimento,deslocamento:1}) + "-01T00:00:00Z");

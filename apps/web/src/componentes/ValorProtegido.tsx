@@ -25,6 +25,7 @@ export function ValorProtegido({ children }: { children: ReactNode }) {
 
   return (
     <span
+      aria-hidden={!revelado}
       className={`valor-protegido ${revelado ? "valor-revelado" : ""}`}
       onPointerDown={(evento) => {
         tipoDoPonteiro.current = evento.pointerType;

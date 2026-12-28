@@ -60,7 +60,7 @@ function Reserva({metas}:{metas:Meta[]}) {
   const plano=usePainel(familia.id,"plano",true);
   const [iniciar,abrir]=useState(false);
   const ocultos=useValoresOcultos();
-  const meta=metas.find(m=>m.situacao!=="encerrada" && /^reserva (de )?emerg[eê]ncia$/i.test(m.nome.trim()));
+  const meta=metas.find(m=>m.situacao!=="encerrada" && (m.reservaEmergencia ?? /^reserva (de )?emerg[eê]ncia$/i.test(m.nome.trim())));
   if(fixos.error || plano.error) return <button className={classes.botaoSecundario}
     onClick={()=>{void fixos.refetch();void plano.refetch()}}>Recalcular reserva de emergência</button>;
   if(!fixos.data || !plano.data) return <p>Calculando reserva de emergência…</p>;
@@ -73,10 +73,10 @@ function Reserva({metas}:{metas:Meta[]}) {
     {alvo>0?<><p>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
       <strong className="text-xl"><ValorProtegido>{formatarCentavos(guardado)} de {formatarCentavos(alvo)}</ValorProtegido></strong>
       {!ocultos && <BarraDeProgresso parte={Math.min(guardado,alvo)} total={alvo} tom="destaque" rotulo={nomeReserva}/>}
-      {meta && meta.valorAlvoCentavos!==alvo && <p>O alvo recomendado mudou. Confira o valor no plano de aportes abaixo.</p>}
+      {meta && meta.valorAlvoCentavos!==alvo && <p>Meta escolhida · <ValorProtegido>{formatarCentavos(meta.valorAlvoCentavos)}</ValorProtegido>. Sugestão atual · <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido>.</p>}
       {!meta && pode(familia,"metas") && (iniciar?
         <FormularioDeMeta reserva={alvo} aoTerminar={()=>abrir(false)}/>:
-        <button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Planejar aportes</button>)}
+        <button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Planejar quanto guardar</button>)}
     </>:<Link className={classes.linkDeAcao} to="/fixos">Cadastre gastos fixos para calcular a meta de seis meses</Link>}
   </section>;
 }
@@ -227,7 +227,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criar.mutate({ nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
+    criar.mutate({ reservaEmergencia:!!reserva, nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (

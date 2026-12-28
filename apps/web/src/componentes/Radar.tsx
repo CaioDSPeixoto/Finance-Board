@@ -145,6 +145,6 @@ function Riscos({plano}:{plano:Plano}) {
     {avisos.map(texto=><p key={texto}>{texto}</p>)}
     {plano.aumentos.map((a,i)=><p key={i}>{a.nome} subiu {moeda(a.aumento)} desde o mês passado.</p>)}
     {!avisos.length && !plano.aumentos.length && <p>Nenhum sinal pelos critérios avaliados nos registros disponíveis.</p>}
-    <Link to="/" className={classes.linkDeAcao}>Conferir caixa até o salário no Início</Link>
+    <Link to="/planejamento" className={classes.linkDeAcao}>Conferir projeção no Planejar</Link>
   </section>;
 }

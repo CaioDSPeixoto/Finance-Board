@@ -148,7 +148,7 @@ export async function despacharPush() {
     const prefs = canais.parse(d.preferencias);
     if (!cache.has(familia.id)) cache.set(familia.id,pendencias(familia,hoje));
     const fim = somarDias({data:hoje,dias:prefs.antecedencia});
-    const alertas = (await cache.get(familia.id)!).filter(a=>prefs[a.tipo] && a.data<=fim)
+    const alertas = (await cache.get(familia.id)!).filter(a=>prefs[a.tipo] && a.data<=fim && (!f.get("inicioAcompanhamento") || f.get("inicioAcompanhamento")>hoje || a.data>=f.get("inicioAcompanhamento") || f.get("pendenciasMantidas")?.includes((a.tipo==="contas"?"l:":"f:")+a.id)))
       .map(a=>[a.tipo,a.id,a.data,a.data<hoje?"atrasado":a.data===hoje?"hoje":"proximo"].join(":")).sort();
     const grupo = hash(alertas.join("|"));
     const proxima = agora+12*3600000;

@@ -191,20 +191,22 @@ export function usePagarLancamento({ familiaId }: { familiaId: string }) {
 export function useEstornarUltimoPagamento({ familiaId }: { familiaId: string }) {
   const invalidar = useInvalidarFamilia({ familiaId });
   return useMutation({
-    mutationFn: async ({ lancamentoId, data }: { lancamentoId: string; data: string }) => {
+    mutationFn: async ({ lancamentoId, data, confirmar }: { lancamentoId: string; data: string; confirmar?:boolean }) => {
       const { pagamentos } = await chamarApi<components["schemas"]["ListaDePagamentos"]>({
         caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos`,
         metodo: "GET",
       });
       const ativo = pagamentos.filter((pagamento) => pagamento.tipo === "pagamento" && !pagamento.estornado).at(-1);
       if (!ativo) throw new Error(obterTextos().erros.semPagamentoParaEstornar);
+      if(confirmar && !window.confirm("Desfazer o registro de "+(ativo.valorCentavos/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})+" de "+ativo.data.split("-").reverse().join("/")+"?")) return;
+      if(confirmar) data=ativo.data;
       return chamarApi<Lancamento>({
         caminho: `/api/familias/${familiaId}/lancamentos/${lancamentoId}/pagamentos/${ativo.id}/estorno`,
         metodo: "POST",
         corpo: { data },
       });
     },
-    onSuccess: invalidar,
+    onSuccess: registro => { if (registro) return invalidar(); },
   });
 }
 

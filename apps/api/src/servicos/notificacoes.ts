@@ -1,3 +1,5 @@
+import { considerar } from "./acompanhamento.ts";
+import { vigente } from "../repositorios/firestore/acompanhamento.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { consultarComIndice } from "./consultaComIndice.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -40,18 +42,20 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
   if (lerDocumento(membro)?.recebeNotificacoes === false) return [];
   const hoje = obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
   const limiteDoAviso = somarDias({ data: hoje, dias: DIAS_DE_ANTECEDENCIA_DO_AVISO });
-  const [lancamentos, painel, categorias, tetos] = await Promise.all([
+  const corte=vigente(lerDocumento(familia)!);
+  const [originais, painel, categorias, tetos] = await Promise.all([
     listarLancamentosPorVencimento({ familiaId, inicio: hoje, fim: limiteDoAviso, incluirAtrasados: true, somenteAbertos: true }),
     lerCartoesComFaturas({ familiaId, hoje, indexada: familia.get("indiceFaturas") === 1 }),
     obterBanco().collection(`familias/${familiaId}/categorias`).get(),
     obterBanco().collection("familias/" + familiaId + "/tetos").get(),
   ]);
-  const { cartoes, faturas } = painel;
+  const lancamentos=originais.filter(l=>considerar(corte,l));
+  const cartoes=painel.cartoes, faturas=painel.faturas.filter(f=>considerar(corte,f,"f"));
   const nomesDasCategorias = new Map(categorias.docs.map(categoria => {
     const { nome } = lerDocumento(categoria);
     return [categoria.id, ehPacoteLegado(nome) ? "Categoria indisponível" : nome as string] as const;
   }));
-  const notificacoesDeAcoes = await listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias });
+  const notificacoesDeAcoes = (await listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias })).filter(a=>!corte || a.data>=corte.inicio || corte.manter.includes("l:"+a.lancamentoId));
 
   const notificacoesDeContas = lancamentos
     .filter((lancamento) => lancamento.tipo === "despesa" && !lancamento.quitado && lancamento.metaId === null)

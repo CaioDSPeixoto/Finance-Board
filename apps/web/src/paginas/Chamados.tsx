@@ -1,7 +1,7 @@
 import { versao } from "../versao";
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { chamarApi } from "../api/cliente";
 import type { components } from "../api/tipos-gerados";
 import { useUsuarioAtual } from "../api/usuario";
@@ -20,11 +20,18 @@ export default function Chamados({admin=false}:{admin?:boolean}) {
   const alvo=params.get("chamado")??"";
   const id=(!admin && alvo==="novo") || /^\d{13}-[\da-f-]{36}$/.test(alvo) ? alvo : "";
   function abrir(valor:string){ definir(valor?{chamado:valor}:{}) }
-  const [paginas,paginar]=useState<string[]>([]);
-  const cursor=paginas.at(-1);
+  const [busca,pesquisar]=useState("");
+  const [estado,filtrar]=useState("");
   const chave=["chamados",usuario?.uid,admin];
-  const lista=useQuery({queryKey:[...chave,"lista",cursor],enabled:!id,
-    queryFn:()=>consultar<Chamado[]>(escopo(admin)+(cursor?"&cursor="+cursor:""))});
+  const lista=useInfiniteQuery({queryKey:[...chave,"lista"],enabled:!id,
+    initialPageParam:"",
+    queryFn:({pageParam})=>consultar<Chamado[]>(escopo(admin)+(pageParam?"&cursor="+pageParam:"")),
+    getNextPageParam:pagina=>pagina.length===20?pagina.at(-1)?.id:undefined});
+  const termo=busca.trim().replace(/^#/,"").toLocaleLowerCase("pt-BR");
+  const pendente=admin?"aberto":"respondido";
+  const itens=Array.from(new Map((lista.data?.pages.flat()??[]).map(t=>[t.id,t])).values())
+    .filter(t=>(!estado || t.estado===estado) && (t.titulo.toLocaleLowerCase("pt-BR").includes(termo) || t.id.includes(termo)))
+    .sort((a,b)=>Number(b.estado===pendente)-Number(a.estado===pendente)||b.atualizadoEm.localeCompare(a.atualizadoEm));
   const detalhe=useQuery({queryKey:[...chave,id],enabled:!!id && id!=="novo",
     queryFn:()=>consultar<{chamado:Chamado;mensagens:Mensagem[]}>("/"+id+escopo(admin))});
   const atual=detalhe.data?.chamado;
@@ -34,22 +41,31 @@ export default function Chamados({admin=false}:{admin?:boolean}) {
       <Link className={classes.linkDeAcao} to="/menu">← Menu</Link>}
     <h1 className={classes.tituloDaPagina}>{admin?"Gerenciar chamados":"Sugestões e problemas"}</h1>
     {!id?<><section data-guia="suporte" className={classes.cartao+" grid gap-2"}>
-      {admin?<p>Solicitações de todos os usuários, por atualização mais recente.</p>:<>
+      {admin?<p>Primeiro, os chamados que aguardam a equipe.</p>:<>
         <p>Envie uma ideia ou relate um erro. Só você e os administradores podem ver esta conversa.</p>
         <button className={classes.botaoPrimario} onClick={()=>selecionar("novo")}>Abrir chamado</button>
       </>}
     </section>
     <div className="flex items-center justify-between"><h2 className="font-semibold">{admin?"Todos os chamados":"Meus chamados"}</h2>
       <button className={classes.linkDeAcao} onClick={()=>void lista.refetch()} disabled={lista.isFetching}>Atualizar</button></div>
-    {lista.error?<p role="alert">{lista.error.message}</p>:lista.isPending?<p>Carregando…</p>:!lista.data.length?<p>Nenhum chamado nesta página.</p>:
-      lista.data.map(t=><button key={t.id} className={classes.cartao+" grid gap-2 text-left [overflow-wrap:anywhere]"} onClick={()=>selecionar(t.id)}>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <input type="search" className={classes.campo} value={busca} onChange={e=>pesquisar(e.target.value)} aria-label="Buscar chamados" placeholder="Assunto ou número"/>
+      <select aria-label="Filtrar chamados" className={classes.selecao} value={estado} onChange={e=>filtrar(e.target.value)}>
+        <option value="">Todas as situações</option>
+        <option value="aberto">Aguardando equipe</option>
+        <option value="respondido">{admin?"Aguardando solicitante":"Aguardando você"}</option>
+        <option value="finalizado">Finalizados</option><option value="encerrado">Encerrados</option>
+      </select>
+      {(busca || estado) && <button className={classes.linkDeAcao} onClick={()=>{pesquisar("");filtrar("")}}>Limpar filtros</button>}
+    </div>
+    {lista.error?<p role="alert">{lista.error.message}</p>:lista.isPending?<p>Carregando…</p>:!itens.length?<p>Nenhum resultado entre os chamados carregados.</p>:
+      itens.map(t=><button key={t.id} className={classes.cartao+" grid gap-2 text-left [overflow-wrap:anywhere]"} onClick={()=>selecionar(t.id)}>
         <span className="flex flex-wrap justify-between gap-1 text-sm">{t.categoria==="erro"?"Problema":"Sugestão"} · #{t.id.slice(-6)}
-          <b className="text-destaque-claro">{rotulos[t.estado]}</b></span>
+          <b className="text-destaque-claro">{t.estado==="aberto"?"Aguardando equipe":t.estado==="respondido"?(admin?"Aguardando solicitante":"Aguardando você"):rotulos[t.estado]}</b></span>
         <strong>{t.titulo}</strong><span className={classes.textoPequenoSuave}>Última atualização · {quando(t.atualizadoEm)}</span>
       </button>)}
-    {cursor && <button className={classes.botaoSecundario} onClick={()=>paginar(paginas.slice(0,-1))}>Mais recentes</button>}
-    {lista.data?.length===20 && <button className={classes.botaoSecundario} onClick={()=>paginar([...paginas,lista.data!.at(-1)!.id])}>Mais antigos</button>}
-    </>:id==="novo"?<Formulario admin={false} concluir={t=>{paginar([]);selecionar(t.id)}}/>:
+    {lista.hasNextPage && <button className={classes.botaoSecundario} disabled={lista.isFetching} onClick={()=>void lista.fetchNextPage()}>Carregar mais e incluir na busca</button>}
+    </>:id==="novo"?<Formulario admin={false} concluir={t=>selecionar(t.id)}/>:
       detalhe.error?<button onClick={()=>void detalhe.refetch()}>Não foi possível abrir. Tentar novamente</button>:!atual?<p>Carregando…</p>:<>
         <section className={classes.cartao+" grid gap-1 [overflow-wrap:anywhere]"}>
           <h2 className="font-semibold">#{id.slice(-6)} · {atual.titulo}</h2>

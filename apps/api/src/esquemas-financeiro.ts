@@ -72,6 +72,7 @@ export const esquemaFamilia = z
     nome: z.string(),
     papel: z.enum(PAPEIS_NA_FAMILIA), permissoes: z.array(z.enum(PERMISSOES)).optional(),
     fuso: z.string(),
+    inicioAcompanhamento: esquemaData.optional(),
     otimizarFaturas: z.boolean().optional(),
     acessoPendente: z.boolean().openapi({ description: "A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados" }),
   })
@@ -112,6 +113,7 @@ export const esquemaConsultaDeConvite = z
     tipo: z.enum(Object.values(TIPOS_DE_CONVITE) as [TipoDeConvite, ...TipoDeConvite[]]),
     familiaNome: z.string().nullable(),
     papel: z.enum(PAPEIS_CONVIDAVEIS).nullable(),
+    permissoes:z.array(z.enum(PERMISSOES)).optional(), recebeNotificacoes:z.boolean().optional(),
     permiteContaNova: z.boolean().openapi({ description: "Quem não tem conta pode criar uma com este convite" }),
     expiraEm: z.string(),
   })
@@ -418,6 +420,7 @@ export const esquemaDadosDoPagamentoDaFatura = z
     modo: z.enum(Object.values(MODOS_DE_PAGAMENTO_DA_FATURA) as [ModoDePagamentoDaFatura, ...ModoDePagamentoDaFatura[]]).openapi({
       description: "total: quita a fatura; a diferença para o total vira juros ou crédito. parcial: o restante vai para a fatura seguinte. antecipacao: mantém o restante na mesma fatura",
     }),
+    confirmarDiferenca: z.boolean().optional(),
     excedenteLiberaLimite: z.boolean().optional().openapi({
       description: "No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros",
     }),
@@ -462,6 +465,7 @@ export const esquemaPlanoDoMes = z
   .openapi("PlanoDoMes");
 export const esquemaMeta = z
   .object({
+    reservaEmergencia:z.boolean().optional(),
     id: z.string(),
     nome: z.string(),
     valorAlvoCentavos: z.number().int(),
@@ -481,6 +485,7 @@ export const esquemaMeta = z
 export const esquemaListaDeMetas = z.object({ metas: z.array(esquemaMeta) }).openapi("ListaDeMetas");
 export const esquemaDadosDaMeta = z
   .object({
+    reservaEmergencia:z.boolean().optional(),
     nome: esquemaTextoCurto.max(60),
     valorAlvoCentavos: esquemaCentavos,
     prazoMes: esquemaMes,

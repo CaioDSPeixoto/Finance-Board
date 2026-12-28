@@ -55,7 +55,7 @@ export async function listarContasDaFamilia({ familiaId }: { familiaId: string }
         nome: ehPacoteLegado(dados.nome) ? (id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO.nome : "Conta indisponível") : dados.nome as string,
         tipo: dados.tipo as TipoDeConta,
         saldoInicialCentavos,
-        saldoCentavos: saldoInicialCentavos + ((dados.efeitosAcumuladosCentavos as number | undefined) ?? 0),
+        saldoCentavos: (dados.saldoAcompanhadoCentavos as number|undefined) ?? saldoInicialCentavos + ((dados.efeitosAcumuladosCentavos as number | undefined) ?? 0),
         padrao: id === ID_DA_CONTA_PADRAO,
       };
     });
@@ -153,10 +153,19 @@ export async function excluirConta({ familiaId, uid, contaId, contaDestinoId }: 
         throw new ErroDeNegocio({ codigo: "conta_de_destino_invalida", mensagem: "Escolha outra conta para receber os lançamentos.", status: 400 });
       }
       // O saldo e as referências mudam juntos, inclusive em uma repetição após falha.
+      const raiz=contaRef.parent.parent!;
+      const config=lerDocumento(await transacao.get(raiz))!;
+      let aberturas=config.saldosDeAbertura as {id:string;valor:number}[] | undefined;
+      if(aberturas?.some(a=>a.id===contaId || a.id===contaDestinoId)){
+        const juntar=(id:string,d:FirebaseFirestore.DocumentData|undefined)=>aberturas?.find(a=>a.id===id)?.valor ?? d?.saldoInicialCentavos ?? 0;
+        const valor=juntar(contaId,lerDocumento(conta))+juntar(contaDestinoId,lerDocumento(destino));
+        aberturas=[...aberturas.filter(a=>a.id!==contaId && a.id!==contaDestinoId),{id:contaDestinoId,valor}];
+      }
       const referencias = await Promise.all(REFERENCIAS_DE_CONTA.map(async ({ colecao, campo }) => {
         const consulta = contaRef.parent.parent!.collection(colecao).where(campo, "==", contaId);
         return { campo, documentos: (await transacao.get(consulta)).docs };
       }));
+      if(aberturas) atualizarDocumento(transacao,raiz,{saldosDeAbertura:aberturas});
       for (const { campo, documentos } of referencias) {
         for (const doc of documentos) atualizarDocumento(transacao, doc.ref, { [campo]: contaDestinoId });
       }

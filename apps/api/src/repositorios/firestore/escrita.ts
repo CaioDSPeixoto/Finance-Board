@@ -1,3 +1,4 @@
+import { vigente,saldosDesde } from "./acompanhamento.ts";
 import { FieldValue } from "firebase-admin/firestore";
 import { atualizarDocumento, gravarDocumento, lerDocumento } from "../../cifra/cifraNoFirestore.ts";
 import { obterHojeNoFuso } from "../../dominio/datas.ts";
@@ -27,7 +28,13 @@ export const escritaFirestore: UnidadeFinanceira = {
         async conta(id) {
           const snap = await transacao.get(contas.doc(id));
           existentes.set(id, snap.exists);
-          return (lerDocumento(snap) ?? (id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined)) as Conta | undefined;
+          const conta=(lerDocumento(snap) ?? (id === ID_DA_CONTA_PADRAO ? CONTA_PADRAO : undefined)) as Conta | undefined;
+          const corte=vigente(familia);
+          if(conta && corte && acaoHistorico==="ajustar"){
+            const saldo=(await saldosDesde(raiz,corte,transacao)).get(id);
+            if(saldo!==undefined) return {...conta,saldoInicialCentavos:saldo-(conta.efeitosAcumuladosCentavos??0)};
+          }
+          return conta;
         },
         async definirEfeitos(id, efeitosAcumuladosCentavos) {
           if (existentes.get(id)) atualizarDocumento(transacao, contas.doc(id), { efeitosAcumuladosCentavos });

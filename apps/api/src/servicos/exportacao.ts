@@ -1,3 +1,4 @@
+import { vigente,saldosDesde } from "../repositorios/firestore/acompanhamento.ts";
 import { analisar } from "./analise.ts";
 import { indicadores } from "./indicadores.ts";
 import { montarPlano } from "./plano.ts";
@@ -90,7 +91,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
     }
   const ativos = dados.lancamentos.filter(l => !l.excluidoEm);
   const itens = ativos.filter(l => ["normal","fixo","meta"].includes(l.origem)).map(l => ({
-    ...l, noCreditoCentavos: l.noCreditoCentavos ?? 0, abertoCentavos: l.valorCentavos - (l.pagoCentavos ?? 0),
+    ...l, id:l.id, noCreditoCentavos: l.noCreditoCentavos ?? 0, abertoCentavos: l.valorCentavos - (l.pagoCentavos ?? 0),
   }));
   const parcelas = ativos.filter(l => l.origem === "compraNoCartao").sort((a,b) => a.vencimento.localeCompare(b.vencimento));
   const grupos = new Map<string, DocumentData[]>();
@@ -106,14 +107,20 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
       totalRegistradoCentavos: grupo.reduce((s,l) => s + l.valorCentavos,0),
       ultimoVencimento: grupo.at(-1)!.vencimento, lancamentos: grupo.map(l => l.id) };
   });
-  const planejamento = montarPlano({ mes: obterHojeNoFuso({ fuso: familia.fuso }).slice(0,7),
-    contas: dados.contas.filter(c => c.ativa), itens, faturas: dados.faturas.filter(f => f.totalCentavos > 0)
+  const corte=vigente(familia);
+  if(corte){
+    const saldos=await saldosDesde(raiz,corte);
+    for(const c of dados.contas) if(saldos.has(c.id)) c.saldoCentavos=saldos.get(c.id);
+  }
+  const dentro=(d:DocumentData)=>!corte || (d.vencimento??d.data)>=corte.inicio;
+  const planejamento = montarPlano({ corte:corte?.inicio, mes: obterHojeNoFuso({ fuso: familia.fuso }).slice(0,7),
+    contas: dados.contas.filter(c => c.ativa), itens:itens.filter(l=>dentro(l)||corte?.manter.includes("l:"+l.id)), faturas: dados.faturas.filter(f => f.totalCentavos > 0 && (dentro(f)||corte?.manter.includes("f:"+f.id)))
       .map(f => ({ ...f, roladoCentavos: f.roladoCentavos ?? 0 })), limites: dados.tetos, compras: parcelas,
     recorrencias: dados.assinaturas, fixos: dados.fixos, objetivos: dados.metas,
     excluidos: new Set(dados.lancamentos.filter(l => l.excluidoEm).map(l => l.id)) });
   for (const m of planejamento.meses) meses[m.mes] ??= {};
-  const resultado = serializar({ versaoFormato: 3, indicadores: indicadores(dados, planejamento), compras, planejamento, ...dados,
-    familia: { id: familiaId, nome: familia.nome, moeda: familia.moeda, fuso: familia.fuso } }) as DocumentData;
+  const resultado = serializar({ versaoFormato: 3, indicadores: indicadores({...dados,lancamentos:dados.lancamentos.filter(dentro),faturas:dados.faturas.filter(dentro),pagamentos:dados.pagamentos.filter(dentro),ajustes:dados.ajustes.filter(dentro)}, planejamento), compras, planejamento, ...dados,
+    acompanhamento: {inicio:familia.inicioAcompanhamento??null,ativo:!!corte,manter:familia.pendenciasMantidas??[],saldosCentavos:familia.saldosDeAbertura??[]}, familia: { id: familiaId, nome: familia.nome, moeda: familia.moeda, fuso: familia.fuso } }) as DocumentData;
   await registrar(familiaId, uid, familia.versao, "json");
   return { geradoEm: new Date().toISOString(), ...resultado,
     orientacao: "Valores em centavos. Meses por vencimento ou data do pagamento, com IDs das coleções. Compras e parcelas estão em lancamentos com compraId e faturaId. Não some compras e faturas em duplicidade. Subtraia noCreditoCentavos do lançamento original para não repetir a parte cobrada na fatura. Transferências entre contas não alteram o patrimônio. Ignore excluídos e considere estornos. Metas são transferências. Inclui meses futuros já registrados. Compras agrupam parcelas ativas. O total registrado exclui parcelas pagas antes do cadastro. Planejamento de 12 meses com previsões mensais de assinaturas já incluídas nas despesas. Confirmações aparecem nas faturas. Histórico e índices não são novos movimentos.",

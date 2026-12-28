@@ -1,3 +1,4 @@
+import { DataDaBaixa } from "./DataDaBaixa";
 import { PreviaDeParcelas } from "./PreviaDeParcelas";
 import { useState } from "react";
 import { pode, useEditarLancamento, usePagarLancamento, useRegistrarCompra, useCartoes, useContas, type Categoria, type Lancamento } from "../api/financeiro";
@@ -51,14 +52,15 @@ function Formulario({ item, categorias, fechar, modo }: Props & { modo: Modo }) 
   const valido = modo === "editar" ? valorCentavos >= item.pagoCentavos :
     modo === "credito" ? cartaoId && valorCentavos >= item.abertoCentavos && valorCentavos >= parcelas : valorCentavos < item.abertoCentavos;
 
+  const hoje=obterHojeNoFuso({fuso:familia.fuso});
+  const [data,mudarData]=useState(hoje);
   function salvar() {
-    const data = obterHojeNoFuso({ fuso: familia.fuso });
     const opcoes = { onSuccess: fechar };
     if (modo === "editar") editar.mutate({ revisao: item.revisao ?? "", titulo: titulo.trim() || null, observacao: observacao.trim() || null,
       categoriaId, contaId: contaId || null, valorCentavos }, opcoes);
     else if (modo === "credito") comprar.mutate({ cartaoId, chaveDeIdempotencia,
       dados: { lancamentoId: item.id, abertoEsperadoCentavos: item.abertoCentavos, valorCentavos, parcelas, data } }, opcoes);
-    else pagar.mutate({ lancamentoId: item.id, data, valorCentavos, chaveDeIdempotencia }, opcoes);
+    else pagar.mutate({ lancamentoId: item.id, contaId:contaId||null, data, valorCentavos, chaveDeIdempotencia }, opcoes);
   }
 
   return <div className="grid w-full gap-3 py-2">
@@ -73,6 +75,7 @@ function Formulario({ item, categorias, fechar, modo }: Props & { modo: Modo }) 
     <label>{modo === "credito" ? t.cobrado : t.valor}
       <CampoDeValor tamanho="normal" centavos={valorCentavos} aoMudar={setValor} />
     </label>
+    {modo==="parcial" && <><Conta valor={contaId} mudar={setConta}/><DataDaBaixa entrada={item.tipo==="entrada"} data={data} mudar={mudarData}/></>}
     {modo === "credito" && <>
       <Cartoes valor={cartaoId} mudar={setCartao} total={valorCentavos} parcelas={parcelas} />
       <Parcelas valor={parcelas} mudar={setParcelas} />
@@ -81,7 +84,7 @@ function Formulario({ item, categorias, fechar, modo }: Props & { modo: Modo }) 
       <p className={classes.ajudaDoCampo}>{t.instrucoes}</p>
     </>}
     {operacao.error && <p role="alert">{operacao.error.message}</p>}
-    <button type="button" className={classes.botaoPrimario} disabled={operacao.isPending || !valido || valorCentavos <= 0} onClick={salvar}>{textos.geral.salvar}</button>
+    <button type="button" className={classes.botaoPrimario} disabled={operacao.isPending || !valido || !data || data>hoje || valorCentavos <= 0} onClick={salvar}>{textos.geral.salvar}</button>
   </div>;
 }
 

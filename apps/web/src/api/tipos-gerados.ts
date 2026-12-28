@@ -497,6 +497,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/acompanhamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    inicio: string;
+                };
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Prévia */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PreviaInicio"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "idempotency-key": string;
+                };
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        versao: number;
+                        config: {
+                            inicio: string;
+                            manter: string[];
+                            saldosCentavos: {
+                                id: string;
+                                valor: number;
+                            }[];
+                        } | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description Salvo */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            ok: boolean;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/importacoes": {
         parameters: {
             query?: never;
@@ -7353,6 +7521,8 @@ export interface components {
             papel: "dono" | "editor" | "leitor";
             permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
             fuso: string;
+            /** @example 2026-12-31 */
+            inicioAcompanhamento?: string;
             otimizarFaturas?: boolean;
             /** @description A pessoa entrou, mas ainda espera um membro abrir o app para liberar os dados */
             acessoPendente: boolean;
@@ -7376,6 +7546,28 @@ export interface components {
             codigoDoEmail: string;
             nomeDoResponsavel: string;
             novaSenha: string;
+        };
+        PreviaInicio: {
+            versao: number;
+            config: {
+                inicio: string;
+                manter: string[];
+                saldosCentavos: {
+                    id: string;
+                    valor: number;
+                }[];
+            } | null;
+            contas: {
+                id: string;
+                nome: string;
+                saldoCentavos: number;
+            }[];
+            itens: {
+                id: string;
+                nome: string;
+                data: string;
+                valor: number;
+            }[];
         };
         Importacao: {
             id: string;
@@ -8107,6 +8299,7 @@ export interface components {
              * @enum {string}
              */
             modo: "antecipacao" | "total" | "parcial";
+            confirmarDiferenca?: boolean;
             /** @description No modo total, o que passar do total libera o limite já usado antes do app em vez de virar juros */
             excedenteLiberaLimite?: boolean;
         };
@@ -8138,6 +8331,7 @@ export interface components {
             metas: components["schemas"]["Meta"][];
         };
         Meta: {
+            reservaEmergencia?: boolean;
             id: string;
             nome: string;
             valorAlvoCentavos: number;
@@ -8175,6 +8369,7 @@ export interface components {
             guardadoNoMesCentavos: number;
         } | null;
         DadosDaMeta: {
+            reservaEmergencia?: boolean;
             nome: string;
             /** @description Valor em centavos */
             valorAlvoCentavos: number;
@@ -8239,6 +8434,8 @@ export interface components {
             familiaNome: string | null;
             /** @enum {string|null} */
             papel: "editor" | "leitor" | null;
+            permissoes?: ("resgatar" | "ajustar" | "estornarTransferencia" | "restaurar" | "conferir" | "tetos" | "transferir" | "lancar" | "editar" | "pagar" | "estornar" | "contas" | "renomear" | "fixos" | "editarFixos" | "cartoes" | "editarCartoes" | "comprar" | "faturas" | "estornarFatura" | "metas" | "editarMetas" | "exportar" | "ia")[];
+            recebeNotificacoes?: boolean;
             /** @description Quem não tem conta pode criar uma com este convite */
             permiteContaNova: boolean;
             expiraEm: string;

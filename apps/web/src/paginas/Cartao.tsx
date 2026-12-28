@@ -1,10 +1,12 @@
+import { AvisoDaCaju } from "../componentes/AvisoDaCaju";
+import { datasDaFatura } from "../utilidades/cicloFatura";
 import { OpcoesCartao } from "../componentes/OpcoesCartao";
 import { useValoresOcultos } from "../api/usuario";
 import { RegistrarFatura } from "../componentes/RegistrarFatura";
 import { GestaoDoCartao } from "../componentes/GestaoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
 import { pode } from "../api/financeiro";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
   useCartoes,
@@ -32,11 +34,10 @@ import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { obterMensagemDeErro, useTextos } from "../textos";
-import { deslocarMes, formatarDataCurta, formatarNomeDoMes, obterHojeNoFuso } from "../utilidades/datas";
+import { deslocarMes, formatarDataCurta, obterHojeNoFuso } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { ValorProtegido } from "../componentes/ValorProtegido";
 
-const MODOS_DE_PAGAMENTO: readonly ModoDePagamentoDaFatura[] = ["total", "antecipacao", "parcial"];
 
 export function Cartao() {
   const textos = useTextos();
@@ -106,7 +107,7 @@ export function Cartao() {
         <button type="button" onClick={() => irParaMes(-1)} aria-label={textos.cartoes.faturaAnterior} className={classes.botaoDeIcone}>
           <Icone nome="voltar" />
         </button>
-        <h2 className="text-center font-semibold">Fechamento em {formatarNomeDoMes({ mes })}</h2>
+        <h2 className="text-center font-semibold">{datasDaFatura(mes,cartao).rotulo}</h2>
         <button type="button" onClick={() => irParaMes(1)} aria-label={textos.cartoes.proximaFatura} className={classes.botaoDeIcone}>
           <Icone nome="seguir" />
         </button>
@@ -157,7 +158,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
             {textos.cartoes.pagarFatura}
           </button>
         )}
-        {podePagar && pagando && <FormularioDePagamento cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}
+        {podePagar && pagando && <FormularioDePagamento key={mes+":"+fatura.abertoCentavos} cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}
       </section>
       <CategoriasDaFatura itens={itens} categorias={categorias.data??[]} total={fatura.totalCentavos}/>
       <Secao titulo={textos.cartoes.compras}>
@@ -268,7 +269,7 @@ function Pagamentos({ cartaoId, mes, pagamentos }: { cartaoId: string; mes: stri
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const estornar = useEstornarPagamentoDaFatura({ familiaId: familia.id });
-  const hoje = obterHojeNoFuso({ fuso: familia.fuso });
+  const privado=useValoresOcultos();
   if (pagamentos.length === 0) return null;
   return (
     <section>
@@ -286,10 +287,10 @@ function Pagamentos({ cartaoId, mes, pagamentos }: { cartaoId: string; mes: stri
             {!pagamento.estornado && pode(familia, "estornarFatura") && (
               <button
                 type="button"
-                disabled={estornar.isPending}
-                onClick={() =>
+                disabled={estornar.isPending || privado}
+                onClick={() => window.confirm("Desfazer o pagamento de "+formatarCentavos(pagamento.valorCentavos)+" de "+pagamento.data.split("-").reverse().join("/")+"?") &&
                   estornar.mutate(
-                    { cartaoId, mes, pagamentoId: pagamento.id, data: hoje },
+                    { cartaoId, mes, pagamentoId: pagamento.id, data: pagamento.data },
                     {
                       onSuccess: () => mostrarAviso({ texto: textos.cartoes.pagamentoEstornado }),
                       onError: (erro) => mostrarAviso({ texto: erro.message }),
@@ -325,25 +326,30 @@ function FormularioDePagamento({
   const contas = useContas({ familiaId: familia.id });
   const pagar = usePagarFatura({ familiaId: familia.id });
   const [chaveDeIdempotencia] = useState(() => crypto.randomUUID());
-  const [modo, setModo] = useState<ModoDePagamentoDaFatura>("total");
+  const [resto, mudarResto] = useState<ModoDePagamentoDaFatura>("antecipacao");
+  const [confirmou, confirmar] = useState(false);
+  const privado=useValoresOcultos();
   const [valorCentavos, setValorCentavos] = useState(abertoCentavos);
   const [contaId, setContaId] = useState(cartao.contaId ?? "");
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
-  const valorValido = valorCentavos > 0 && (modo === "total" || valorCentavos < abertoCentavos);
+  const [data, definirData]=useState(hoje);
+  const menor=valorCentavos<abertoCentavos;
+  const modo=menor?resto:"total";
+  const ajuste=modo==="total" && valorCentavos!==abertoCentavos;
+  const valorValido = valorCentavos>0 && !!data && data<=hoje && (!ajuste || confirmou) && !!contas.data && !privado;
   const diferencaCentavos = modo === "total" ? valorCentavos - abertoCentavos : 0;
   const perguntaSeLiberaLimite = diferencaCentavos > 0 && cartao.limiteJaUsadoCentavos > 0;
   const [excedenteLiberaLimite, setExcedenteLiberaLimite] = useState(true);
   const liberadoCentavos = perguntaSeLiberaLimite && excedenteLiberaLimite ? Math.min(diferencaCentavos, cartao.limiteJaUsadoCentavos) : 0;
   const jurosPrevistosCentavos = Math.max(0, diferencaCentavos - liberadoCentavos);
 
-  useEffect(() => {
-    if (modo === "total") setValorCentavos(abertoCentavos);
-  }, [abertoCentavos, modo]);
+
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
+    if(!valorValido || pagar.isPending) return;
     pagar.mutate(
-      { cartaoId: cartao.id, mes, dados: { abertoEsperadoCentavos: abertoCentavos, valorCentavos, data: hoje, contaId: contaId || null, modo, excedenteLiberaLimite: perguntaSeLiberaLimite && excedenteLiberaLimite }, chaveDeIdempotencia },
+      { cartaoId: cartao.id, mes, dados: { abertoEsperadoCentavos: abertoCentavos, valorCentavos, data, contaId: contaId || null, modo, confirmarDiferenca:ajuste && confirmou, excedenteLiberaLimite: perguntaSeLiberaLimite && excedenteLiberaLimite }, chaveDeIdempotencia },
       {
         onSuccess: (resultado) => {
           const texto = modo==="antecipacao"
@@ -366,36 +372,32 @@ function FormularioDePagamento({
 
   return (
     <form onSubmit={aoSalvar} className="flex flex-col gap-3 border-t border-borda pt-3">
-      <div className={classes.segmentado}>
-        {MODOS_DE_PAGAMENTO.map((opcao) => (
-          <button
-            key={opcao}
-            type="button"
-            onClick={() => { if (modo!==opcao) { setModo(opcao); setValorCentavos(opcao==="total"?abertoCentavos:0); } }}
-            aria-pressed={modo === opcao}
-            className={`${classes.opcaoDoSegmentado} ${modo === opcao ? classes.opcaoAtivaDoSegmentado : classes.opcaoInativaDoSegmentado}`}
-          >
-            {textos.cartoes.modos[opcao]}
-          </button>
-        ))}
-      </div>
-      <label className={classes.rotuloDeCampo}>
-        {textos.cartoes.valorPago}
-        <CampoDeValor centavos={valorCentavos} aoMudar={setValorCentavos} tamanho="normal" />
+      <strong>{familia.nome} · {cartao.nome}</strong>
+      <p>Em aberto · <ValorProtegido>{formatarCentavos(abertoCentavos)}</ValorProtegido></p>
+      <label>Quanto você pagou?
+        <CampoDeValor centavos={valorCentavos} rotulo="Quanto você pagou?" aoMudar={v=>{setValorCentavos(v);mudarResto("antecipacao");confirmar(false)}} tamanho="normal" />
       </label>
-      <p className={classes.textoPequenoSuave}>{modo === "total" ? textos.cartoes.explicacaoDoTotal : modo==="antecipacao" ? "Libera o limite pago e mantém o restante nesta fatura." : textos.cartoes.explicacaoDoParcial}</p>
-      {modo==="antecipacao" && valorValido && <p>Restará nesta fatura · <ValorProtegido>{formatarCentavos(abertoCentavos-valorCentavos)}</ValorProtegido></p>}
+      <label>Pago em<input type="date" className={classes.campo} value={data} max={hoje} required onChange={e=>definirData(e.target.value)} /></label>
+      {data && familia.inicioAcompanhamento && data<familia.inicioAcompanhamento && <p className={classes.alertaDeAtencao}>Confira se o pagamento já está no saldo de abertura.</p>}
+      {menor && valorCentavos>0 && <fieldset className="grid gap-2">
+        <legend>O que fazer com os <ValorProtegido>{formatarCentavos(abertoCentavos-valorCentavos)}</ValorProtegido> restantes?</legend>
+        {(["antecipacao","parcial","total"] as const).map(m=><label key={m} className="flex items-center gap-2 py-2">
+          <input type="radio" name="restante" checked={modo===m} onChange={()=>{mudarResto(m);confirmar(false)}}/>
+          {m==="antecipacao"?"Manter nesta fatura":m==="parcial"?"Transferir para a próxima fatura":"Registrar desconto concedido pelo banco"}
+        </label>)}
+      </fieldset>}
+      {menor && valorCentavos>0 && modo==="antecipacao" && <AvisoDaCaju>O restante continua nesta fatura. O pagamento libera apenas a parte paga.</AvisoDaCaju>}
       {perguntaSeLiberaLimite && (
         <fieldset className={`${classes.cartaoCompacto} flex flex-col gap-2`}>
           <legend className={`mb-1 ${classes.rotuloDeCampo}`}>
             <ValorProtegido>{textos.cartoes.perguntaDoExcedente(formatarCentavos(diferencaCentavos))}</ValorProtegido>
           </legend>
           <label className="flex items-center gap-3">
-            <input type="radio" name="excedente" checked={excedenteLiberaLimite} onChange={() => setExcedenteLiberaLimite(true)} />
+            <input type="radio" name="excedente" checked={excedenteLiberaLimite} onChange={() => {setExcedenteLiberaLimite(true); confirmar(false)}} />
             <ValorProtegido>{textos.cartoes.excedenteLiberaLimite(formatarCentavos(cartao.limiteJaUsadoCentavos))}</ValorProtegido>
           </label>
           <label className="flex items-center gap-3">
-            <input type="radio" name="excedente" checked={!excedenteLiberaLimite} onChange={() => setExcedenteLiberaLimite(false)} />
+            <input type="radio" name="excedente" checked={!excedenteLiberaLimite} onChange={() => {setExcedenteLiberaLimite(false); confirmar(false)}} />
             {textos.cartoes.excedenteEhJuros}
           </label>
         </fieldset>
@@ -404,10 +406,16 @@ function FormularioDePagamento({
       {jurosPrevistosCentavos > 0 && <p className={classes.situacaoAtencao}><ValorProtegido>{textos.cartoes.previaDeJuros(formatarCentavos(jurosPrevistosCentavos))}</ValorProtegido></p>}
       {diferencaCentavos < 0 && <p className={classes.situacaoAtencao}><ValorProtegido>{textos.cartoes.previaDeCredito(formatarCentavos(-diferencaCentavos))}</ValorProtegido></p>}
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
+      {ajuste && <label className="flex items-center gap-2"><input type="checkbox" checked={confirmou} onChange={e=>confirmar(e.target.checked)}/>Confirmo o ajuste da diferença e a quitação da fatura.</label>}
+      <p className={classes.cartaoCompacto}>Restará nesta fatura · <ValorProtegido>{formatarCentavos(modo==="antecipacao"?abertoCentavos-valorCentavos:0)}</ValorProtegido>
+        {modo==="parcial" && <> · Próxima fatura +<ValorProtegido>{formatarCentavos(abertoCentavos-valorCentavos)}</ValorProtegido></>}
+        <span className="block">Limite livre estimado · <ValorProtegido>{formatarCentavos(Math.min(cartao.limiteCentavos,cartao.disponivelCentavos+(modo==="total"?abertoCentavos+liberadoCentavos:valorCentavos)))}</ValorProtegido></span>
+      </p>
+      <p className={classes.ajudaDoCampo}>{privado?"Mostre os valores para conferir.":"Este registro não movimenta dinheiro no banco."}</p>
       {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
       <div className="flex gap-2">
         <button type="submit" disabled={pagar.isPending || !valorValido} className={`${classes.botaoPrimario} flex-1`}>
-          {pagar.isPending ? textos.geral.salvando : modo==="antecipacao" ? "Registrar antecipação" : textos.cartoes.pagarFatura}
+          {pagar.isPending ? textos.geral.salvando : "Confirmar pagamento"}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
           {textos.geral.cancelar}

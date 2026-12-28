@@ -39,7 +39,7 @@ export function Familia() {
         <Link to="/familia/configurar" className={`${classes.cartaoDestaque} flex items-center gap-3`}>
           <IconeEmCirculo icone="familia" tom="destaque" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-lg font-semibold">{familia.nome}</span>
+            <span className="block break-words text-lg font-semibold">{familia.nome} · #{familia.id.slice(-4)}</span>
             <span className={`block ${classes.textoPequenoSuave}`}>
               {textos.papeis[familia.papel]}
               {membros.data && `${textos.formato.separador}${textos.familia.quantidadeDeMembros(membros.data.length)}`}
@@ -67,7 +67,7 @@ export function Familia() {
                 >
                   <IconeEmCirculo icone="familia" tom="neutro" tamanho="pequeno" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{item.acessoPendente ? textos.familia.aguardandoAcesso : item.nome}</span>
+                    <span className="block break-words font-medium">{item.acessoPendente ? textos.familia.aguardandoAcesso : item.nome} · #{item.id.slice(-4)}</span>
                     <span className={`block ${classes.textoPequenoSuave}`}>{textos.papeis[item.papel]}</span>
                   </span>
                   <span className="shrink-0 text-sm text-destaque-claro">{textos.familia.usar}</span>

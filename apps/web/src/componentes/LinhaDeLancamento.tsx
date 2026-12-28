@@ -1,8 +1,11 @@
+import { DataDaBaixa } from "./DataDaBaixa";
+import { SeletorDeConta } from "./SeletorDeConta";
+import { useValoresOcultos } from "../api/usuario";
 import { AcoesDoLancamento } from "./AcoesDoLancamento";
 import { pode } from "../api/financeiro";
 import { useRef, useState } from "react";
 import {
-  useAdiarLancamento,
+  useContas, useAdiarLancamento,
   useEstornarUltimoPagamento,
   useExcluirLancamento,
   usePagarLancamento,
@@ -32,6 +35,10 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const [confirmandoValor, setConfirmandoValor] = useState(false);
   const [valorReal, setValorReal] = useState(lancamento.valorCentavos);
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
+  const privado=useValoresOcultos();
+  const contas=useContas({familiaId:familia.id,enabled:confirmandoValor});
+  const [data,definirData]=useState(hoje);
+  const [conta,escolher]=useState(lancamento.contaId??"");
   const [novoVencimento, setNovoVencimento] = useState(somarDias({ data: hoje, dias: 1 }));
   const nomeDaCategoria = categorias.find((categoria) => categoria.id === lancamento.categoriaId)?.nome ?? textos.geral.semCategoria;
   const ehEntrada = lancamento.tipo === "entrada";
@@ -43,7 +50,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
 
   async function executar(acao: () => Promise<unknown>) {
     try {
-      await acao();
+      if ((await acao()) === false) return;
       setAberta(false);
     } catch (erro) {
       mostrarAviso({ texto: erro instanceof Error ? erro.message : textos.geral.naoFoiPossivelConcluir });
@@ -64,7 +71,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   }
 
   function aoTocarEmPagar() {
-    if (lancamento.valorEstimado && !confirmandoValor) {
+    if (!confirmandoValor) {
+      definirData(lancamento.vencimento<=hoje?lancamento.vencimento:hoje);
+      escolher(lancamento.contaId??"");
       setValorReal(lancamento.valorCentavos);
       setConfirmandoValor(true);
       return;
@@ -72,8 +81,8 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
     void executar(async () => {
       await pagar.mutateAsync({
         lancamentoId: lancamento.id,
-        data: hoje,
-        valorReal: confirmandoValor ? valorReal : undefined,
+        data, contaId:conta||null,
+        valorReal: lancamento.valorEstimado ? valorReal : undefined,
         chaveDeIdempotencia: chaveDoPagamento.current,
       });
       chaveDoPagamento.current = crypto.randomUUID();
@@ -81,17 +90,13 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
     });
   }
 
-  const rotuloDoPagar = confirmandoValor
-    ? (ehEntrada ? textos.linha.receberValor : textos.linha.pagarValor)(formatarCentavos(valorReal))
-    : ehEntrada
-      ? textos.linha.receber
-      : textos.linha.pagar;
+  const rotuloDoPagar=confirmandoValor?"Confirmar registro":ehEntrada?"Registrar recebimento":"Registrar pagamento";
 
   return (
     <li className={`${classes.itemDeLista} ${ehMeta ? `lancamento-de-meta ${lancamento.quitado ? "" : "lancamento-de-meta-em-aberto"}` : ""}`}>
       <button
         type="button"
-        onClick={() => setAberta((valor) => !valor)}
+        onClick={() => {setAberta(!aberta);setConfirmandoValor(false);setGuardando(false)}}
         aria-expanded={aberta}
         className={`${classes.linhaClicavel} rounded-2xl`}
       >
@@ -116,9 +121,9 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       </button>
       {aberta && podeEscrever && (
         <div className={`flex flex-wrap items-center gap-2 ${classes.painelInterno}`}>
-          {!ehMeta && !lancamento.noCreditoCentavos && <AcoesDoLancamento key={lancamento.id + "-" + lancamento.pagoCentavos} item={lancamento} categorias={categorias} fechar={() => setAberta(false)} />}
+          {!confirmandoValor && !ehMeta && !lancamento.noCreditoCentavos && <AcoesDoLancamento key={lancamento.id + "-" + lancamento.pagoCentavos} item={lancamento} categorias={categorias} fechar={() => setAberta(false)} />}
           {lancamento.noCreditoCentavos > 0 && <span className={classes.textoSuave}>{textos.operacoes.pagoCredito}</span>}
-          {pode(familia,"pagar") && !lancamento.quitado && confirmandoValor && (
+          {pode(familia,"pagar") && !lancamento.quitado && confirmandoValor && lancamento.valorEstimado && (
             <span className="flex w-full items-center gap-2">
               <span className={classes.textoSuave}>{textos.linha.valorReal}</span>
               <span className="flex-1">
@@ -137,12 +142,12 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
           {pode(familia,"pagar") && !lancamento.quitado && ehMeta && (
             <button
               type="button"
-              disabled={ocupado || (guardando && (valorGuardado <= 0 || valorGuardado > lancamento.abertoCentavos))}
+              disabled={ocupado || privado || (guardando && (valorGuardado <= 0 || valorGuardado > lancamento.abertoCentavos))}
               onClick={guardarNaMeta}
               className={`${classes.botaoPrimario} text-sm`}
             >
               <Icone nome="confirmar" tamanho={18} />
-              <ValorProtegido>{guardando ? textos.metas.guardarValor(formatarCentavos(valorGuardado)) : textos.metas.guardar}</ValorProtegido>
+              {guardando?"Confirmar reserva":textos.metas.guardar}
             </button>
           )}
           {guardando && (
@@ -150,15 +155,21 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.geral.cancelar}
             </button>
           )}
+          {confirmandoValor && <div className="grid w-full min-w-0 gap-2">
+            <strong>{familia.nome} · <ValorProtegido>{formatarCentavos(lancamento.valorEstimado?valorReal-lancamento.pagoCentavos:lancamento.abertoCentavos)}</ValorProtegido></strong>
+            <DataDaBaixa entrada={ehEntrada} data={data} mudar={definirData}/>
+            {contas.error?<p role="alert">{contas.error.message}</p>:<SeletorDeConta contas={contas.data??[]} valor={conta} aoMudar={escolher}/>}
+            <p className={classes.ajudaDoCampo}>{privado?"Mostre os valores para confirmar.":"O registro só altera o saldo no aplicativo."}</p>
+          </div>}
           {pode(familia,"pagar") && !lancamento.quitado && !ehMeta && (
             <button
               type="button"
-              disabled={ocupado || (confirmandoValor && valorReal <= 0)}
+              disabled={ocupado || (confirmandoValor && (privado || !data || data>hoje || !contas.data || valorReal <= 0))}
               onClick={aoTocarEmPagar}
               className={`${classes.botaoPrimario} text-sm`}
             >
               <Icone nome="confirmar" tamanho={18} />
-              <ValorProtegido>{rotuloDoPagar}</ValorProtegido>
+              {rotuloDoPagar}
             </button>
           )}
           {confirmandoValor && (
@@ -166,23 +177,23 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               {textos.geral.cancelar}
             </button>
           )}
-          {pode(familia,"estornar") && !lancamento.noCreditoCentavos && lancamento.pagoCentavos > 0 && (
+          {!confirmandoValor && pode(familia,"estornar") && !lancamento.noCreditoCentavos && lancamento.pagoCentavos > 0 && (
             <button
               type="button"
-              disabled={ocupado}
+              disabled={ocupado || privado}
               onClick={() =>
                 executar(async () => {
-                  await estornar.mutateAsync({ lancamentoId: lancamento.id, data: hoje });
+                  if (!await estornar.mutateAsync({ lancamentoId: lancamento.id, data: hoje, confirmar:true })) return false;
                   chaveDoPagamento.current = crypto.randomUUID();
                 })
               }
               className={`${classes.botaoSecundario} text-sm`}
             >
               <Icone nome="estornar" tamanho={18} />
-              {textos.linha.estornar}
+              {ehEntrada?"Desfazer recebimento":textos.linha.estornar}
             </button>
           )}
-          {pode(familia,"editar") && !lancamento.quitado && !ehMeta && (
+          {!confirmandoValor && pode(familia,"editar") && !lancamento.quitado && !ehMeta && (
             <span className="flex items-center gap-2">
               <input
                 type="date"
@@ -202,15 +213,15 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
               </button>
             </span>
           )}
-          {(ehMeta ? pode(familia,"editarMetas") : familia.papel === "dono") && lancamento.pagoCentavos === 0 && (
+          {!confirmandoValor && (ehMeta ? pode(familia,"editarMetas") : familia.papel === "dono") && lancamento.pagoCentavos === 0 && (
             <button
               type="button"
               disabled={ocupado}
-              onClick={() => executar(() => excluir.mutateAsync({ lancamentoId: lancamento.id }))}
+              onClick={() => {if(window.confirm(lancamento.fixoId || ehMeta?"Pular apenas este mês? Esta ocorrência não vai para a lixeira.":"Mover o lançamento para a lixeira?")) void executar(() => excluir.mutateAsync({ lancamentoId: lancamento.id }))}}
               className={`${ehMeta ? classes.botaoSecundario : classes.botaoPerigoSuave} text-sm`}
             >
               <Icone nome={ehMeta ? "seguir" : "lixeira"} tamanho={18} />
-              {ehMeta ? textos.metas.pularEsteMes : textos.geral.excluir}
+              {ehMeta || lancamento.fixoId ? textos.metas.pularEsteMes : textos.geral.excluir}
             </button>
           )}
         </div>

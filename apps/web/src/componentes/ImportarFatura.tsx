@@ -1,3 +1,4 @@
+import { datasDaFatura,mesDoFechamento } from "../utilidades/cicloFatura";
 import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
 import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
 import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
@@ -21,25 +22,40 @@ type Props = {
 
 export function ImportarFatura(props:Props) {
   const cartoes = useCartoes({familiaId:props.familiaId});
-  const [id, escolher] = useState("");
-  const [mes, definir] = useState("");
+  const [manual, escolher] = useState<string>();
+  const normalizar=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const arquivo=normalizar(props.arquivo);
+  const candidatos=cartoes.data?.filter(c=>[c.nome,c.emissor].some(n=>n && normalizar(n).length>=3 && arquivo.includes(normalizar(n))));
+  const sugestao=cartoes.data?.length===1?cartoes.data[0]:candidatos?.length===1?candidatos[0]:undefined;
+  const id=manual??sugestao?.id??"";
+  const [vencimento, definir] = useState("");
   const [sinal, mudar] = useState(props.ofx ? "-" : "");
   const [iniciado, fixar] = useState(false);
   const cartao = cartoes.data?.find(c=>c.id===id);
+  const dataArquivo=props.arquivo.match(/20\d{2}-(?:0[1-9]|1[0-2])-[0-3]\d/)?.[0];
+  const sugerido=cartao && dataArquivo?mesDoFechamento(dataArquivo.slice(0,7),cartao):"";
+  const mes=cartao && vencimento?mesDoFechamento(vencimento,cartao):"";
+  const exemplos=props.linhas.filter(l=>!ehPagamento(l));
+  const amostra=sinal?[...exemplos.filter(l=>(l.valor<0)===(sinal==="-")).slice(0,2),...exemplos.filter(l=>(l.valor<0)!==(sinal==="-")).slice(0,1)]:exemplos.slice(0,3);
   return <>
     <fieldset disabled={props.ocupado || iniciado} className={classes.cartao+" grid min-w-0 gap-3"}>
-      <label>Cartão<select className={classes.selecao+" w-full"} value={id} onChange={e=>escolher(e.target.value)}>
+      {manual===undefined && sugestao && <p className={classes.ajudaDoCampo}>Cartão sugerido. Confira antes de importar.</p>}
+      <label>Cartão<select className={classes.selecao+" w-full"} value={id} onChange={e=>{escolher(e.target.value);definir("")}}>
         <option value="">Escolha o cartão</option>
         {cartoes.data?.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
       </select></label>
       {cartoes.error && <button onClick={()=>void cartoes.refetch()}>Tentar carregar cartões novamente</button>}
       {cartoes.data?.length===0 && <Link to="/cartoes">Ver cartões</Link>}
-      <label>Mês do fechamento<input type="month" className={classes.campo+" min-w-0"} value={mes}
+      {cartao && dataArquivo && sugerido && !mes && datasDaFatura(sugerido,cartao).vencimento===dataArquivo &&
+        <button type="button" className={classes.botaoSecundario} onClick={()=>definir(dataArquivo.slice(0,7))}>Usar sugestão · {datasDaFatura(sugerido,cartao).rotulo}</button>}
+      <label>Mês do vencimento<input type="month" className={classes.campo+" min-w-0"} value={vencimento}
         onChange={e=>definir(e.target.value)}/></label>
+      {mes && cartao && <strong>{datasDaFatura(mes,cartao).rotulo}</strong>}
       {!props.ofx && <label>Como as compras aparecem no CSV?
         <select className={classes.selecao+" w-full"} value={sinal} onChange={e=>mudar(e.target.value)}>
           <option value="">Escolha o sinal</option><option value="+">Positivas (32,90)</option><option value="-">Negativas (-32,90)</option>
         </select></label>}
+      {!props.ofx && amostra.map(l=><p key={l.chave} className="break-words text-sm">{l.titulo} · {moeda(l.valor)} {sinal?((l.valor<0)===(sinal==="-")?"· compra":"· crédito"):""}</p>)}
       <p className={classes.ajudaDoCampo}>Use uma fatura por arquivo. Cada linha selecionada entra uma vez nesse fechamento. Para parcelas identificadas, confira se deseja incluir também os próximos meses.</p>
     </fieldset>
     {cartao && /^\d{4}-(0[1-9]|1[012])$/.test(mes) && sinal &&
@@ -146,7 +162,7 @@ function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,o
       <strong>{lote.length} compras · {moeda(total)}</strong>
       <p>Em aberto após importar · {moeda(fatura.abertoCentavos+total)}</p>
       <p className={classes.ajudaDoCampo}>Pagamentos e créditos ficam fora das compras. Confira os pagamentos separadamente abaixo.</p>
-      <label className="text-sm"><input type="checkbox" checked={aceite} disabled={!lote.length} onChange={e=>aceitar(e.target.checked)}/> Conferi o sinal e o fechamento. As compras não estão incluídas em saldo anterior ou outra fatura.</label>
+      <label className="text-sm"><input type="checkbox" checked={aceite} disabled={!lote.length} onChange={e=>aceitar(e.target.checked)}/> Conferi a fatura e não contei estas compras antes.</label>
       {excedeu && <p role="alert">Selecione até 100 compras e 180 parcelas por lote.</p>}
       <button className={classes.botaoPrimario} disabled={!liberado} onClick={()=>void salvar()}>{ocupado?"Importando…":"Importar compras"}</button>
     </fieldset>

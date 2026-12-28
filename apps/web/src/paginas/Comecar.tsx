@@ -18,7 +18,7 @@ import { FormularioDeCartao } from "./Cartoes";
 
 const etapas = [
   { id:"saldo", permissao:"contas", pergunta:"Onde está seu dinheiro hoje?", dica:"Informe o saldo atual de uma conta ou pule para usar a conta padrão.", acao:"Adicionar conta" },
-  { id:"renda", permissao:"fixos", pergunta:"Você recebe todo mês?", dica:"Comece pela próxima renda. Se o salário deste mês já entrou no saldo, escolha o mês seguinte.", acao:"Cadastrar renda mensal" },
+  { id:"renda", permissao:"fixos", pergunta:"Você recebe todo mês?", dica:"Cadastre apenas rendas que se repetem. Para o 13º ou PPR, use Entrada ou gasto.", acao:"Cadastrar renda mensal" },
   { id:"despesa", permissao:"fixos", pergunta:"Quais contas se repetem?", dica:"Comece pelo próximo aluguel, internet ou outra conta mensal. Use valor estimado se ele variar.", acao:"Cadastrar gasto mensal" },
   { id:"cartao", permissao:"cartoes", pergunta:"Usa cartão de crédito?", dica:"Confira no banco o limite total e o disponível. A diferença ficará como saldo anterior.", acao:"Adicionar cartão" },
   { id:"fatura", permissao:"comprar", pergunta:"Tem faturas em aberto?", dica:"Escolha o cartão e o fechamento. Registre apenas o saldo que ainda não detalhou em compras.", acao:"Ver fatura" },
@@ -46,6 +46,7 @@ function Roteiro({ usuario }: { usuario: string }) {
   const [id, selecionar] = useState(()=>ler(chave) ?? lista[0]?.id);
   const indice = id === "fim" ? lista.length : Math.max(0,lista.findIndex(e=>e.id===id));
   const etapa = lista[indice];
+  const semCartao=useCartoes({familiaId:familia.id,enabled:etapa?.id==="cartao"}).data?.length===0;
   const [editando, editar] = useState(false);
   const [salvo, salvar] = useState(false);
   const ocupado = useIsMutating() > 0;
@@ -95,9 +96,10 @@ function Roteiro({ usuario }: { usuario: string }) {
           </button>}
         <div className="flex flex-wrap justify-between gap-2">
           {indice>0 && <button className={classes.linkDeAcao} onClick={()=>ir(indice-1)}>Voltar</button>}
+          {etapa.id==="cartao" && semCartao?<button className={classes.botaoSecundario} onClick={()=>ir(lista.filter(e=>e.id!=="meta").length)}>Não uso cartão</button>:
           <button className={salvo || cartao ? classes.botaoPrimario : classes.botaoSecundario} onClick={()=>ir(indice+1)}>
             {salvo || cartao ? "Continuar" : "Pular etapa"}
-          </button>
+          </button>}
         </div>
       </>}
       <Registros key={etapa.id} etapa={etapa.id} familiaId={familia.id}/>
@@ -188,6 +190,6 @@ function EscolherCartao({ parcelas }: { parcelas:boolean }) {
   return <div className="grid gap-2">
     {cartoes.data.map(c=><Link key={c.id} className={classes.botaoSecundario}
       to={"/cartoes/"+c.id+(parcelas?"?modo=parcelas":"")}>{c.nome} · {parcelas?"Parcelas":"Fatura"}</Link>)}
-    <p className={classes.textoPequenoSuave}>Depois de conferir, retome em Menu → Configurar com a Caju.</p>
+    <p className={classes.textoPequenoSuave}>Depois de conferir, retome em Menu → Primeiros passos.</p>
   </div>;
 }
