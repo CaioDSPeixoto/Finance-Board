@@ -1,3 +1,4 @@
+import type { Lancamento } from "../api/financeiro";
 import { Atualizacao } from "./Atualizacao";
 import { marcador } from "../versao";
 import { Anuncio } from "../paginas/Novidades";
@@ -39,7 +40,17 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
     && pode(familia, "lancar", "comprar", "fixos");
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
+  const visita = useRef("");
+  useEffect(()=>{
+    if (!usuario.data) return;
+    const chave = "usos:"+usuario.data.uid+":"+familia.id+":"+pathname;
+    if (visita.current===chave) return;
+    visita.current=chave;
+    if (!["/cartoes","/contas","/fixos","/metas","/financas"].includes(pathname)) return;
+    try {localStorage.setItem(chave,String(Number(localStorage.getItem(chave))+1))} catch { /* opcional */ }
+  },[usuario.data,familia.id,pathname]);
   const versaoAnterior = useRef<number | undefined>(undefined);
+  const [rapido, iniciar] = useState<{familiaId:string; modelo?:Lancamento}>();
   const [renda, definirRenda]=useState<"13º salário"|"PPR">();
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -50,6 +61,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   useEffect(() => {
     if (familiaAnterior.current === familia.id) return;
     familiaAnterior.current = familia.id;
+    iniciar(undefined);setFolhaAberta(false);definirRenda(undefined);
     setAviso(null);
     window.scrollTo({ top: 0 });
     if (document.documentElement.classList.contains("reduzir-animacoes") || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -87,7 +99,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   }
 
   return (
-    <ProvedorDaFamilia value={{ familia, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
+    <ProvedorDaFamilia value={{ familia, abrirRapido: modelo => {iniciar({familiaId:familia.id,modelo});setFolhaAberta(true)}, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
       <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
         <aside className="hidden md:overflow-y-auto md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">
@@ -192,7 +204,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             ))}
           </div>
         </nav>
-        {folhaAberta && <FolhaDeLancar key={familia.id} renda={renda} aoFechar={() => {definirRenda(undefined);setFolhaAberta(false)}} />}
+        {folhaAberta && (!rapido || rapido.familiaId===familia.id) && <FolhaDeLancar rapido={!!rapido} modelo={rapido?.modelo} key={familia.id} renda={renda} aoFechar={() => {iniciar(undefined);definirRenda(undefined);setFolhaAberta(false)}} />}
       </div>
       </PasseioDaCaju>
     </ProvedorDaFamilia>

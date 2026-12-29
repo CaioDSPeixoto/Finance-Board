@@ -387,6 +387,7 @@ export const esquemaDadosDaCompra = z
     parcelas: z.number().int().min(1).max(PARCELAS_MAXIMAS_NO_CARTAO),
     categoriaId: esquemaIdentificador.optional(),
   })
+  .refine(c => !c.referenciaOfx || !!c.lote, {message:"A referência OFX exige um lote de importação.", path:["referenciaOfx"]})
   .refine(c => [c.lancamentoId, c.saldoAnteriorMes, c.primeiroFechamento, c.assinaturaId].filter(Boolean).length <= 1)
   .refine(c => c.saldoFaturaEsperadoCentavos === undefined || (c.primeiroFechamento ? c.valorCentavos % c.parcelas === 0 : c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes)))
   .refine(c => !c.parcelasPagas || Boolean(c.saldoAnteriorMes || c.primeiroFechamento))

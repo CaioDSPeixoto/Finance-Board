@@ -36,16 +36,16 @@ export function SeletorDeConta({
   );
 }
 
-export function useContaPreferida(familiaId:string,contas?:Conta[]){
+export function useContaPreferida(familiaId:string,contas?:Conta[],inicial?:string){
   const uid=useUsuarioAtual().data?.uid;
   const chave="conta-escolhida:"+uid+":"+familiaId;
   const [manual,selecionar]=useState<{chave:string;id:string}>();
   let anterior:string|null=null;
   try { anterior=localStorage.getItem(chave) } catch { /* armazenamento indisponível */ }
   const opcoes=contas?.filter(c=>c.tipo!=="reserva" && !c.padrao)??[];
-  const preferida=manual?.chave===chave?manual.id:anterior;
-  const id=preferida==="" || opcoes.some(c=>c.id===preferida)?preferida!:
-    !opcoes.length?"":opcoes.length===1?opcoes[0]!.id:"?";
+  const preferida=manual?.chave===chave?manual.id:inicial ?? anterior;
+  const id=preferida==="padrao" ? "" : preferida==="" || opcoes.some(c=>c.id===preferida)?preferida!:
+    !opcoes.length?"":inicial!==undefined?"?":opcoes.length===1?opcoes[0]!.id:"?";
   function lembrar(){
     if(uid && id!=="?") try {localStorage.setItem(chave,id)} catch { /* opcional */ }
   }

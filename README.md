@@ -190,3 +190,5 @@ Consulte o [histórico](CHANGELOG.md) e o [processo de publicação](docs/versio
 [Como iniciar o acompanhamento e registrar 13º e PPR](docs/acompanhamento-1.1.0.md)
 
 [Etapas 1.1 a 1.5 e validação local](docs/evolucao-1.1-a-1.5.md)
+
+[Conferência de saldo, atalhos e validação das etapas 1.6 e 1.7](docs/evolucao-1.6-a-1.7.md)

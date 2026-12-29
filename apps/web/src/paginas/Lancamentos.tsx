@@ -1,3 +1,5 @@
+import { useLocation } from "react-router";
+import { useUsuarioAtual } from "../api/usuario";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Auditoria } from "../componentes/Auditoria";
@@ -25,30 +27,47 @@ export function Lancamentos() {
   const mesDoEndereco = parametros.get("mes");
   const mesValidoDoEndereco = mesDoEndereco && PADRAO_DE_MES.test(mesDoEndereco) ? mesDoEndereco : null;
   const mes = mesValidoDoEndereco ?? mesAtual;
-  const tipo = ["entrada","despesa","fatura"].find(t=>t===parametros.get("tipo")) ?? "";
-  const situacao = ["aberto","quitado"].find(t=>t===parametros.get("situacao")) ?? "";
+  const uid = useUsuarioAtual().data?.uid;
+  const chave = uid ? "filtros:"+uid+":"+familia.id : "";
+  const estado = useLocation().state;
+  const hoje = obterHojeNoFuso({fuso:familia.fuso});
+  let salvo = "";
+  try { if(chave && !parametros.toString() && !estado?.busca) salvo = localStorage.getItem(chave) ?? "" } catch { /* opcional */ }
+  const filtros = salvo ? new URLSearchParams(salvo) : parametros;
+  const prazo = ["atraso","hoje"].find(t=>t===filtros.get("prazo")) ?? "";
+  const noPrazo = (data:string) => !prazo || (prazo==="hoje" ? data===hoje : data<hoje);
+  const tipo = ["entrada","despesa","fatura"].find(t=>t===filtros.get("tipo")) ?? "";
+  const situacao = ["aberto","quitado"].find(t=>t===filtros.get("situacao")) ?? "";
   function filtrar(campos: Record<string, string>) {
-    const novos = new URLSearchParams(parametros);
+    const novos = new URLSearchParams(filtros);
     for (const [campo,valor] of Object.entries(campos)) {
       if (valor) novos.set(campo,valor);
       else novos.delete(campo);
     }
+    if (chave) try {
+      const preferencias = new URLSearchParams();
+      for (const campo of ["tipo","situacao"]) {
+        const valor = novos.get(campo);
+        if(valor) preferencias.set(campo,valor);
+      }
+      if(!novos.has("prazo")) localStorage.setItem(chave,preferencias.toString());
+    } catch { /* opcional */ }
     atualizar(novos, {replace:true});
   }
-  const setMes = (mes: string) => filtrar({mes});
+  const setMes = (mes: string) => filtrar({mes,prazo:""});
   const lancamentos = useLancamentos({ familiaId: familia.id, mes });
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
-  const [busca, pesquisar] = useState("");
+  const [busca, pesquisar] = useState<string>(estado?.familiaId===familia.id ? estado.busca ?? "" : "");
   const termo = normalizar(busca);
-  const filtrando = Boolean(termo || tipo || situacao);
+  const filtrando = Boolean(termo || tipo || situacao || prazo);
   const aceita = (quitado: boolean) => !situacao || quitado === (situacao === "quitado");
   const nomes = new Map(categorias.data?.map(c => [c.id, c.nome]));
   const filtrados = (lancamentos.data ?? []).filter(l =>
-    (!tipo || l.tipo === tipo) && aceita(l.quitado) &&
+    (!tipo || l.tipo === tipo) && aceita(l.quitado) && noPrazo(l.vencimento) &&
     normalizar([l.titulo, l.observacao, nomes.get(l.categoriaId ?? "")].join(" ")).includes(termo));
   const contasDoCartao = (faturas.data ?? []).filter(f =>
-    (!tipo || tipo === "fatura") && aceita(f.abertoCentavos <= 0) &&
+    (!tipo || tipo === "fatura") && aceita(f.abertoCentavos <= 0) && noPrazo(f.vencimento) &&
     normalizar(textos.cartoes.faturaDe(f.cartaoNome) + " cartao").includes(termo));
   const total = filtrados.length + contasDoCartao.length;
   const emAberto = filtrados.filter((lancamento) => !lancamento.quitado);
@@ -74,13 +93,20 @@ export function Lancamentos() {
           </button>
         </div>
       </header>
+      <div className="flex flex-wrap gap-2">
+        {["hoje","atraso"].map(v=><button key={v} aria-pressed={prazo===v}
+          className={classes.chip+" min-h-11 "+(prazo===v?classes.chipAtivo:classes.chipInativo)}
+          onClick={()=>filtrar({prazo: prazo===v?"":v,situacao: prazo===v?"":"aberto"})}>
+          {v==="hoje"?"Vencem hoje":"Em atraso"} · {mes.slice(5)}/{mes.slice(0,4)}
+        </button>)}
+      </div>
       <div className="grid gap-2 grid-cols-2">
         <input type="search" className={classes.campo + " col-span-2"} aria-label={textos.operacoes.pesquisar} placeholder="Descrição, categoria ou cartão" value={busca} onChange={e => pesquisar(e.target.value)} />
         <select className={classes.selecao} aria-label="Tipo" value={tipo} onChange={e => filtrar({tipo:e.target.value})}>
           <option value="">Todos os tipos</option><option value="despesa">{textos.geral.gasto}</option><option value="entrada">{textos.geral.entrada}</option>
           <option value="fatura">{textos.lancamentos.faturas}</option>
         </select>
-        <select className={classes.selecao} aria-label="Situação" value={situacao} onChange={e => filtrar({situacao:e.target.value})}>
+        <select className={classes.selecao} aria-label="Situação" value={situacao} onChange={e => filtrar({situacao:e.target.value,prazo:""})}>
           <option value="">Todas</option>
           <option value="aberto">Em aberto</option>
           <option value="quitado">Quitados</option>
@@ -88,7 +114,7 @@ export function Lancamentos() {
         {filtrando && <div className="col-span-2 flex items-center justify-between gap-2 text-sm">
           <span role="status">{lancamentos.isSuccess && faturas.isSuccess && (!termo || categorias.isSuccess) &&
             (total === 0 ? "Nenhum resultado" : total === 1 ? "1 resultado" : total + " resultados")}</span>
-          <button type="button" className={classes.linkDeAcao} onClick={() => { pesquisar(""); filtrar({tipo:"",situacao:""}); }}>Limpar filtros</button>
+          <button type="button" className={classes.linkDeAcao} onClick={() => { pesquisar(""); filtrar({tipo:"",situacao:"",prazo:""}); }}>Limpar filtros</button>
         </div>}
       </div>
       {faturas.isPending && <EsqueletoDeLista linhas={1} />}

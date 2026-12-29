@@ -1,3 +1,5 @@
+import { useValoresOcultos } from "../api/usuario";
+import type { Lancamento as Modelo } from "../api/financeiro";
 import { ConferirRepeticao } from "./AvisoDaCaju";
 import { DataDaBaixa } from "./DataDaBaixa";
 import { PreviaDeParcelas } from "./PreviaDeParcelas";
@@ -30,7 +32,7 @@ const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
 const PARCELAS_MAXIMAS_NO_CARTAO = 24;
 const OPCOES_DE_PARCELAS = Array.from({ length: PARCELAS_MAXIMAS_NO_CARTAO }, (_, indice) => indice + 1);
 
-export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR";aoFechar: () => void }) {
+export function FolhaDeLancar({ aoFechar,renda,rapido,modelo }: { rapido?:boolean; modelo?:Modelo; renda?:"13º salário"|"PPR";aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
@@ -48,11 +50,13 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
   const chaveDaCriacao = useRef<{ assinatura: string; chave: string } | null>(null);
   const soCartao=!pode(familia,"lancar","fixos") && pode(familia,"comprar");
   const fixoObrigatorio=!pode(familia,"lancar") && pode(familia,"fixos");
-  const [tipo, setTipo] = useState<"despesa" | "entrada">(renda?"entrada":"despesa");
-  const [centavos, setCentavos] = useState(0);
-  const [titulo, setTitulo] = useState<string>(renda ?? "");
-  const [categoriaId, setCategoriaId] = useState<string | undefined>(renda?(renda==="PPR"?"extras":"salario"):undefined);
-  const {contaId,setContaId,lembrar,pronta}=useContaPreferida(familia.id,contas.data);
+  const protegido = useValoresOcultos() && !!modelo;
+  const [simples, simplificar] = useState(!!rapido);
+  const [tipo, setTipo] = useState<"despesa" | "entrada">(modelo?.tipo ?? (renda?"entrada":"despesa"));
+  const [centavos, setCentavos] = useState(modelo?.valorCentavos ?? 0);
+  const [titulo, setTitulo] = useState<string>(modelo?.titulo ?? renda ?? "");
+  const [categoriaId, setCategoriaId] = useState<string | undefined>(renda?(renda==="PPR"?"extras":"salario"):modelo?.categoriaId ?? undefined);
+  const {contaId,setContaId,lembrar,pronta}=useContaPreferida(familia.id,contas.data,modelo ? modelo.contaId ?? "" : undefined);
   const [escolhido, setCartaoId] = useState("");
   const cartaoId=escolhido || (soCartao?cartoes.data?.[0]?.id??"":"");
   const [parcelas, setParcelas] = useState(1);
@@ -70,20 +74,23 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
   const ocupado = criar.isPending || criarFixo.isPending || registrarCompra.isPending;
   const autorizado = pode(familia, tipo === "despesa" && cartaoId ? "comprar" : repeteTodoMes ? "fixos" : "lancar");
   const noCartao = tipo === "despesa" && cartaoId !== "";
-  const podeSalvar=autorizado && (noCartao || pronta) && (!jaPago || (!!recebidoEm && recebidoEm<=hoje));
+  const podeSalvar=!protegido && autorizado && (noCartao || pronta) && (!jaPago || (!!recebidoEm && recebidoEm<=hoje));
   const cartaoEscolhido = cartoes.data?.find((cartao) => cartao.id === cartaoId);
   const faltaNomeDoFixo = repeteTodoMes && !noCartao && !titulo.trim();
   const diaDoVencimento = Number(vencimento.slice(8));
   const janela = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    const origem = document.activeElement;
     const elemento = janela.current;
     elemento?.showModal();
+    if (rapido && !protegido) elemento?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus();
     const rolagemAnterior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = rolagemAnterior;
       elemento?.close();
+      if (origem instanceof HTMLElement && origem.isConnected) origem.focus({preventScroll:true});
     };
   }, []);
 
@@ -219,7 +226,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
   return (
     <dialog
       ref={janela}
-      aria-label={textos.navegacao.novoLancamento}
+      aria-label={simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}
       onCancel={aoApertarEsc}
       onClick={aoClicarNoFundo}
       className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-borda bg-fundo p-0 text-texto backdrop:bg-sobreposicao md:m-auto md:max-w-xl md:rounded-3xl"
@@ -230,7 +237,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
       >
         <div className="mx-auto h-1.5 w-12 rounded-full bg-superficie-alta md:hidden" />
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 break-words"><h2 className="text-lg font-bold">{textos.navegacao.novoLancamento}</h2><p className="text-sm">Família · {familia.nome} · #{familia.id.slice(-4)}</p></div>
+          <div className="min-w-0 break-words"><h2 className="text-lg font-bold">{simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}</h2><p className="text-sm">Família · {familia.nome} · #{familia.id.slice(-4)}</p></div>
           <button type="button" onClick={aoFechar} aria-label={textos.geral.fechar} className={classes.botaoDeIcone}>
             <Icone nome="fechar" />
           </button>
@@ -250,7 +257,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
               </button>
             ))}
           </div>
-          {tipo==="entrada" && pode(familia,"lancar") && <div className="flex flex-wrap gap-2">
+          {!simples && tipo==="entrada" && pode(familia,"lancar") && <div className="flex flex-wrap gap-2">
             {["13º salário","13º · 1ª parcela","13º · 2ª parcela","PPR"].map(nome=>
               <button type="button" key={nome} aria-pressed={titulo===nome}
                 className={"rounded-full border border-borda px-3 py-2 text-sm "+(titulo===nome?"bg-destaque-fundo text-destaque-claro":"")}
@@ -264,6 +271,10 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
             <span className="text-xl text-texto-suave">{obterSimboloDaMoeda()}</span>
             <CampoDeValor centavos={centavos} aoMudar={setCentavos} tamanho="grande" />
           </div>
+          {simples ? <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>Hoje · {categoriasDoTipo.find(c=>c.id===categoriaId)?.nome ?? "Sem categoria"}</span>
+            <button type="button" className={classes.botaoSecundario} onClick={()=>simplificar(false)}>Categoria, cartão e data</button>
+          </div> : <>
           <div className="flex flex-wrap gap-2">
             {categoriasDoTipo.slice(0, QUANTIDADE_DE_CATEGORIAS_RAPIDAS).map((categoria) => (
               <button
@@ -355,6 +366,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
               />
             )}
           </div>
+          </>}
           <label className={classes.rotuloDeCampo}>
             {repeteTodoMes && !noCartao ? textos.folha.nomeDaContaFixa : textos.folha.descricaoOpcional}
             <input
@@ -385,7 +397,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
           {!noCartao && !soCartao && (
             <>
               <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
-              <label className="flex items-center gap-3">
+              {!simples && <label className="flex items-center gap-3">
                 <input
                   type="checkbox"
                   disabled={fixoObrigatorio || !pode(familia,"fixos")} checked={repeteTodoMes}
@@ -395,23 +407,24 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
                   }}
                 />
                 {repeteTodoMes ? textos.folha.repeteTodoDia(diaDoVencimento) : textos.folha.repeteTodoMes}
-              </label>
+              </label>}
               {repeteTodoMes ? (
                 <label className="flex items-center gap-3">
                   <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
                   {textos.folha.valorMudaTodoMes}
                 </label>
               ) : (
-                <label className="flex items-center gap-3">
+                <label className="flex min-h-11 items-center gap-3">
                   <input type="checkbox" disabled={!pode(familia,"pagar")} checked={jaPago} onChange={(evento) => {setJaPago(evento.target.checked); definirRecebimento(vencimento && vencimento<=hoje?vencimento:hoje)}} />
                   {tipo === "entrada" ? textos.folha.jaRecebi : textos.folha.jaPaguei}
                 </label>
               )}
               {!repeteTodoMes && !pode(familia,"pagar") && <p className={classes.ajudaDoCampo}>Outro membro com permissão poderá confirmar o pagamento ou recebimento.</p>}
-              {jaPago && !repeteTodoMes && <DataDaBaixa entrada={tipo==="entrada"} data={recebidoEm} mudar={definirRecebimento}/>}
+              {!simples && jaPago && !repeteTodoMes && <DataDaBaixa entrada={tipo==="entrada"} data={recebidoEm} mudar={definirRecebimento}/>}
             </>
           )}
         </fieldset>
+        {protegido && <p role="alert">Mostre os valores no Início antes de repetir.</p>}
         {erro && (
           <p role="alert" className={classes.alertaDeErro}>
             {erro}
@@ -420,7 +433,7 @@ export function FolhaDeLancar({ aoFechar,renda }: { renda?:"13º salário"|"PPR"
         {faltaNomeDoFixo && <p role="status" className={classes.textoSuave}>Dê um nome ao lançamento mensal.</p>}
         {soCartao && cartoes.data?.length===0 && <p role="status">Peça ao dono da família para cadastrar um cartão.</p>}
         {!autorizado && !soCartao && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
-        <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={`${classes.botaoPrimario} h-14 text-base`}>
+        <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={classes.botaoPrimario+" min-h-14 text-base "+(simples?"sticky bottom-0":"")}>
           <Icone nome="confirmar" />
           {rotuloDoSalvar}
         </button>

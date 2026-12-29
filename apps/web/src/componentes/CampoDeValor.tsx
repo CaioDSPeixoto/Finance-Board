@@ -5,11 +5,13 @@ import { useTextos } from "../textos";
 import { formatarCentavosSemSimbolo } from "../utilidades/dinheiro";
 
 export function CampoDeValor({
+  aoEditar,
   rotulo,
   centavos,
   aoMudar,
   tamanho,
 }: {
+  aoEditar?: (preenchido: boolean) => void;
   rotulo?: string;
   centavos: number;
   aoMudar: (centavos: number) => void;
@@ -37,6 +39,7 @@ export function CampoDeValor({
         if (total > 10_000_000_000) return;
         escrever(valor);
         aoMudar(total);
+        aoEditar?.(/\d/.test(valor));
       }}
       className={`${classesDoTamanho} ${ocultos ? "campo-protegido" : ""}`}
     />

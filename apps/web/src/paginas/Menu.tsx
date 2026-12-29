@@ -1,3 +1,8 @@
+import { useLocation } from "react-router";
+import { useLancamentos, useFaturasDoMes, useFatura, useCategorias } from "../api/financeiro";
+import { obterHojeNoFuso } from "../utilidades/datas";
+import { ValorProtegido } from "../componentes/ValorProtegido";
+import { formatarCentavos } from "../utilidades/dinheiro";
 import { versao, marcador } from "../versao";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { ferramentas } from "../textos/ferramentas";
@@ -26,6 +31,7 @@ export function Menu() {
   const usuario = useUsuarioAtual();
   const sair = useSair();
   const [busca, pesquisar] = useState("");
+  const focar = useLocation().search === "?buscar=1";
   const filtro = normalizar(busca);
   const palavras = filtro.split(/\s+/);
   const combina = (valor: string) => {
@@ -41,6 +47,10 @@ export function Menu() {
     { para:"/metas", icone:"meta", titulo:textos.metas.titulo, descricao:"Acompanhe quanto falta para alcançar um objetivo.", termos:"guardar poupar reserva aporte" },
     { para:"/financas", icone:"grafico", titulo:"Saúde financeira", descricao:"Explore orçamentos, relatórios e simulações." },
   ];
+  function usos(i:Item){
+    try {return Number(localStorage.getItem("usos:"+usuario.data?.uid+":"+familia.id+":"+i.para))} catch {return 0}
+  }
+  const frequentes=[...rotina,...estrategia].filter(i=>usos(i)>=2).sort((a,b)=>usos(b)-usos(a)).slice(0,2);
   const extras: Item[] = [
     { para:"/conquistas", icone:"trofeu", titulo:"Conquistas da Caju", descricao:"Veja as missões e os selos da família." },
   ];
@@ -76,19 +86,21 @@ export function Menu() {
       <h1 className={classes.tituloDaPagina}>{textos.menu.titulo}</h1>
       <div className="flex items-center gap-2">
         <input type="search" autoComplete="off" className={classes.campo+" min-w-0"} aria-label="Buscar no menu"
-          placeholder="Buscar função ou tarefa" value={busca} onChange={e=>pesquisar(e.target.value)} />
-        {busca && <button className={classes.linkDeAcao} onClick={()=>pesquisar("")}>Limpar</button>}
+          autoFocus={focar} placeholder="Função ou movimentação" value={busca} onChange={e=>pesquisar(e.target.value)} />
+        {busca && <button className={classes.linkDeAcao+" min-h-11 shrink-0 whitespace-nowrap"} onClick={()=>pesquisar("")}>Limpar</button>}
       </div>
     </header>
     {guia && <div className="grid items-start gap-2 sm:grid-cols-2"><PrimeirosPassos /><GuiaDaCaju /></div>}
     {filtro ? <>
       <p role="status" className={classes.textoSuave}>{resultados.length || admin || guia || lancar || exibirSaida
-        ? "Resultados da busca" : "Nada encontrado. Tente buscar por saldo, cartão ou metas."}</p>
+        ? "Resultados da busca" : "Nenhum atalho com esse nome."}</p>
       {lancar && <button className={classes.botaoPrimario} onClick={()=>abrirLancamento(renda)}>
         <Icone nome="mais" />{renda?"Registrar "+renda:textos.navegacao.novoLancamento}
       </button>}
       {resultados.length>0 && <Lista itens={resultados} />}
+      {filtro.length>=2 && <BuscaDeMovimentos key={familia.id} termo={filtro}/>}
     </> : <>
+      {frequentes.length>0 && <nav aria-label="Mais usados" className="flex flex-wrap items-center gap-2">Mais usados {frequentes.map(i=><Link key={i.para} className={classes.botaoSecundario} to={i.para}>{i.titulo}</Link>)}</nav>}
       <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
       <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
       <Grupo titulo="Extras opcionais" itens={extras} />
@@ -219,4 +231,50 @@ function AjudaParaIA() {
       </details>
     </section>
   );
+}
+
+function BuscaDeMovimentos({termo}:{termo:string}){
+  const {familia} = useFamiliaAtual();
+  const [mes,selecionar] = useState(obterHojeNoFuso({fuso:familia.fuso}).slice(0,7));
+  const [compras, incluir] = useState(false);
+  return <section className={classes.cartao}>
+    <label className={classes.rotuloDeCampo}>Movimentações do mês
+      <input className={classes.campo} type="month" value={mes} onChange={e=>{selecionar(e.target.value);incluir(false)}}/>
+    </label>
+    {/^\d{4}-(0[1-9]|1[0-2])$/.test(mes) && <Resultados mes={mes} termo={termo} compras={compras} incluir={()=>incluir(true)}/>}
+  </section>;
+}
+
+function Resultados({mes,termo,compras,incluir}:{mes:string;termo:string;compras:boolean;incluir:()=>void}){
+  const {familia} = useFamiliaAtual();
+  const args = {familiaId:familia.id,mes};
+  const lista = useLancamentos(args);
+  const faturas = useFaturasDoMes(args);
+  const categorias = useCategorias(args);
+  const nomes = new Map(categorias.data?.map(c=>[c.id,c.nome]));
+  if(lista.isError || faturas.isError || categorias.isError) return <p role="alert">Falha ao consultar o mês. Tente novamente.</p>;
+  if(!lista.data || !faturas.data || !categorias.data) return <p role="status">Buscando…</p>;
+  const itens = lista.data.filter(i=>normalizar([i.titulo,i.observacao,nomes.get(i.categoriaId??"")].join(" ")).includes(termo));
+  const contas = faturas.data.filter(f=>normalizar("fatura "+f.cartaoNome).includes(termo));
+  return <div className="mt-3 grid gap-2">
+    <p role="status">{itens.length} {itens.length===1?"lançamento":"lançamentos"}{contas.length>0 && " · "+contas.length+(contas.length===1?" fatura":" faturas")}</p>
+    {itens.slice(0,5).map(i=><Link className={classes.linhaClicavel} key={i.id} state={{busca:termo,familiaId:familia.id}} to={"/lancamentos?mes="+mes}>
+      {i.titulo || nomes.get(i.categoriaId??"") || "Lançamento"} · {i.vencimento.slice(8)}/{mes.slice(5)} · <ValorProtegido>{formatarCentavos(i.valorCentavos)}</ValorProtegido>
+    </Link>)}
+    {itens.length>5 && <Link className={classes.linkDeAcao} state={{busca:termo,familiaId:familia.id}} to={"/lancamentos?mes="+mes}>Ver todos os lançamentos encontrados</Link>}
+    {contas.map(f=><Link key={f.id} className={classes.linhaClicavel} to={"/cartoes/"+f.cartaoId+"?mes="+f.mes}>Fatura · {f.cartaoNome}</Link>)}
+    {!compras && faturas.data.length>0 && <button className={classes.botaoSecundario} onClick={incluir}>Buscar compras das faturas do mês</button>}
+    {compras && faturas.data.map(f=><Compras key={f.id} cartaoId={f.cartaoId} nome={f.cartaoNome} termo={termo} mes={f.mes}/>)}
+  </div>;
+}
+
+function Compras({cartaoId,nome,termo,mes}:{cartaoId:string;nome:string;termo:string;mes:string}){
+  const {familia}=useFamiliaAtual();
+  const fatura=useFatura({familiaId:familia.id,cartaoId,mes});
+  if(fatura.isError) return <p role="alert">Falha ao consultar {nome}.</p>;
+  if(!fatura.data) return <p role="status">Buscando em {nome}…</p>;
+  const itens=fatura.data.itens.filter(i=>normalizar(i.titulo??"").includes(termo));
+  return <Link className={classes.linhaClicavel} to={"/cartoes/"+cartaoId+"?mes="+mes}>
+    {nome} · {itens.length} {itens.length===1?"resultado":"resultados"} {itens.length>0 && " · "}{itens.slice(0,3).map(i=>i.titulo).join(", ")}
+  </Link>;
 }

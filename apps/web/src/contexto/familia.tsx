@@ -1,10 +1,11 @@
 import { createContext, useContext } from "react";
-import type { Familia } from "../api/financeiro";
+import type { Familia, Lancamento } from "../api/financeiro";
 
 export type Aviso = { reacao?: "recibo" | "selo" | "muda"; texto: string; comValor?: boolean; aoDesfazer?: () => Promise<void> };
 
 type ContextoDaFamilia = {
   familia: Familia;
+  abrirRapido: (modelo?: Lancamento) => void;
   abrirLancamento: (renda?:"13º salário"|"PPR") => void;
   mostrarAviso: (aviso: Aviso) => void;
   escolherFamilia: (familiaId: string, destino?: "/comecar") => void;

@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## v1.7.0 · 2026-12-28 — Confira seu saldo e registre o dia a dia
+
+### Novidades
+
+- Em Contas, abra o extrato e toque em “O saldo está diferente?” para entender a diferença antes de corrigir o valor.
+- No Início, use Lançar rápido ou repita um favorito. Revise o valor e a conta antes de salvar.
+- Busque funções e movimentações pelo Menu. Você também pode consultar as compras das faturas do mês.
+
+### Melhorias
+
+- Lançamentos lembra o tipo e a situação neste navegador. Filtre vencimentos de hoje e atrasos do mês selecionado.
+- O Menu destaca os atalhos mais usados por você.
+
+### Correções
+
+- Uma referência OFX sem lote de importação agora é recusada para evitar compras manuais acidentais.
+
 ## v1.5.0 · 2026-12-28 — Mais clareza para começar e pagar contas
 
 ### Novidades

@@ -1,3 +1,4 @@
+import { Repetir } from "./Atalhos";
 import { DataDaBaixa } from "./DataDaBaixa";
 import { SeletorDeConta } from "./SeletorDeConta";
 import { useValoresOcultos } from "../api/usuario";
@@ -31,7 +32,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
   const excluir = useExcluirLancamento({ familiaId: familia.id });
   const [aberta, setAberta] = useState(false);
   const chaveDoPagamento = useRef(crypto.randomUUID());
-  const podeEscrever = pode(familia, "pagar", "editar", "estornar", "editarMetas");
+  const podeEscrever = pode(familia, "lancar", "pagar", "editar", "estornar", "editarMetas");
   const [confirmandoValor, setConfirmandoValor] = useState(false);
   const [valorReal, setValorReal] = useState(lancamento.valorCentavos);
   const hoje = obterHojeNoFuso({ fuso: familia.fuso });
@@ -121,6 +122,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       </button>
       {aberta && podeEscrever && (
         <div className={`flex flex-wrap items-center gap-2 ${classes.painelInterno}`}>
+          {!confirmandoValor && !ehMeta && !lancamento.noCreditoCentavos && pode(familia,"lancar") && <Repetir item={lancamento}/>}
           {!confirmandoValor && !ehMeta && !lancamento.noCreditoCentavos && <AcoesDoLancamento key={lancamento.id + "-" + lancamento.pagoCentavos} item={lancamento} categorias={categorias} fechar={() => setAberta(false)} />}
           {lancamento.noCreditoCentavos > 0 && <span className={classes.textoSuave}>{textos.operacoes.pagoCredito}</span>}
           {pode(familia,"pagar") && !lancamento.quitado && confirmandoValor && lancamento.valorEstimado && (
