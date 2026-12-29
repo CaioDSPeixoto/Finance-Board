@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['android/**', 'VERSION', 'apps/web/public/.well-known/assetlinks.json']
+    paths: ['.github/workflows/android.yml', 'downloads/Caju-*.apk*', 'android/**', 'VERSION', 'apps/web/public/.well-known/assetlinks.json']
 permissions:
   contents: read
 jobs:
