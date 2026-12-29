@@ -1,9 +1,12 @@
 name: APK Android
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/android.yml', 'downloads/Caju-*.apk*', 'android/**', 'VERSION', 'apps/web/public/.well-known/assetlinks.json']
+  workflow_call:
+    secrets:
+      CAJU_STORE_BASE64:
+        required: true
+      CAJU_PASSWORD:
+        required: true
 permissions:
   contents: read
 jobs:
@@ -12,6 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,26 +37,26 @@ jobs:
           apk="Caju-$(cat VERSION).apk"
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           if [ -z "$STORE" ] || [ -z "$CAJU_PASSWORD" ]; then
-            if [ ! -f "downloads/$apk" ]; then
-              echo "::warning::Configure CAJU_STORE_BASE64 e CAJU_PASSWORD para gerar o APK assinado."
-              exit 0
-            fi
-            echo "Validando o APK já assinado no repositório."
-            (cd downloads && sha256sum -c "$apk.sha256")
-            cp "downloads/$apk" "$apk"
-          else
-            umask 077
-            trap 'rm -f "$RUNNER_TEMP/caju.p12"' EXIT
-            printf '%s' "$STORE" | base64 -d > "$RUNNER_TEMP/caju.p12"
-            "$signer" sign --ks "$RUNNER_TEMP/caju.p12" --ks-key-alias caju --ks-pass env:CAJU_PASSWORD --out "$apk" android/build/outputs/apk/release/*-unsigned.apk
+            echo "::error::Configure CAJU_STORE_BASE64 e CAJU_PASSWORD para assinar o APK."
+            exit 1
           fi
+          umask 077
+          trap 'rm -f "$RUNNER_TEMP/caju.p12"' EXIT
+          printf '%s' "$STORE" | base64 -d > "$RUNNER_TEMP/caju.p12"
+          "$signer" sign --ks "$RUNNER_TEMP/caju.p12" --ks-key-alias caju --ks-pass env:CAJU_PASSWORD --out "$apk" android/build/outputs/apk/release/*-unsigned.apk
           "$signer" verify --print-certs "$apk" > "$RUNNER_TEMP/cert.txt"
           expected=$(jq -r '.[0].target.sha256_cert_fingerprints[0]' apps/web/public/.well-known/assetlinks.json | tr -d ':' | tr A-F a-f)
           grep -F "SHA-256 digest: $expected" "$RUNNER_TEMP/cert.txt"
+          package=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | sed -n '1p')
+          [[ "$package" == "package: name='br.com.financeboard.caju' "* ]]
+          [[ "$package" == *"versionName='$(cat VERSION)'"* ]]
+          sha256sum "$apk" > "$apk.sha256"
           echo "SIGNED_APK=$apk" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: env.SIGNED_APK != ''
         with:
           name: Caju-Android
-          path: ${{ env.SIGNED_APK }}
+          overwrite: true
+          path: |
+            ${{ env.SIGNED_APK }}
+            ${{ env.SIGNED_APK }}.sha256
           if-no-files-found: error

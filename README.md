@@ -201,4 +201,4 @@ Consulte o [histórico](CHANGELOG.md) e o [processo de publicação](docs/versio
 - [APK, assinatura e domínio · 1.8.3](docs/android-1.8.3.md)
 - [Instalação e validações mobile · 1.8.4](docs/mobile-1.8.4.md)
 
-[Baixar o APK assinado da versão 1.8.4](https://github.com/CaioDSPeixoto/Finance-Board/releases/download/v1.8.4/Caju-1.8.4.apk) · [SHA-256](downloads/Caju-1.8.4.apk.sha256)
+[Baixar o APK Android da versão mais recente](https://github.com/CaioDSPeixoto/Finance-Board/releases/latest) · Em Assets, escolha o arquivo .apk.

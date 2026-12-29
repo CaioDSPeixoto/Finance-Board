@@ -6,7 +6,7 @@ Projeto TWA com Android Browser Helper. Pacote br.com.financeboard.caju, Android
 
 Use JDK 21, Gradle 8.11.1 e Android SDK com platforms;android-36 e build-tools;35.0.0. Na raiz execute `gradle -p android assembleRelease` e depois `./android/assinar.ps1` no Windows. A saída está em android/build/outputs/apk/release. VERSION determina versionName e o código numérico (major × 1000000 + minor × 1000 + patch). Atualizações precisam do mesmo pacote e certificado.
 
-A chave PKCS12 está fora do Git em %USERPROFILE%\.android\Caju\caju.p12, alias caju. senha.dpapi é vinculada à conta e ao Windows atuais. Faça backup seguro da chave e da senha recuperável em um cofre antes de trocar de computador. Nunca publique esses arquivos. Na automação, configure os secrets CAJU_STORE_BASE64 (PKCS12 em base64) e CAJU_PASSWORD no GitHub. O workflow android.yml compila na main e assina novas compilações com esses segredos. Sem eles, verifica o APK já assinado em downloads da mesma versão, se disponível. Não envia à Play Store.
+A chave PKCS12 está fora do Git em %USERPROFILE%\.android\Caju\caju.p12, alias caju. senha.dpapi é vinculada à conta e ao Windows atuais. Faça backup seguro da chave e da senha recuperável em um cofre antes de trocar de computador. Nunca publique esses arquivos. Na automação, configure os secrets CAJU_STORE_BASE64 (PKCS12 em base64) e CAJU_PASSWORD no GitHub. O workflow android.yml compila na main e assina novas compilações com esses segredos. Sem eles, a execução falha antes da publicação. O workflow de release baixa o APK e o SHA-256 da própria execução. A pasta downloads permanece como histórico da 1.8.4. Não envia à Play Store.
 
 ## Vínculo do domínio
 

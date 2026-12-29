@@ -2,14 +2,28 @@ name: Publicar versão
 on:
   push:
     branches: [main]
-    paths: [VERSION]
+    paths:
+      - VERSION
+      - android/**
+      - apps/web/public/.well-known/assetlinks.json
+      - .github/workflows/android.yml
+      - .github/workflows/release.yml
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  android:
+    uses: ./.github/workflows/android.yml
+    secrets:
+      CAJU_STORE_BASE64: ${{ secrets.CAJU_STORE_BASE64 }}
+      CAJU_PASSWORD: ${{ secrets.CAJU_PASSWORD }}
+
   publicar:
+    needs: android
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,24 +34,43 @@ jobs:
           node-version: 24
       - name: Validar histórico e gerar notas
         run: node scripts/versao.mjs --check --notes > "$RUNNER_TEMP/notas.md"
-      - name: Publicar tag e release no commit recebido
+      - uses: actions/download-artifact@v4
+        with:
+          name: Caju-Android
+          path: anexos
+      - name: Conferir APK e detectar mudança de versão
+        id: conferir
+        env:
+          ANTES: ${{ github.event.before }}
+        run: |
+          apk="Caju-$(cat VERSION).apk"
+          (cd anexos && test -s "$apk" && sha256sum -c "$apk.sha256")
+          anterior=$(git show "$ANTES:VERSION")
+          if [[ "$anterior" != "$(cat VERSION)" ]]; then
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Versão mantida. Apenas o artefato foi validado."
+          fi
+      - name: Publicar tag e release com APK assinado
+        if: steps.conferir.outputs.publicar == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           tag="v$(cat VERSION)"
           apk="Caju-$(cat VERSION).apk"
-          anexos=()
-          if [[ -f "downloads/$apk" ]]; then
-            (cd downloads && sha256sum -c "$apk.sha256")
-            anexos=("downloads/$apk" "downloads/$apk.sha256")
-            echo >> "$RUNNER_TEMP/notas.md"
-            echo "Para instalar no Android, baixe $apk nos anexos. A interface acompanha as atualizações do site. Use um navegador atualizado e configure os avisos pelo aplicativo." >> "$RUNNER_TEMP/notas.md"
-          fi
+          printf '\nPara instalar no Android, baixe %s nos anexos. Use um navegador atualizado e configure os avisos pelo aplicativo.\n' "$apk" >> "$RUNNER_TEMP/notas.md"
           if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
             test "$(git rev-list -n 1 "$tag")" = "$GITHUB_SHA"
-            if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notas.md" "${anexos[@]}"
-          for arquivo in "${anexos[@]}"; do
-            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$(basename "$arquivo")"
-          done
+          if gh release view "$tag" --json isDraft > "$RUNNER_TEMP/release.json" 2>/dev/null; then
+            # Nunca substituir um APK público ou publicar um rascunho manual.
+            test "$(jq -r .isDraft "$RUNNER_TEMP/release.json")" = false
+            test "$(git rev-list -n 1 "refs/tags/$tag")" = "$GITHUB_SHA"
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" \
+              --notes-file "$RUNNER_TEMP/notas.md" "anexos/$apk" "anexos/$apk.sha256"
+          fi
+          gh release download "$tag" --pattern "$apk" --pattern "$apk.sha256" --dir "$RUNNER_TEMP/publicado"
+          (cd "$RUNNER_TEMP/publicado" && sha256sum -c "$apk.sha256")
+          cmp "anexos/$apk" "$RUNNER_TEMP/publicado/$apk"

@@ -20,7 +20,7 @@ git diff --check
 ```
 
 5. Confira no celular e desktop com emuladores locais. Verifique o aviso no Início, dispensa, indicação no Menu, leitura, histórico e ação. Para validar atualização, sirva dois builds consecutivos na mesma origem local e confirme que cancelar preserva o formulário aberto.
-6. Inclua VERSION, CHANGELOG.md, pacotes, locks, versão da API, contrato e tipos no commit junto com as mudanças. Só envie quando solicitado. Um push para main com alteração de VERSION aciona o workflow release.yml. Ele confere os arquivos e cria a tag vX.Y.Z e a release no commit recebido. Requer GitHub Actions com permissão de escrita em contents. Confira Actions e a implantação separadamente. Em falha transitória reexecute o job. Nunca mova uma tag publicada. Um push sem mudança de VERSION não dispara o fluxo.
+6. Inclua VERSION, CHANGELOG.md, pacotes, locks, versão da API, contrato e tipos no commit junto com as mudanças. Só envie quando solicitado. Um push para main com alteração de VERSION aciona o workflow release.yml. Ele confere os arquivos e cria a tag vX.Y.Z e a release no commit recebido. Requer GitHub Actions com permissão de escrita em contents. Confira Actions e a implantação separadamente. Em falha transitória reexecute o job. Nunca mova uma tag publicada. Alterações isoladas no projeto Android, nos workflows ou na associação do domínio validam a compilação sem publicar uma versão.
 
 ## Decisões da v1.0.0
 
@@ -31,3 +31,9 @@ O aviso ocupa espaço no Início sem cobrir o saldo. A dispensa e a leitura são
 A Caju com megafone identifica anúncios de versão. Preserve o broto, o lenço verde e a silhueta do original transparente em [caju-novidades-v1.png](caju/originais/caju-novidades-v1.png). A interface usa a cópia de 320 px em apps/web/public/caju-novidades.png pela expressão novidades.
 
 O PWA verifica atualizações ao registrar o service worker e a cada hora com a aba visível e online. Com atualização pendente, Início, Menu e Novidades oferecem atualização manual. Apenas a aba que confirmou pede recarga. Salve rascunhos antes de confirmar.
+
+## APK nas releases
+
+O workflow release.yml chama android.yml no mesmo commit. Com CAJU_STORE_BASE64 e CAJU_PASSWORD, gera e valida o certificado, o pacote e a versão. O artefato Caju-Android contém Caju-X.Y.Z.apk e o arquivo .sha256. Não é preciso enviar binários ao Git. A execução manual de APK Android apenas gera o artefato.
+
+Quando VERSION muda na main, o job publicar confere o checksum e publica os dois anexos com as notas da versão. Depois baixa os anexos e compara os bytes com o APK gerado. Uma reexecução não substitui anexos publicados nem move tags. Em caso de rascunho ou divergência, confira a release e o commit antes de tentar novamente.
