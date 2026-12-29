@@ -36,7 +36,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const modoCaju = useFrequenciaDaCaju();
   const privado = useValoresOcultos();
   const clienteDeConsultas = useQueryClient();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
   const mostrarLancamento = ["/", "/lancamentos", "/planejamento"].includes(pathname)
     && pode(familia, "lancar", "comprar", "fixos");
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
@@ -156,6 +156,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             {["/", "/menu", "/novidades"].includes(pathname) && !folhaAberta && <Atualizacao />}
             {pathname === "/" && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} />}
             {pathname !== "/novidades" && pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
+            {state?.resumoInicial && <Link className={classes.botaoSecundario} to="/comecar">← Voltar ao resumo</Link>}
             <Outlet />
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { useFamiliaAtual } from "../contexto/familia";
 import { datasDaFatura,mesDoFechamento } from "../utilidades/cicloFatura";
 import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
 import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
@@ -8,7 +9,7 @@ import { ehPagamento, conciliarFatura, compraImportada } from "../utilidades/con
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
-import { useCartoes, useFatura } from "../api/financeiro";
+import { pode, useCartoes, useFatura } from "../api/financeiro";
 import { chamarApi } from "../api/cliente";
 import { classes } from "../tema/classes";
 import { formatarCentavos as moeda } from "../utilidades/dinheiro";
@@ -16,18 +17,14 @@ import type { Movimento } from "../utilidades/importarExtrato";
 
 type Linha = Movimento & {chave:string};
 type Props = {
+  cartaoId:string;
   arquivo:string; linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
   ocupado:boolean; bloquear:(valor:boolean)=>void;
 };
 
 export function ImportarFatura(props:Props) {
   const cartoes = useCartoes({familiaId:props.familiaId});
-  const [manual, escolher] = useState<string>();
-  const normalizar=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
-  const arquivo=normalizar(props.arquivo);
-  const candidatos=cartoes.data?.filter(c=>[c.nome,c.emissor].some(n=>n && normalizar(n).length>=3 && arquivo.includes(normalizar(n))));
-  const sugestao=cartoes.data?.length===1?cartoes.data[0]:candidatos?.length===1?candidatos[0]:undefined;
-  const id=manual??sugestao?.id??"";
+  const id=props.cartaoId;
   const [vencimento, definir] = useState("");
   const [sinal, mudar] = useState(props.ofx ? "-" : "");
   const [iniciado, fixar] = useState(false);
@@ -39,13 +36,6 @@ export function ImportarFatura(props:Props) {
   const amostra=sinal?[...exemplos.filter(l=>(l.valor<0)===(sinal==="-")).slice(0,2),...exemplos.filter(l=>(l.valor<0)!==(sinal==="-")).slice(0,1)]:exemplos.slice(0,3);
   return <>
     <fieldset disabled={props.ocupado || iniciado} className={classes.cartao+" grid min-w-0 gap-3"}>
-      {manual===undefined && sugestao && <p className={classes.ajudaDoCampo}>Cartão sugerido. Confira antes de importar.</p>}
-      <label>Cartão<select className={classes.selecao+" w-full"} value={id} onChange={e=>{escolher(e.target.value);definir("")}}>
-        <option value="">Escolha o cartão</option>
-        {cartoes.data?.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
-      </select></label>
-      {cartoes.error && <button onClick={()=>void cartoes.refetch()}>Tentar carregar cartões novamente</button>}
-      {cartoes.data?.length===0 && <Link to="/cartoes">Ver cartões</Link>}
       {cartao && dataArquivo && sugerido && !mes && datasDaFatura(sugerido,cartao).vencimento===dataArquivo &&
         <button type="button" className={classes.botaoSecundario} onClick={()=>definir(dataArquivo.slice(0,7))}>Usar sugestão · {datasDaFatura(sugerido,cartao).rotulo}</button>}
       <label>Mês do vencimento<input type="month" className={classes.campo+" min-w-0"} value={vencimento}
@@ -59,13 +49,15 @@ export function ImportarFatura(props:Props) {
       <p className={classes.ajudaDoCampo}>Use uma fatura por arquivo. Cada linha selecionada entra uma vez nesse fechamento. Para parcelas identificadas, confira se deseja incluir também os próximos meses.</p>
     </fieldset>
     {cartao && /^\d{4}-(0[1-9]|1[012])$/.test(mes) && sinal &&
-      <Conferir key={id+mes+sinal} {...props} id={id} mes={mes} nome={cartao.nome} negativo={sinal==="-"} iniciar={()=>fixar(true)}/>}
+      <Conferir key={id+mes+sinal} {...props} id={id} mes={mes} anterior={cartao.limiteJaUsadoCentavos} nome={cartao.nome} negativo={sinal==="-"} iniciar={()=>fixar(true)}/>}
   </>;
 }
 
-function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
-  id:string;mes:string;nome:string;negativo:boolean;iniciar:()=>void;
+function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
+  anterior:number;id:string;mes:string;nome:string;negativo:boolean;iniciar:()=>void;
 }) {
+  const {familia}=useFamiliaAtual();
+  const [origem,escolher]=useState("");
   const consulta = useFatura({familiaId,cartaoId:id,mes});
   const cache = useQueryClient();
   const [projetadas,projetar] = useState<string[]>([]);
@@ -94,7 +86,9 @@ function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,o
   }
   const futuras = [...previsao.values()].reduce((a,b)=>a+b,0);
   const excedeu = lote.length>100 || lote.reduce((s,r)=>s+1+(projetadas.includes(r.m.chave)?r.parcela?.futuras??0:0),0)>180;
-  const liberado = !excedeu && aceite && !fechado && !ocupado && !consulta.isFetching && lote.length>0;
+  const vincular=anterior>0 && origem==="anterior";
+  const origemOk=!anterior || origem==="novo" || (vincular && total+futuras<=anterior && pode(familia,"editarCartoes"));
+  const liberado = origemOk && !excedeu && aceite && !fechado && !ocupado && !consulta.isFetching && lote.length>0;
   async function salvar() {
     if (!liberado) return;
     iniciar();
@@ -107,14 +101,14 @@ function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,o
       for (const {m,valor} of lote) {
         if (!ativo.current) break;
         await chamarApi({caminho:"/api/familias/"+familiaId+"/cartoes/"+id+"/compras",metodo:"POST",
-          chaveDeIdempotencia:m.chave,corpo:{lote:grupo,referenciaOfx:m.referencia,...compraImportada(m,mes,esperado,projetadas.includes(m.chave)),categoriaId:categorias.categoria(m)}});
+          chaveDeIdempotencia:m.chave,corpo:{lote:grupo,referenciaOfx:m.referencia,...compraImportada(m,mes,esperado,projetadas.includes(m.chave)),...(vincular?{primeiroFechamento:undefined,saldoAnteriorMes:mes}:{}),categoriaId:categorias.categoria(m)}});
         await categorias.salvar(m);
         esperado += valor;
         registrar(v=>[...v,m.chave]);
       }
     } catch(e) { avisar("Importação interrompida. Confira a fatura antes de continuar. "+(e as Error).message); }
     finally {
-      marcar([]);
+      marcar([]); escolher("");
       try { await cache.invalidateQueries({queryKey:["familia",familiaId]}); }
       finally { bloquear(false); }
     }
@@ -156,10 +150,20 @@ function Conferir({arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,o
         <summary className="font-semibold cursor-pointer">Parcelas futuras · {moeda(futuras)}</summary>
         <p className={classes.ajudaDoCampo}>Estimativa por fechamento, com parcelas iguais. Confira arredondamentos e compras já cadastradas antes de gravar.</p>
         {[...previsao].sort(([a],[b])=>a.localeCompare(b)).map(([ciclo,v])=><p key={ciclo} className="flex justify-between text-sm">{ciclo.split("-").reverse().join("/")}<b>{moeda(v)}</b></p>)}
-        <p>Compras que ocuparão limite · {moeda(total+futuras)}</p>
       </details>}
+      {lote.length>0 && <>
+        {anterior>0 && <label>As compras selecionadas já fazem parte dos {moeda(anterior)} usados no cadastro?
+          <select className={classes.selecao+" w-full"} value={origem} onChange={e=>{escolher(e.target.value);aceitar(false)}}>
+            <option value="">Escolha a origem</option>
+            <option value="anterior" disabled={!pode(familia,"editarCartoes")}>Sim, manter limite livre</option>
+            <option value="novo">Não, reduzir limite livre</option>
+          </select>
+        </label>}
+        {vincular && total+futuras>anterior && <p role="alert">Selecione apenas os itens que cabem no valor já usado, incluindo parcelas futuras.</p>}
+        <p>Redução do limite livre · {moeda(vincular?0:total+futuras)}</p>
+      </>}
       {lote.length>0 && categorias.preferencia}
-      <strong>{lote.length} compras · {moeda(total)}</strong>
+      <strong>{lote.length} {lote.length===1?"compra":"compras"} · {moeda(total)}</strong>
       <p>Em aberto após importar · {moeda(fatura.abertoCentavos+total)}</p>
       <p className={classes.ajudaDoCampo}>Pagamentos e créditos ficam fora das compras. Confira os pagamentos separadamente abaixo.</p>
       <label className="text-sm"><input type="checkbox" checked={aceite} disabled={!lote.length} onChange={e=>aceitar(e.target.checked)}/> Conferi a fatura e não contei estas compras antes.</label>

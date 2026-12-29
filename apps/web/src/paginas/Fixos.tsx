@@ -195,7 +195,7 @@ function ItemDeFixo({ fixo, categorias }: { fixo: Fixo; categorias: Categoria[] 
                 type="number"
                 min={1}
                 max={31}
-                value={dia}
+                value={dia || ""}
                 onChange={(evento) => setDia(Number(evento.target.value))}
                 className={`${classes.campoCompacto} w-16`}
               />
@@ -285,13 +285,15 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
   const [categoriaId, setCategoriaId] = useState("");
   const {contaId,setContaId,lembrar,pronta}=useContaPreferida(familia.id,contas.data);
   const [dia, setDia] = useState(10);
-  const [rendaIncluida, setRendaIncluida] = useState(false);
-  const [primeiroMes, setPrimeiroMes] = useState(mesAtual);
+  const [resposta, responder] = useState("");
+  const futuro = (familia.inicioAcompanhamento?.slice(0,7) ?? "") > mesAtual;
+  const [primeiroMes, setPrimeiroMes] = useState(futuro ? familia.inicioAcompanhamento!.slice(0,7) : mesAtual);
+  const faltaResposta=!!tipoInicial && primeiroMes===mesAtual && !resposta;
   const categoriasDoTipo = (categorias.data ?? []).filter((categoria) => categoria.tipo === tipo && !categoria.sistema);
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    if(!pronta) return;
+    if(!pronta || faltaResposta) return;
     const dados = {
       tipo,
       titulo: titulo.trim(),
@@ -315,7 +317,7 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
             key={opcao}
             type="button"
             onClick={() => {
-              if (tipo !== opcao && rendaIncluida) {setRendaIncluida(false); setPrimeiroMes(mesAtual)}
+              if (tipo !== opcao) responder("");
               setTipo(opcao);
               setCategoriaId("");
             }}
@@ -326,8 +328,15 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
           </button>
         ))}
       </div>}
+      {tipoInicial && <div className="flex flex-wrap gap-2">
+        {(tipo==="entrada"?["Salário","Benefícios","Aposentadoria"]:["Aluguel","Energia","Água","Internet","Celular","Financiamento"]).map(nome=>
+          <button type="button" key={nome} className={classes.botaoSecundario} aria-pressed={titulo===nome} onClick={()=>{
+            setTitulo(nome);
+            setCategoriaId(categoriasDoTipo.find(c=>c.nome===nome || (tipo==="despesa" && nome!=="Financiamento" && c.nome==="Contas da casa"))?.id ?? "");
+          }}>{nome}</button>)}
+      </div>}
       <label className={classes.rotuloDeCampo}>
-        {textos.fixos.nome}
+        {tipo==="entrada"?"Nome da renda":"Nome da despesa"}
         <input
           value={titulo}
           onChange={(evento) => setTitulo(evento.target.value)}
@@ -343,7 +352,7 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={valorEstimado} onChange={(evento) => setValorEstimado(evento.target.checked)} />
-        {textos.folha.valorMudaTodoMes}
+        {tipo==="entrada"?"O valor varia a cada recebimento":textos.folha.valorMudaTodoMes}
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.fixos.categoria}
@@ -356,20 +365,21 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
           ))}
         </select>
       </label>
-      {tipo==="entrada" && primeiroMes===mesAtual && <AvisoDaCaju>Esse dinheiro já está no saldo? Marque a opção abaixo para começar no próximo mês.</AvisoDaCaju>}
-      {tipo==="entrada" && <label className="flex items-center gap-2">
-        <input type="checkbox" checked={rendaIncluida} onChange={e=>{setRendaIncluida(e.target.checked); setPrimeiroMes(e.target.checked?deslocarMes({mes:mesAtual,deslocamento:1}):mesAtual)}}/>
-        Já incluí a renda deste mês no saldo
-      </label>}
+      {!futuro && (primeiroMes===mesAtual || resposta==="sim") && <fieldset className="grid gap-2 text-sm">
+        <legend className="font-semibold">{tipo==="entrada"?"Já recebeu este mês e incluiu no saldo?":"Já pagou a conta deste mês?"}</legend>
+        <label><input type="radio" name="situacao" checked={resposta==="sim"} onChange={()=>{responder("sim");setPrimeiroMes(deslocarMes({mes:mesAtual,deslocamento:1}))}}/> Sim, começar no próximo mês</label>
+        <label><input type="radio" name="situacao" checked={resposta==="nao"} onChange={()=>{responder("nao");setPrimeiroMes(mesAtual)}}/> Não, incluir este mês</label>
+        {resposta==="nao" && dia>0 && dia<Number(obterHojeNoFuso({fuso:familia.fuso}).slice(-2)) && <AvisoDaCaju>O dia já passou. Este lançamento ficará em atraso.</AvisoDaCaju>}
+      </fieldset>}
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <label className="flex items-center gap-2">
-          {textos.fixos.venceTodoDia}
+          {tipo==="entrada"?"Recebo no dia":textos.fixos.venceTodoDia}
           <input
             type="number"
             required min={1}
             max={31}
-            value={dia}
+            value={dia || ""}
             onChange={(evento) => setDia(Number(evento.target.value))}
             className={`${classes.campoCompacto} w-16`}
           />
@@ -377,22 +387,22 @@ export function FormularioDeFixo({ aoTerminar, aoSalvarComSucesso = aoTerminar, 
         <label className="flex items-center gap-2">
           {textos.fixos.aPartirDe}
           <input
-            type="month" required
+            type="month" min={futuro ? familia.inicioAcompanhamento?.slice(0,7) : undefined} required
             placeholder={textos.fixos.formatoDoMes}
             value={primeiroMes}
-            onChange={(evento) => {setRendaIncluida(false); setPrimeiroMes(evento.target.value)}}
+            onChange={(evento) => {responder(""); setPrimeiroMes(evento.target.value)}}
             className={classes.campoCompacto}
           />
         </label>
       </div>
       {PADRAO_DE_MES.test(primeiroMes) && dia>=1 && dia<=31 && <p role="status" className={classes.ajudaDoCampo}>
-        Primeiro vencimento · {Math.min(dia,new Date(Number(primeiroMes.slice(0,4)),Number(primeiroMes.slice(5)),0).getDate())}/{primeiroMes.slice(5)}/{primeiroMes.slice(0,4)}
+        {tipo==="entrada"?"Primeiro recebimento":"Primeiro vencimento"} · {Math.min(dia,new Date(Number(primeiroMes.slice(0,4)),Number(primeiroMes.slice(5)),0).getDate())}/{primeiroMes.slice(5)}/{primeiroMes.slice(0,4)}
       </p>}
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={!pronta || criar.isPending || !titulo.trim() || valorCentavos <= 0 || dia < 1 || dia > 31 || !PADRAO_DE_MES.test(primeiroMes)}
+          disabled={faltaResposta || !pronta || criar.isPending || !titulo.trim() || valorCentavos <= 0 || dia < 1 || dia > 31 || !PADRAO_DE_MES.test(primeiroMes)}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {criar.isPending ? textos.geral.salvando : tipo === "entrada" ? "Criar renda mensal" : "Criar gasto mensal"}

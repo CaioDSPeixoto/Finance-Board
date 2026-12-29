@@ -81,6 +81,7 @@ export const esquemaListaDeFamilias = z.object({ familias: z.array(esquemaFamili
 export const esquemaDadosDaFamilia = z
   .object({
     nome: esquemaTextoCurto.max(60),
+    proximoMes: z.boolean().optional(),
     fuso: z.string().refine((fuso) => ehFusoValido({ fuso }), "Fuso horário inválido").openapi({ example: "America/Sao_Paulo" }),
   })
   .openapi("DadosDaFamilia");
@@ -390,7 +391,7 @@ export const esquemaDadosDaCompra = z
   })
   .refine(c => !c.referenciaOfx || !!c.lote, {message:"A referência OFX exige um lote de importação.", path:["referenciaOfx"]})
   .refine(c => [c.lancamentoId, c.saldoAnteriorMes, c.primeiroFechamento, c.assinaturaId].filter(Boolean).length <= 1)
-  .refine(c => c.saldoFaturaEsperadoCentavos === undefined || (c.primeiroFechamento ? c.valorCentavos % c.parcelas === 0 : c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes)))
+  .refine(c => c.saldoFaturaEsperadoCentavos === undefined || ((c.primeiroFechamento || (c.lote && c.saldoAnteriorMes)) ? c.valorCentavos % c.parcelas === 0 : c.parcelas === 1 && !c.parcelasPagas && Boolean(c.saldoAnteriorMes)))
   .refine(c => !c.parcelasPagas || Boolean(c.saldoAnteriorMes || c.primeiroFechamento))
   .refine(c => (c.parcelasPagas ?? 0) + c.parcelas <= 120 && (!c.assinaturaId || c.parcelas === 1))
   .refine(compra => Boolean(compra.lancamentoId) === Boolean(compra.abertoEsperadoCentavos))
@@ -491,6 +492,7 @@ export const esquemaDadosDaMeta = z
     nome: esquemaTextoCurto.max(60),
     valorAlvoCentavos: esquemaCentavos,
     prazoMes: esquemaMes.optional(),
+    separarDoSaldo: z.boolean().optional(),
     jaGuardadoCentavos: z.number().int().min(0).max(VALOR_MAXIMO_EM_CENTAVOS).optional(),
     contaOrigemId: esquemaIdentificador.nullish(),
   })

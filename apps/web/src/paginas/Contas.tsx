@@ -1,3 +1,4 @@
+import { useUsuarioAtual } from "../api/usuario";
 import { Movimentos } from "../componentes/Movimentos";
 import { pode, useTransferir } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
@@ -158,19 +159,32 @@ function LinhaDaConta({ conta, contas, podeEscrever }: { conta: Conta; contas: C
 export function FormularioDeConta({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
+  const uid = useUsuarioAtual().data?.uid;
+  const contas = useContas({familiaId:familia.id});
   const criarConta = useCriarConta({ familiaId: familia.id });
   const [nome, setNome] = useState("");
   const [tipo, setTipo] = useState<TipoDeConta>("corrente");
   const [saldoInicialCentavos, setSaldoInicialCentavos] = useState(0);
+  const [saldo, mostrarSaldo] = useState(false);
+  const [negativo, definirNegativo] = useState(false);
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criarConta.mutate({ nome: nome.trim(), tipo, saldoInicialCentavos }, { onSuccess: aoSalvarComSucesso });
+    if (!nome.trim() || criarConta.isPending) return;
+    if (!saldo) return mostrarSaldo(true);
+    criarConta.mutate({ nome: nome.trim(), tipo, saldoInicialCentavos: negativo ? -saldoInicialCentavos : saldoInicialCentavos }, { onSuccess: conta=>{
+      if(uid && contas.data && !contas.data.some(c=>c.id!==conta.id && !c.padrao && c.tipo!=="reserva")){
+        try {localStorage.setItem("conta-escolhida:"+uid+":"+familia.id,conta.id)} catch { /* preferência opcional */ }
+      }
+      aoSalvarComSucesso();
+    }});
   }
 
   return (
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <h2 className="font-semibold">{textos.contas.novaConta}</h2>
+      <p aria-live="polite">{saldo ? "Conta · 2/2 · "+nome : "Conta · 1/2 · Dados da conta"}</p>
+      {!saldo ? <>
       <label className={classes.rotuloDeCampo}>
         {textos.contas.nomeDaConta}
         <input value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required className={classes.campo} />
@@ -187,15 +201,19 @@ export function FormularioDeConta({ aoTerminar, aoSalvarComSucesso = aoTerminar 
           ))}
         </select>
       </label>
+      </> : <>
       <label className={classes.rotuloDeCampo}>
         {textos.contas.saldoAtual}
-        <CampoDeValor centavos={saldoInicialCentavos} aoMudar={setSaldoInicialCentavos} tamanho="normal" />
+        <CampoDeValor rotulo={textos.contas.saldoAtual} centavos={saldoInicialCentavos} aoMudar={setSaldoInicialCentavos} tamanho="normal" />
       </label>
       <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.contas.saldoAtualExplicacao}</p>
+      <label><input type="checkbox" checked={negativo} onChange={e=>definirNegativo(e.target.checked)} /> Meu saldo está negativo</label>
+      </>}
       {criarConta.error && <EstadoDeErro mensagem={criarConta.error.message} />}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
+        {saldo && <button type="button" disabled={criarConta.isPending} className={classes.linkDeAcao} onClick={()=>mostrarSaldo(false)}>Voltar</button>}
         <button type="submit" disabled={criarConta.isPending || !nome.trim()} className={`${classes.botaoPrimario} flex-1`}>
-          {criarConta.isPending ? textos.geral.salvando : textos.contas.adicionarConta}
+          {!saldo ? "Avançar" : criarConta.isPending ? textos.geral.salvando : textos.contas.adicionarConta}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
           {textos.geral.cancelar}

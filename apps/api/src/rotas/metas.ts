@@ -74,6 +74,7 @@ export const rotasDeMetas = new OpenAPIHono<AmbienteDaRequisicao>()
         nome: dados.nome, reservaEmergencia:dados.reservaEmergencia===true,
         valorAlvoCentavos: dados.valorAlvoCentavos,
         prazoMes: dados.prazoMes,
+        ...(dados.separarDoSaldo ? { separarDoSaldo:true } : {}),
         jaGuardadoCentavos: dados.jaGuardadoCentavos ?? 0,
         contaOrigemId: dados.contaOrigemId,
       },

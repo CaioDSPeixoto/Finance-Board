@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.8.4"
+    "version": "1.8.9"
   },
   "components": {
     "securitySchemes": {
@@ -1570,6 +1570,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "proximoMes": {
+            "type": "boolean"
           },
           "fuso": {
             "type": "string",
@@ -3829,6 +3832,9 @@
           "prazoMes": {
             "type": "string",
             "example": "2026-12"
+          },
+          "separarDoSaldo": {
+            "type": "boolean"
           },
           "jaGuardadoCentavos": {
             "type": "integer",

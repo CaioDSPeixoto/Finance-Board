@@ -391,8 +391,8 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     return contexto.json({ familias }, 200);
   })
   .openapi(rotaCriarFamilia, async (contexto) => {
-    const { nome, fuso } = contexto.req.valid("json");
-    return contexto.json(await criarFamilia({ uid: contexto.get("usuario").uid, nome, fuso }), 201);
+    const { nome, fuso, proximoMes } = contexto.req.valid("json");
+    return contexto.json(await criarFamilia({ uid: contexto.get("usuario").uid, nome, fuso, proximoMes }), 201);
   })
   .openapi(rotaObterVersao, async (contexto) => {
     const { familiaId } = contexto.req.valid("param");

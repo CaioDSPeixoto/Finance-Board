@@ -40,7 +40,7 @@ export function Menu() {
   };
   const rotina: Item[] = [
     { para:"/contas", icone:"contas", titulo:textos.contas.titulo, descricao:"Confira saldos, extratos e transferências.", termos:"banco carteira dinheiro ajustar pix" },
-    { para:"/cartoes", icone:"cartoes", titulo:textos.cartoes.titulo, descricao:"Veja compras, parcelas, assinaturas e faturas.", termos:"importar fatura CSV OFX ver cartão crédito pagar registrar lançar fatura aberta próxima limite compra" },
+    { para:"/cartoes", icone:"cartoes", titulo:textos.cartoes.titulo, descricao:"Abra um cartão para importar ou pagar a fatura.", termos:"importar fatura CSV OFX ver cartão crédito pagar registrar lançar fatura aberta próxima limite compra" },
     { para:"/fixos", icone:"fixos", titulo:textos.fixos.titulo, descricao:"Organize o que se repete, como aluguel e salário.", termos:"mensal recorrente água luz" },
   ];
   const estrategia: Item[] = [
@@ -51,13 +51,12 @@ export function Menu() {
     try {return Number(localStorage.getItem("usos:"+usuario.data?.uid+":"+familia.id+":"+i.para))} catch {return 0}
   }
   const frequentes=[...rotina,...estrategia].filter(i=>usos(i)>=2).sort((a,b)=>usos(b)-usos(a)).slice(0,2);
-  const extras: Item[] = [
+  const caju: Item[] = [
     { para:"/conquistas", icone:"trofeu", titulo:"Conquistas da Caju", descricao:"Veja as missões e os selos da família." },
   ];
-  if (pode(familia,"lancar") && pode(familia,"pagar")) extras.unshift({
-    para:"/importar", icone:"contas", titulo:"Importar extrato bancário", descricao:"Confira um arquivo CSV ou OFX antes de lançar.", termos:"banco conciliar CSV OFX" });
+  const extras: Item[] = [];
   if(pode(familia,"exportar")) extras.push({para:"/exportar",icone:"copiar",titulo:"Exportar dados",descricao:"Baixe o JSON da família e um roteiro para análise com IA.",termos:"baixar arquivo"});
-  extras.push({para:"/novidades",icone:"ideia",titulo:"Novidades da Caju"+(usuario.data && !marcador(usuario.data.uid,"lida")?" · Novo":""),descricao:"Veja o que mudou na versão "+versao+" e consulte o histórico.",termos:"release atualização versão"});
+  caju.push({para:"/novidades",icone:"ideia",titulo:"Novidades da Caju"+(usuario.data && !marcador(usuario.data.uid,"lida")?" · Novo":""),descricao:"Veja o que mudou na versão "+versao+" e consulte o histórico.",termos:"release atualização versão"});
   extras.push({para:"/chamados",icone:"ideia",titulo:"Sugestões e problemas",descricao:"Envie uma ideia ou erro com imagem e acompanhe a resposta.",termos:"ticket ajuda suporte bug chamado"});
   const ajustes: Item[] = [
     { para:"/familia/configurar", icone:"familia", titulo:"Membros e configurações da família", descricao:familia.papel==="dono"?"Início do acompanhamento, convites e permissões.":"Veja os membros e confira seu acesso.",termos:"configurar família" },
@@ -72,7 +71,7 @@ export function Menu() {
     { para:"/planejamento", icone:"calendario", titulo:"Planejar", descricao:"Veja parcelas e saldos previstos para os próximos meses.", termos:"calendário ver parcelas futuro planejamento" },
     ...ferramentas.map(f=>({...f, icone:"grafico" as const, para:"/financas?aba="+encodeURIComponent(f.titulo)})),
   ];
-  const resultados = filtro ? [...rotina,...estrategia,...extras,...ajustes,...atalhos]
+  const resultados = filtro ? [...rotina,...estrategia,...caju,...extras,...ajustes,...atalhos]
     .filter(i=>combina([i.titulo,i.descricao,i.termos].join(" ")))
     .sort((a,b)=>Number(combina(b.titulo))-Number(combina(a.titulo))) : [];
   const renda=/13|decimo terceiro/.test(filtro)?"13º salário":/ppr|participacao|lucros/.test(filtro)?"PPR":undefined;
@@ -103,7 +102,8 @@ export function Menu() {
       {frequentes.length>0 && <nav aria-label="Mais usados" className="flex flex-wrap items-center gap-2">Mais usados {frequentes.map(i=><Link key={i.para} className={classes.botaoSecundario} to={i.para}>{i.titulo}</Link>)}</nav>}
       <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
       <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
-      <Lista itens={extras} />
+      <section><h2 className={classes.tituloDaSecao}>Caju</h2><Lista itens={caju} /></section>
+      <section><h2 className={classes.tituloDaSecao}>Dados e suporte</h2><Lista itens={extras} /></section>
       <section><h2 className={classes.tituloDaSecao}>Família e configurações</h2><Lista itens={ajustes} /></section>
     </>}
 

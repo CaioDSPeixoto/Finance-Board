@@ -8,16 +8,16 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { CampoDeValor } from "./CampoDeValor";
 import { ValorProtegido } from "./ValorProtegido";
 
-type Props = { aoAbrir: (aberto: boolean) => void; cartao: Cartao; fatura: DetalheDaFatura["fatura"] };
+type Props = { noRoteiro?: boolean; aoSalvar?:()=>void; aoAbrir: (aberto: boolean) => void; cartao: Cartao; fatura: DetalheDaFatura["fatura"] };
 
-export function RegistrarFatura({ cartao, fatura, aoAbrir }: Props) {
+export function RegistrarFatura({ cartao, fatura, aoAbrir, noRoteiro, aoSalvar }: Props) {
   const { familia, mostrarAviso } = useFamiliaAtual();
   const navegar = useNavigate();
   const compra = useRegistrarCompra({ familiaId: familia.id });
   const tentativa = useTentativaDeCriacao();
   const [base, iniciar] = useState<number | null>(null);
   const [valor, alterar] = useState(0);
-  const [origem, escolher] = useState("");
+  const [origem, escolher] = useState(noRoteiro?"anterior":"");
   const mes = fatura.vencimento.slice(0,7);
   const destino = "/lancamentos?mes=" + mes + "&tipo=fatura";
   const aberto = fatura.abertoCentavos;
@@ -47,6 +47,7 @@ export function RegistrarFatura({ cartao, fatura, aoAbrir }: Props) {
     compra.mutate({ cartaoId: cartao.id, dados, chaveDeIdempotencia: tentativa.chave({cartaoId:cartao.id, dados}) },
       { onSuccess() {
         tentativa.concluir();
+        if(noRoteiro){aoSalvar?.();aoAbrir(false); iniciar(null); alterar(0); return}
         mostrarAviso({ texto: "Fatura registrada em Lançamentos.", reacao: "recibo" });
         void navegar(destino);
       } });
@@ -70,9 +71,9 @@ export function RegistrarFatura({ cartao, fatura, aoAbrir }: Props) {
           {incluido ? " O limite disponível fica igual." : (!anterior || origem === "novo") ? " O limite disponível diminui nesse valor." : ""}</p>}
       {compra.error && <p role="alert">{compra.error.message}</p>}
       <button type="submit" className={classes.botaoPrimario} disabled={bloqueado || !podeRegistrar}>
-        {compra.isPending ? "Registrando…" : "Salvar e ver em Lançamentos"}
+        {compra.isPending ? "Registrando…" : noRoteiro ? "Salvar fatura" : "Salvar e ver em Lançamentos"}
       </button>
-      <button type="button" className={classes.botaoSecundario} onClick={()=>{aoAbrir(false); iniciar(null); alterar(0); escolher(""); compra.reset();}}>Cancelar</button>
+      <button type="button" className={classes.botaoSecundario} onClick={()=>{aoAbrir(false); iniciar(null); alterar(0); escolher(noRoteiro?"anterior":""); compra.reset();}}>Cancelar</button>
     </fieldset>
   </form>;
 }

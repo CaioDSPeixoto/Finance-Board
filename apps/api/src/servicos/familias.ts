@@ -1,3 +1,4 @@
+import { obterHojeNoFuso, somarMeses } from "../dominio/datas.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
 import { gravarDocumento, atualizarDocumento } from "../cifra/cifraNoFirestore.ts";
 import { lerDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -23,7 +24,7 @@ import { registrarHistorico } from "./historico.ts";
 import { exigirPapel } from "./permissoes.ts";
 import { executarEmTransacao } from "./transacoes.ts";
 
-export type FamiliaDto = { id: string; nome: string; papel: PapelNaFamilia; permissoes?: Permissao[]; fuso: string; acessoPendente: boolean };
+export type FamiliaDto = { inicioAcompanhamento?: string; id: string; nome: string; papel: PapelNaFamilia; permissoes?: Permissao[]; fuso: string; acessoPendente: boolean };
 export type MembroDto = { uid: string; email: string; papel: PapelNaFamilia; permissoes?: Permissao[]; recebeNotificacoes: boolean; ehVoce: boolean };
 
 const LIMITE_DE_USUARIOS_POR_CONSULTA = 100;
@@ -53,8 +54,9 @@ export async function listarFamilias({ uid }: { uid: string }): Promise<FamiliaD
 export async function criarFamilia({
   uid,
   nome,
-  fuso,
+  fuso, proximoMes,
 }: {
+  proximoMes?: boolean;
   uid: string;
   nome: string;
   fuso: string;
@@ -64,7 +66,9 @@ export async function criarFamilia({
   const chaveDaFamilia = await criarChaveDaFamilia({ familiaId: familiaRef.id, uid });
   const lote = banco.batch();
 
-  gravarDocumento(lote, familiaRef, { nome, donoId: uid, moeda: "BRL", fuso, indiceFaturas: 1, versao: 0, criadoEm: FieldValue.serverTimestamp() });
+  const inicioAcompanhamento = proximoMes ? somarMeses({mes:obterHojeNoFuso({fuso}).slice(0,7),meses:1})+"-01" : undefined;
+  const config = inicioAcompanhamento ? {inicioAcompanhamento,pendenciasMantidas:[],saldosDeAbertura:[]} : {};
+  gravarDocumento(lote, familiaRef, { ...config, nome, donoId: uid, moeda: "BRL", fuso, indiceFaturas: 1, versao: 0, criadoEm: FieldValue.serverTimestamp() });
   gravarDocumento(lote, familiaRef.collection("membros").doc(uid), {
     papel: "dono",
     chaveDaFamilia,
@@ -77,7 +81,7 @@ export async function criarFamilia({
   gravarDocumento(lote, banco.doc(`usuarios/${uid}`), { familiaIds: FieldValue.arrayUnion(familiaRef.id) }, { merge: true });
   await lote.commit();
 
-  return { id: familiaRef.id, nome, papel: "dono", fuso, acessoPendente: false };
+  return { inicioAcompanhamento, id: familiaRef.id, nome, papel: "dono", fuso, acessoPendente: false };
 }
 
 export async function obterVersaoDaFamilia({ familiaId, uid }: { familiaId: string; uid: string }): Promise<number> {

@@ -102,7 +102,8 @@ export function Cartao() {
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
           {!cartao.arquivado && <TetoDoCartao id={cartao.id}/>}
-          {!cartao.arquivado && <GestaoDoCartao parcelasIniciais={parametros.get("modo")==="parcelas"} key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />}
+          {!cartao.arquivado && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to={"/cartoes/importar?cartao="+encodeURIComponent(cartao.id)}>Importar fatura · CSV ou OFX</Link>}
+          {!cartao.arquivado && <GestaoDoCartao key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />}
         </div>
       )}
       <div className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>

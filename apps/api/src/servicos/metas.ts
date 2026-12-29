@@ -1,3 +1,4 @@
+import { vigente, saldosDesde } from "../repositorios/firestore/acompanhamento.ts";
 import { consultas } from "../repositorios/index.ts";
 import { considerar } from "./acompanhamento.ts";
 import { listarContasDaFamilia } from "./contas.ts";
@@ -62,6 +63,7 @@ export type DadosDaMeta = {
   reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
   prazoMes?: string;
+  separarDoSaldo?: boolean;
   jaGuardadoCentavos: number;
   contaOrigemId: string | null | undefined;
 };
@@ -133,6 +135,8 @@ export async function criarMeta({
   if (!dados.reservaEmergencia && (!dados.prazoMes || dados.prazoMes < primeiroMes)) {
     throw new ErroDeNegocio({ codigo: "prazo_no_passado", mensagem: "O prazo da meta precisa ser este mês ou depois.", status: 400 });
   }
+  const separar = dados.separarDoSaldo && dados.jaGuardadoCentavos > 0;
+  if (separar) await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "transferir" });
   const contaOrigemId = dados.contaOrigemId ?? null;
   if (contaOrigemId) await exigirContaAtiva({ familiaId, contaId: contaOrigemId });
   const banco = obterBanco();
@@ -163,11 +167,26 @@ export async function criarMeta({
         })) throw new ErroDeNegocio({ codigo: "reserva_existente", status: 409,
           mensagem: "A família já tem uma reserva de emergência. Atualize a reserva existente." });
       }
+      if (separar) {
+        const origem = banco.collection("familias").doc(familiaId).collection("contas").doc(contaOrigemId ?? "padrao");
+        const conta = lerDocumento(await transacao.get(origem));
+        const raiz=banco.collection("familias").doc(familiaId);
+        const corte=vigente(lerDocumento(await transacao.get(raiz)) ?? {});
+        const acompanhado=corte?.saldosCentavos.some(c=>c.id===origem.id)
+          ? (await saldosDesde(raiz,corte,transacao)).get(origem.id) : undefined;
+        if (!conta?.ativa || conta.tipo==="reserva" || (acompanhado ?? lerSaldoDaConta({dados:conta})) < dados.jaGuardadoCentavos)
+          throw new ErroDeNegocio({codigo:"operacao_indisponivel",status:409,mensagem:"Confira a conta de origem e o saldo disponível para separar esse valor."});
+        const movimento = banco.collection("familias").doc(familiaId).collection("transferencias").doc();
+        const transferencia = {origemId:origem.id,destinoId:contaRef.id,valorCentavos:dados.jaGuardadoCentavos,data:hoje};
+        atualizarDocumento(transacao,origem,{efeitosAcumuladosCentavos:(conta.efeitosAcumuladosCentavos ?? 0)-dados.jaGuardadoCentavos});
+        gravarDocumento(transacao,movimento,{...transferencia,criadoPor:uid,criadoEm:FieldValue.serverTimestamp()});
+        registrarHistorico({transacao,familiaId,uid,entidade:"transferencia",entidadeId:movimento.id,acao:"criada",antes:null,depois:transferencia});
+      }
       gravarDocumento(transacao, contaRef, {
         nome: dados.nome,
         tipo: "reserva",
-        saldoInicialCentavos: dados.jaGuardadoCentavos,
-        efeitosAcumuladosCentavos: 0,
+        saldoInicialCentavos: separar ? 0 : dados.jaGuardadoCentavos,
+        efeitosAcumuladosCentavos: separar ? dados.jaGuardadoCentavos : 0,
         ativa: true,
         metaId: metaRef.id,
         criadoPor: uid,

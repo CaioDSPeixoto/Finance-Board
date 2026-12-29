@@ -349,7 +349,7 @@ export async function registrarCompra({
   await validarReferencias({ familiaId, tipo: "despesa", categoriaId, contaId: null });
   const banco = obterBanco();
   const compraId = banco.collection(`familias/${familiaId}/lancamentos`).doc().id;
-  if(lote && (!dados.primeiroFechamento || dados.saldoFaturaEsperadoCentavos===undefined || dados.lancamentoId || dados.assinaturaId || dados.saldoAnteriorMes))
+  if(lote && (!(dados.primeiroFechamento || dados.saldoAnteriorMes) || dados.saldoFaturaEsperadoCentavos===undefined || dados.lancamentoId || dados.assinaturaId))
     throw new ErroDeNegocio({codigo:"lote_invalido",status:400,mensagem:"Compra incompatível com importação."});
   const valoresDasParcelas = dividirEmParcelas({ totalCentavos: dados.valorCentavos, parcelas: dados.parcelas });
   const referenciasDasParcelas = valoresDasParcelas.map(() => banco.collection(`familias/${familiaId}/lancamentos`).doc());
@@ -383,7 +383,7 @@ export async function registrarCompra({
         }
       }
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
-      if (dados.saldoFaturaEsperadoCentavos !== undefined && dados.primeiroFechamento && dados.parcelas>1) {
+      if (dados.saldoFaturaEsperadoCentavos !== undefined && (dados.primeiroFechamento || dados.saldoAnteriorMes) && dados.parcelas>1) {
         for (const ciclo of ciclos) {
           const existente = somas.consultar(referenciaDaFatura({ familiaId, cartaoId, mes:ciclo.mes }));
           if (existente && (existente.pagoCentavos>0 || existente.roladoCentavos>0))

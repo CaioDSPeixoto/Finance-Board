@@ -375,7 +375,7 @@ export function useMetas({ familiaId, enabled = true }: { familiaId: string; ena
 }
 export function useCriarMeta({ familiaId }: { familiaId: string }) {
   const tentativa = useTentativaDeCriacao();
-  const invalidar = useInvalidarFamilia({ familiaId, recursos: ["metas","resumo","lancamentos","contas","categorias","plano"] });
+  const invalidar = useInvalidarFamilia({ familiaId, recursos: ["metas","resumo","lancamentos","contas","categorias","plano","extrato","historico"] });
   const guardarMeta = useGuardarMetaNaTela({ familiaId });
   return useMutation({
     mutationFn: (dados: DadosDaMeta) =>

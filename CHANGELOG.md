@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## v1.8.9 · 2026-12-29 — Primeiros passos com a Caju
+
+### Novidades
+
+- Escolha quando começar, cadastre suas contas e confira o resumo antes de abrir o Início.
+- Informe as faturas no cadastro do cartão ou importe o arquivo pelo próprio cartão.
+
+### Melhorias
+
+- A Caju mostra o que foi salvo e oferece um atalho para adicionar outro item.
+- Renda e despesas têm perguntas diferentes. A reserva de emergência mostra o alvo de seis meses.
+- Conquistas e novidades ficam juntas no Menu.
+
+### Correções
+
+- Os formulários anteriores saem da tela ao avançar. Você pode apagar os dias de fechamento e vencimento.
+- Ao registrar uma meta, indique se o dinheiro já está no saldo para evitar contá-lo duas vezes.
+
 ## v1.8.4 · 2026-12-29 — Mais conforto no celular
 
 ### Melhorias

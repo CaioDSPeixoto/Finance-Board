@@ -25,14 +25,15 @@ export function CampoDeValor({
     <input
       inputMode="decimal"
       aria-label={rotulo ?? textos.geral.valorEmReais}
-      value={rascunho ?? formatarCentavosSemSimbolo(centavos)}
+      placeholder="0,00"
+      value={rascunho ?? (centavos ? formatarCentavosSemSimbolo(centavos) : "")}
       onFocus={e => {
         escrever(centavos ? String(centavos / 100).replace(".", ",") : "");
         e.currentTarget.select();
       }}
       onBlur={() => escrever(null)}
       onChange={e => {
-        const valor = e.target.value.replace(/^R\$\s*/, "").replace(/\.(?=\d{3}(?:\.|,|$))/g, "").replace(".", ",");
+        const valor = e.target.value.replace(/\s/g, "").replace(/^R\$/i, "").replace(/\.(?=\d{3}(?:\.|,|$))/g, "").replace(".", ",");
         if (!/^\d{0,9}(,\d{0,2})?$/.test(valor)) return;
         const [reais, fracao = ""] = valor.split(",");
         const total = Number(reais) * 100 + Number(fracao.padEnd(2, "0"));

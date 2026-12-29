@@ -10,7 +10,7 @@ import { CabecalhoDeSubpagina } from "../componentes/CabecalhoDeSubpagina";
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Icone } from "../componentes/Icone";
 import { JanelaDeConfirmacao } from "../componentes/JanelaDeConfirmacao";
-import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { SeletorDeConta, useContaPreferida } from "../componentes/SeletorDeConta";
 import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, IconeEmCirculo } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
@@ -54,7 +54,7 @@ export function Metas() {
 }
 
 const nomeReserva="Reserva de emergência";
-function Reserva({metas}:{metas:Meta[]}) {
+export function Reserva({metas}:{metas:Meta[]}) {
   const {familia}=useFamiliaAtual();
   const fixos=useFixos({familiaId:familia.id});
   const plano=usePainel(familia.id,"plano",true);
@@ -70,7 +70,7 @@ function Reserva({metas}:{metas:Meta[]}) {
   return <section className={classes.cartaoDestaque+" grid gap-3"}>
     <h2 className="font-semibold">{nomeReserva}</h2>
     <p className="text-sm">Sem prazo. Comece com o que puder e tente guardar pelo menos 10% do salário por mês.</p>
-    {alvo>0?<><p>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
+    {alvo>0?<><p>Alvo sugerido · <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido><br/>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
       {pode(familia,"metas") && (iniciar?
         <FormularioDeMeta reserva={alvo} aoTerminar={()=>abrir(false)}/>:
         <button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Planejar quanto guardar</button>)}
@@ -220,14 +220,18 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const [nome, setNome] = useState(reserva!==undefined?nomeReserva:"");
   const [valorAlvoCentavos, setValorAlvoCentavos] = useState(reserva??0);
-  const [prazoMes, setPrazoMes] = useState(reserva?"":mesAtual);
+  const [prazoMes, setPrazoMes] = useState(reserva!==undefined?"":deslocarPrevisao({mes:mesAtual,deslocamento:12}));
   const [jaGuardadoCentavos, setJaGuardadoCentavos] = useState(0);
-  const [contaOrigemId, setContaOrigemId] = useState("");
+  const {contaId:contaOrigemId,setContaId:setContaOrigemId,pronta}=useContaPreferida(familia.id,contas.data);
+  const [origem,definirOrigem]=useState("");
+  const separarDoSaldo=jaGuardadoCentavos>0 && origem==="saldo";
+  const pendente=!pronta || (jaGuardadoCentavos>0 && !origem) || (separarDoSaldo && !pode(familia,"transferir"));
   const contasDeOrigem = (contas.data ?? []).filter((conta) => conta.tipo !== "reserva");
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criar.mutate({ reservaEmergencia:reserva!==undefined, nome: nome.trim(), valorAlvoCentavos, prazoMes:reserva===undefined?prazoMes:undefined, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
+    if(pendente) return;
+    criar.mutate({ separarDoSaldo, reservaEmergencia:reserva!==undefined, nome: nome.trim(), valorAlvoCentavos, prazoMes:reserva===undefined?prazoMes:undefined, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (
@@ -249,13 +253,18 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
         {textos.metas.jaGuardado}
         <CampoDeValor centavos={jaGuardadoCentavos} aoMudar={setJaGuardadoCentavos} tamanho="normal" />
       </label>
-      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.metas.explicacaoDoJaGuardado}</p>
+      {jaGuardadoCentavos>0 && <fieldset className="grid gap-2 text-sm">
+        <legend>Esse dinheiro já está no saldo de uma conta cadastrada?</legend>
+        <label><input type="radio" name="origem" checked={origem==="saldo"} onChange={()=>definirOrigem("saldo")}/> Sim, separar da conta abaixo sem aumentar o total</label>
+        <label><input type="radio" name="origem" checked={origem==="fora"} onChange={()=>definirOrigem("fora")}/> Não, somar ao patrimônio</label>
+        {separarDoSaldo && !pode(familia,"transferir") && <p role="alert">Peça a quem pode transferir para separar esse dinheiro.</p>}
+      </fieldset>}
       <SeletorDeConta contas={contasDeOrigem} valor={contaOrigemId} aoMudar={setContaOrigemId} rotulo={textos.metas.contaDeOrigem} />
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (reserva===undefined && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
+          disabled={pendente || criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (reserva===undefined && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {criar.isPending ? textos.geral.salvando : textos.metas.criarMeta}

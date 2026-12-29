@@ -7848,6 +7848,7 @@ export interface components {
         };
         DadosDaFamilia: {
             nome: string;
+            proximoMes?: boolean;
             /** @example America/Sao_Paulo */
             fuso: string;
         };
@@ -8390,6 +8391,7 @@ export interface components {
             valorAlvoCentavos: number;
             /** @example 2026-12 */
             prazoMes?: string;
+            separarDoSaldo?: boolean;
             jaGuardadoCentavos?: number;
             contaOrigemId?: string | null;
         };

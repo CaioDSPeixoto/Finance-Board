@@ -6,9 +6,9 @@ import { saldoOfxCartao } from "../utilidades/conciliarFatura";
 import { ImportarFatura } from "../componentes/ImportarFatura";
 import { conciliar } from "../utilidades/conciliacao";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { pode, useLancamentos, useContas, usePainel } from "../api/financeiro";
+import { pode, useLancamentos, useCartoes, useContas, usePainel } from "../api/financeiro";
 import { chamarApi } from "../api/cliente";
 import { useValoresOcultos } from "../api/usuario";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -23,12 +23,21 @@ export function Importar({cartao=false}:{cartao?:boolean}) {
   const privado = useValoresOcultos();
   const banco = pode(familia,"lancar") && pode(familia,"pagar");
   const credito = pode(familia,"comprar");
+  const [params] = useSearchParams();
+  const id = cartao ? params.get("cartao") : "";
+  const lista = useCartoes({familiaId:familia.id, enabled:cartao && credito && !!id});
   if (cartao ? !credito : !banco) return <p>Sem permissão para importar.</p>;
   if (privado) return <p>Mostre os valores para conferir o extrato.</p>;
-  return <Arquivo key={familia.id+cartao} cartao={cartao} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>;
+  if (cartao && id && lista.isPending) return <p>Carregando cartão…</p>;
+  if (cartao && id && lista.error) return <button onClick={()=>void lista.refetch()}>Tentar carregar cartão novamente</button>;
+  const alvo = lista.data?.find(c=>c.id===id && !c.arquivado);
+  if (cartao && !alvo) return <Navigate replace to="/cartoes"/>;
+  return <>
+    {cartao && params.get("passos")==="1" && <Link className={classes.botaoSecundario} to="/comecar">Voltar aos primeiros passos</Link>}
+    <Arquivo key={familia.id+cartao+id} cartaoId={alvo?.id ?? ""} nome={alvo?.nome} cartao={cartao} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/></>;
 }
 
-function Arquivo({familiaId,hoje,cartao}:{familiaId:string;hoje:string;cartao:boolean}) {
+function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:string;familiaId:string;hoje:string;cartao:boolean}) {
   const contas = useContas({familiaId,enabled:!cartao});
   const [saldoOfx,definirSaldo] = useState<number|null>(null);
   const [csv,editar] = useState("");
@@ -70,6 +79,7 @@ function Arquivo({familiaId,hoje,cartao}:{familiaId:string;hoje:string;cartao:bo
     finally { bloquear(false); }
   }
   return <main className={classes.pagina}>
+    {cartao && <Link className={classes.linkDeAcao} to={"/cartoes/"+cartaoId}>← {nome}</Link>}
     <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
     <HistoricoImportacoes limpar={()=>{carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
@@ -98,7 +108,7 @@ function Arquivo({familiaId,hoje,cartao}:{familiaId:string;hoje:string;cartao:bo
       </select></label>}
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
-    {cartao && linhas.length>0 && <ImportarFatura arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
+    {cartao && linhas.length>0 && <ImportarFatura cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
     {linhas.length>0 && banco && <Revisao saldo={banco.saldoCentavos} saldoOfx={saldoOfx} key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
       arquivo={arquivo} mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}

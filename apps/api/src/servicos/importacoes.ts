@@ -54,7 +54,7 @@ export async function desfazerImportacao(familiaId:string,uid:string,id:string,q
         return {ref:doc.ref,d};
       }));
       if (!linha.pagamento) {
-        if (itens.some(({d})=>!d.faturaId || d.tipo!=="despesa" || d.pagamentoVinculado || d.saldoAnterior || d.assinaturaId)) conflitoImportacao();
+        if (itens.some(({d})=>!d.faturaId || d.tipo!=="despesa" || d.pagamentoVinculado || (d.saldoAnterior && (!d.cartaoId || linha.conciliado)) || d.assinaturaId)) conflitoImportacao();
         return {itens,linha};
       }
       const doc=await tx.get(raiz.collection("pagamentos").doc(linha.pagamento));
@@ -70,6 +70,16 @@ export async function desfazerImportacao(familiaId:string,uid:string,id:string,q
       const d=somas.consultar(r);
       if(!d || (r.parent.id==="faturas" ? d.pagoCentavos || d.roladoCentavos : !d.ativa || d.tipo==="reserva")) conflitoImportacao();
     }
+    const recompor=new Map<string,number>();
+    for(const p of pendentes) for(const {d} of p.itens) if(!p.pg && d.saldoAnterior)
+      recompor.set(d.cartaoId,(recompor.get(d.cartaoId)??0)+d.valorCentavos);
+    const cartoes=await Promise.all([...recompor].map(async ([id,valor])=>{
+      const ref=raiz.collection("cartoes").doc(id);
+      const cartao=lerDocumento(await tx.get(ref));
+      if(!cartao || cartao.arquivado || cartao.limiteJaUsadoCentavos+valor>cartao.limiteCentavos) conflitoImportacao();
+      return {ref,limiteJaUsadoCentavos:cartao.limiteJaUsadoCentavos+valor};
+    }));
+    for(const {ref,limiteJaUsadoCentavos} of cartoes) atualizarDocumento(tx,ref,{limiteJaUsadoCentavos});
     const agora=FieldValue.serverTimestamp();
     for(const {itens,linha,pg,pgRef} of pendentes) {
       if(pg && pgRef) {

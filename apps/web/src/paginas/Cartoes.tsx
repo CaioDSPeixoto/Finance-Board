@@ -8,7 +8,7 @@ import { BarraDeLimite } from "../componentes/BarraDeLimite";
 import { CampoDeValor } from "../componentes/CampoDeValor";
 import { CartaoDePlastico, EscolhaDeEmissorEBandeira } from "../componentes/CartaoDePlastico";
 import { Icone } from "../componentes/Icone";
-import { SeletorDeConta } from "../componentes/SeletorDeConta";
+import { SeletorDeConta, useContaPreferida } from "../componentes/SeletorDeConta";
 import { EsqueletoDeLista, EstadoDeErro, EstadoVazio } from "../componentes/Visual";
 import { ETIQUETA_DA_SITUACAO_DA_FATURA } from "../componentes/LinhaDeFatura";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -44,7 +44,6 @@ export function Cartoes() {
           </button>
         )}
       </header>
-      {!!ativos?.length && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to="/cartoes/importar">Importar fatura · CSV ou OFX</Link>}
       {!!ativos?.length && <section className={classes.cartaoDestaque} aria-label="Limites dos cartões ativos">
         <h2 className="font-semibold">Cartões ativos · {ativos.length}</h2>
         <dl className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -131,10 +130,11 @@ function ItemDeCartao({ cartao }: { cartao: Cartao }) {
   );
 }
 
-export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void }) {
+export function FormularioDeCartao({ aoCartao, aoTerminar, aoSalvarComSucesso = aoTerminar }: { aoTerminar: () => void; aoSalvarComSucesso?: () => void; aoCartao?:(cartao:Cartao)=>void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
+  const [passo, mudarPasso] = useState(1);
   const criar = useCriarCartao({ familiaId: familia.id });
   const [nome, setNome] = useState("");
   const [titular, setTitular] = useState("");
@@ -151,11 +151,16 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
   const disponivelCentavos = disponivelInformado ?? limiteCentavos;
   const [diaDeFechamento, setDiaDeFechamento] = useState(DIA_DE_FECHAMENTO_SUGERIDO);
   const [diaDeVencimento, setDiaDeVencimento] = useState(DIA_DE_VENCIMENTO_SUGERIDO);
-  const [contaId, setContaId] = useState("");
+  const {contaId,setContaId,pronta} = useContaPreferida(familia.id,contas.data);
   const diasValidos = [diaDeFechamento, diaDeVencimento].every((dia) => dia >= 1 && dia <= 31);
+  const invalido = passo === 1 ? !(nome.trim() || nomeSugerido) || !titular.trim()
+    : passo === 2 ? tetoInvalido || limiteCentavos <= 0 || disponivelCentavos > limiteCentavos
+    : !diasValidos || !pronta;
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
+    if (invalido || criar.isPending) return;
+    if (passo < 3) return mudarPasso(passo + 1);
     criar.mutate(
       {
         nome: nome.trim() || nomeSugerido,
@@ -169,13 +174,15 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
         diaDeVencimento,
         contaId: contaId || undefined,
       },
-      { onSuccess: aoSalvarComSucesso },
+      { onSuccess: aoCartao ?? aoSalvarComSucesso },
     );
   }
 
   return (
     <form onSubmit={aoSalvar} className={`${classes.cartao} flex flex-col gap-4`}>
       <h2 className="font-semibold">{textos.cartoes.novoCartao}</h2>
+      <p aria-live="polite">Cartão · {passo}/3 · {["Dados do cartão","Limites","Datas da fatura"][passo-1]}</p>
+      {passo===1 && <>
       <CartaoDePlastico cartao={{ nome: nome.trim() || nomeSugerido || textos.cartoes.novoCartao, titular: titular.trim(), emissor, bandeira }} />
       <EscolhaDeEmissorEBandeira emissor={emissor} bandeira={bandeira} aoMudarEmissor={setEmissor} aoMudarBandeira={setBandeira} />
       <label className={classes.rotuloDeCampo}>
@@ -193,6 +200,8 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
           className={classes.campo}
         />
       </label>
+      </>}
+      {passo===2 && <>
       <label className={classes.rotuloDeCampo}>
         {textos.cartoes.limite}
         <CampoDeValor rotulo={textos.cartoes.limite} centavos={limiteCentavos} aoMudar={setLimiteCentavos} tamanho="normal" />
@@ -201,7 +210,8 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
         {textos.cartoes.disponivelHoje}
         <CampoDeValor rotulo={textos.cartoes.disponivelHoje} centavos={disponivelCentavos} aoMudar={setDisponivelInformado} tamanho="normal" />
       </label>
-      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.cartoes.explicacaoDoDisponivelHoje}</p>
+      <p className={`-mt-2 ${classes.ajudaDoCampo}`}>Informe quanto ainda pode usar. A diferença entra como limite usado, sem gerar uma fatura automaticamente.</p>
+      {limiteCentavos>disponivelCentavos && <p>Já utilizado · <ValorProtegido>{formatarCentavos(limiteCentavos-disponivelCentavos)}</ValorProtegido></p>}
       {pode(familia,"tetos") && <div className="grid gap-2">
         <label className={classes.rotuloDeCampo}>Teto mensal de gastos (opcional)
           <select className={classes.selecao} value={modoTeto} onChange={e=>definirModo(e.target.value)}>
@@ -213,16 +223,21 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
         {modoTeto && <p className={classes.ajudaDoCampo}>Teto de <ValorProtegido>{formatarCentavos(teto)}</ValorProtegido> por mês. Aviso ao atingir 80%. O valor fica fixo até você editar e não altera o limite do banco.</p>}
       </div>}
       {disponivelCentavos > limiteCentavos && <EstadoDeErro mensagem={textos.cartoes.disponivelAcimaDoLimite} />}
+      </>}
+      {passo===3 && <>
       <div className="flex flex-wrap gap-3 text-sm">
         <CampoDeDia rotulo={textos.cartoes.diaDeFechamento} valor={diaDeFechamento} aoMudar={setDiaDeFechamento} />
         <CampoDeDia rotulo={textos.cartoes.diaDeVencimento} valor={diaDeVencimento} aoMudar={setDiaDeVencimento} />
       </div>
+      {!diasValidos && <p role="status">Preencha os dois dias com números de 1 a 31.</p>}
       <p className={classes.ajudaDoCampo}>{textos.cartoes.explicacaoDosDias}</p>
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
+      </>}
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
-      <div className="flex gap-2">
-        <button type="submit" disabled={tetoInvalido || criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || disponivelCentavos > limiteCentavos || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
-          {criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}
+      <div className="flex flex-wrap gap-2">
+        {passo>1 && <button type="button" disabled={criar.isPending} onClick={()=>mudarPasso(passo-1)} className={classes.linkDeAcao}>Voltar</button>}
+        <button type="submit" disabled={invalido || criar.isPending} className={classes.botaoPrimario+" flex-1"}>
+          {passo<3 ? "Avançar" : criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>
           {textos.geral.cancelar}
@@ -236,7 +251,9 @@ function CampoDeDia({ rotulo, valor, aoMudar }: { rotulo: string; valor: number;
   return (
     <label className="flex items-center gap-2">
       {rotulo}
-      <input type="number" min={1} max={31} value={valor} onChange={(evento) => aoMudar(Number(evento.target.value))} className={`${classes.campoCompacto} w-16`} />
+      <input aria-label={rotulo} inputMode="numeric" maxLength={2} required value={valor || ""} onChange={e => {
+        if (/^\d{0,2}$/.test(e.target.value)) aoMudar(Number(e.target.value));
+      }} className={classes.campoCompacto+" w-16"} />
     </label>
   );
 }
