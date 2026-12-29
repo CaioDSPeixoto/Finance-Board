@@ -45,7 +45,7 @@ export function Menu() {
   ];
   const estrategia: Item[] = [
     { para:"/metas", icone:"meta", titulo:textos.metas.titulo, descricao:"Acompanhe quanto falta para alcançar um objetivo.", termos:"guardar poupar reserva aporte" },
-    { para:"/financas", icone:"grafico", titulo:"Saúde financeira", descricao:"Explore orçamentos, relatórios e simulações." },
+    { para:"/financas", icone:"grafico", titulo:"Saúde financeira", descricao:"Veja o diagnóstico e simule compras à vista ou no cartão." },
   ];
   function usos(i:Item){
     try {return Number(localStorage.getItem("usos:"+usuario.data?.uid+":"+familia.id+":"+i.para))} catch {return 0}
@@ -103,7 +103,7 @@ export function Menu() {
       {frequentes.length>0 && <nav aria-label="Mais usados" className="flex flex-wrap items-center gap-2">Mais usados {frequentes.map(i=><Link key={i.para} className={classes.botaoSecundario} to={i.para}>{i.titulo}</Link>)}</nav>}
       <section><h2 className={classes.tituloDaSecao}>Dia a dia</h2><Lista itens={rotina} /></section>
       <section><h2 className={classes.tituloDaSecao}>Estratégia e objetivos</h2><Lista itens={estrategia} /></section>
-      <Grupo titulo="Extras opcionais" itens={extras} />
+      <Lista itens={extras} />
       <section><h2 className={classes.tituloDaSecao}>Família e configurações</h2><Lista itens={ajustes} /></section>
     </>}
 
@@ -118,17 +118,6 @@ export function Menu() {
       </button>
     </footer>}
   </main>;
-}
-
-function Grupo({ titulo, itens, detalhe, children }: { titulo:string; itens:Item[]; detalhe?:string; children?:React.ReactNode }) {
-  return <details className={classes.cartao}>
-    <summary className="cursor-pointer font-bold">{titulo}
-      <span className={"mt-1 block font-normal "+classes.textoPequenoSuave}>
-        {[...itens.map(i=>i.titulo),detalhe].filter(Boolean).join(" · ")}
-      </span>
-    </summary>
-    <div className="mt-3 grid gap-2"><Lista itens={itens} />{children}</div>
-  </details>;
 }
 
 function Lista({ itens }: { itens:Item[] }) {

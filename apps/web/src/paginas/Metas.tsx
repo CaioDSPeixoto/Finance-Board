@@ -59,7 +59,6 @@ function Reserva({metas}:{metas:Meta[]}) {
   const fixos=useFixos({familiaId:familia.id});
   const plano=usePainel(familia.id,"plano",true);
   const [iniciar,abrir]=useState(false);
-  const ocultos=useValoresOcultos();
   const meta=metas.find(m=>m.situacao!=="encerrada" && (m.reservaEmergencia ?? /^reserva (de )?emerg[eê]ncia$/i.test(m.nome.trim())));
   if(fixos.error || plano.error) return <button className={classes.botaoSecundario}
     onClick={()=>{void fixos.refetch();void plano.refetch()}}>Recalcular reserva de emergência</button>;
@@ -67,17 +66,18 @@ function Reserva({metas}:{metas:Meta[]}) {
   const mensal=fixos.data.reduce((s,f)=>s+(f.situacao==="ativo" && f.tipo==="despesa"?f.valorCentavos:0),0)
     +plano.data.assinaturas.reduce((s,a)=>s+(a.pausada?0:a.valorCentavos),0);
   const alvo=mensal*6;
-  const guardado=meta?.guardadoCentavos??0;
+  if(meta) return alvo>0 && meta.valorAlvoCentavos!==alvo ? <p className={classes.ajudaDoCampo}>Seis meses de despesas fixas e assinaturas equivalem a <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido>. Você pode editar o alvo da reserva.</p> : null;
   return <section className={classes.cartaoDestaque+" grid gap-3"}>
     <h2 className="font-semibold">{nomeReserva}</h2>
+    <p className="text-sm">Sem prazo. Comece com o que puder e tente guardar pelo menos 10% do salário por mês.</p>
     {alvo>0?<><p>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
-      <strong className="text-xl"><ValorProtegido>{formatarCentavos(guardado)} de {formatarCentavos(alvo)}</ValorProtegido></strong>
-      {!ocultos && <BarraDeProgresso parte={Math.min(guardado,alvo)} total={alvo} tom="destaque" rotulo={nomeReserva}/>}
-      {meta && meta.valorAlvoCentavos!==alvo && <p>Meta escolhida · <ValorProtegido>{formatarCentavos(meta.valorAlvoCentavos)}</ValorProtegido>. Sugestão atual · <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido>.</p>}
-      {!meta && pode(familia,"metas") && (iniciar?
+      {pode(familia,"metas") && (iniciar?
         <FormularioDeMeta reserva={alvo} aoTerminar={()=>abrir(false)}/>:
         <button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Planejar quanto guardar</button>)}
-    </>:<Link className={classes.linkDeAcao} to="/fixos">Cadastre gastos fixos para calcular a meta de seis meses</Link>}
+    </>:<>
+      <Link className={classes.linkDeAcao} to="/fixos">Cadastre gastos fixos para calcular o alvo de seis meses</Link>
+      {!meta && pode(familia,"metas") && (iniciar?<FormularioDeMeta reserva={0} aoTerminar={()=>abrir(false)}/>:<button className={classes.botaoSecundario} onClick={()=>abrir(true)}>Definir meu próprio alvo</button>)}
+    </>}
   </section>;
 }
 
@@ -96,8 +96,8 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
       <div className="flex items-start gap-3">
         <IconeEmCirculo icone="meta" tom={meta.situacao === "concluida" ? "sucesso" : "destaque"} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{meta.nome}</p>
-          <p className={classes.textoPequenoSuave}>{textos.metas.ate(formatarNomeDoMes({ mes: meta.prazoMes }))}</p>
+          <p className="break-words font-semibold">{meta.nome}</p>
+          <p className={classes.textoPequenoSuave}>{meta.prazoMes ? textos.metas.ate(formatarNomeDoMes({ mes: meta.prazoMes })) : "Sem prazo"}</p>
         </div>
         <span className={etiqueta}>{textos.metas.situacoes[meta.situacao]}</span>
       </div>
@@ -108,9 +108,9 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
           {meta.faltaCentavos > 0 && <span className={classes.numero}><ValorProtegido>{textos.metas.faltam(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></span>}
         </div>
       </div>
-      {meta.situacao === "ativa" && <PrevisaoDaMeta meta={meta} />}
+      {!meta.reservaEmergencia && meta.situacao === "ativa" && <PrevisaoDaMeta meta={meta} />}
       {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}><ValorProtegido>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></p>}
-      {meta.situacao === "ativa" && meta.plano && <PlanoDoMes plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
+      {meta.situacao === "ativa" && meta.plano && <PlanoDoMes livre={meta.reservaEmergencia ? meta.faltaCentavos : undefined} plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
       {podeEscrever && meta.situacao !== "encerrada" && !editando && (
         <div className="flex gap-2 border-t border-borda pt-3">
           <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} flex-1 text-sm`}>
@@ -144,7 +144,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
   );
 }
 
-function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>; podeEscrever: boolean }) {
+function PlanoDoMes({ plano, podeEscrever, livre }: { livre?:number; plano: NonNullable<Meta["plano"]>; podeEscrever: boolean }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const pagar = usePagarLancamento({ familiaId: familia.id });
@@ -172,13 +172,13 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
   return (
     <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-medium">Alvo deste mês</span>
+        <span className="text-sm font-medium">{livre!==undefined ? "Referência · 10% do salário" : "Alvo deste mês"}</span>
         <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(plano.sugestaoCentavos)}</ValorProtegido></span>
       </div>
-      <p className={classes.textoPequenoSuave}>{textos.metas.motivos[plano.motivo]}</p>
-      {faltaNoMes > 0 && <p className="text-sm">Após as contas pendentes e as metas por prazo, a sugestão adicional é de <ValorProtegido>{formatarCentavos(plano.recomendadoCentavos ?? faltaNoMes)}</ValorProtegido>. Confira o saldo antes de guardar.</p>}
+      <p className={classes.textoPequenoSuave}>{livre!==undefined ? (plano.baseCentavos ? "Tente guardar pelo menos 10% por mês. Pode ser aos poucos, sem compromisso fixo." : "Registre uma entrada na categoria Salário para calcular os 10%. Você já pode guardar qualquer valor.") : textos.metas.motivos[plano.motivo]}</p>
+      {livre===undefined && faltaNoMes > 0 && <p className="text-sm">Após as contas pendentes e as metas por prazo, a sugestão adicional é de <ValorProtegido>{formatarCentavos(plano.recomendadoCentavos ?? faltaNoMes)}</ValorProtegido>. Confira o saldo antes de guardar.</p>}
       {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}><ValorProtegido>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</ValorProtegido></p>}
-      {podeEscrever && plano.lancamentoId && faltaNoMes > 0 && !guardando && (
+      {podeEscrever && plano.lancamentoId && (livre??faltaNoMes) > 0 && !guardando && (
         <button
           type="button"
           onClick={() => {
@@ -199,7 +199,7 @@ function PlanoDoMes({ plano, podeEscrever }: { plano: NonNullable<Meta["plano"]>
           </label>
           {pagar.error && <EstadoDeErro mensagem={pagar.error.message} />}
           <div className="flex gap-2">
-            <button type="submit" disabled={pagar.isPending || valorCentavos <= 0 || valorCentavos > faltaNoMes} className={`${classes.botaoPrimario} flex-1`}>
+            <button type="submit" disabled={pagar.isPending || valorCentavos <= 0 || valorCentavos > (livre??faltaNoMes)} className={`${classes.botaoPrimario} flex-1`}>
               <ValorProtegido>{pagar.isPending ? textos.geral.salvando : textos.metas.guardarValor(formatarCentavos(valorCentavos))}</ValorProtegido>
             </button>
             <button type="button" onClick={() => setGuardando(false)} className={classes.botaoSecundario}>
@@ -218,7 +218,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
   const contas = useContas({ familiaId: familia.id });
   const criar = useCriarMeta({ familiaId: familia.id });
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
-  const [nome, setNome] = useState(reserva?nomeReserva:"");
+  const [nome, setNome] = useState(reserva!==undefined?nomeReserva:"");
   const [valorAlvoCentavos, setValorAlvoCentavos] = useState(reserva??0);
   const [prazoMes, setPrazoMes] = useState(reserva?"":mesAtual);
   const [jaGuardadoCentavos, setJaGuardadoCentavos] = useState(0);
@@ -227,7 +227,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    criar.mutate({ reservaEmergencia:!!reserva, nome: nome.trim(), valorAlvoCentavos, prazoMes, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
+    criar.mutate({ reservaEmergencia:reserva!==undefined, nome: nome.trim(), valorAlvoCentavos, prazoMes:reserva===undefined?prazoMes:undefined, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (
@@ -235,16 +235,16 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
       <h2 className="font-semibold">{textos.metas.novaMeta}</h2>
       <label className={classes.rotuloDeCampo}>
         {textos.metas.nome}
-        <input readOnly={!!reserva} value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.metas.exemploDoNome} className={classes.campo} />
+        <input readOnly={reserva!==undefined} value={nome} onChange={(evento) => setNome(evento.target.value)} maxLength={60} required placeholder={textos.metas.exemploDoNome} className={classes.campo} />
       </label>
       <label className={classes.rotuloDeCampo}>
         {textos.metas.valorAlvo}
         <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
       </label>
-      <label className={classes.rotuloDeCampo}>
+      {reserva===undefined && <label className={classes.rotuloDeCampo}>
         {textos.metas.prazo}
         <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
-      </label>
+      </label>}
       <label className={classes.rotuloDeCampo}>
         {textos.metas.jaGuardado}
         <CampoDeValor centavos={jaGuardadoCentavos} aoMudar={setJaGuardadoCentavos} tamanho="normal" />
@@ -255,7 +255,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || !PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual}
+          disabled={criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (reserva===undefined && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {criar.isPending ? textos.geral.salvando : textos.metas.criarMeta}
@@ -275,11 +275,11 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const [nome, setNome] = useState(meta.nome);
   const [valorAlvoCentavos, setValorAlvoCentavos] = useState(meta.valorAlvoCentavos);
-  const [prazoMes, setPrazoMes] = useState(meta.prazoMes < mesAtual ? mesAtual : meta.prazoMes);
+  const [prazoMes, setPrazoMes] = useState(!meta.prazoMes || meta.prazoMes < mesAtual ? mesAtual : meta.prazoMes);
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    editar.mutate({ metaId: meta.id, alteracoes: { nome: nome.trim(), valorAlvoCentavos, prazoMes } }, { onSuccess: aoTerminar });
+    editar.mutate({ metaId: meta.id, alteracoes: { nome: nome.trim(), valorAlvoCentavos, prazoMes:meta.reservaEmergencia?undefined:prazoMes } }, { onSuccess: aoTerminar });
   }
 
   return (
@@ -292,15 +292,15 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
         {textos.metas.valorAlvo}
         <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
       </label>
-      <label className={classes.rotuloDeCampo}>
+      {!meta.reservaEmergencia && <label className={classes.rotuloDeCampo}>
         {textos.metas.prazo}
         <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
-      </label>
+      </label>}
       {editar.error && <EstadoDeErro mensagem={editar.error.message} />}
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={editar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || !PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual}
+          disabled={editar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (!meta.reservaEmergencia && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {editar.isPending ? textos.geral.salvando : textos.metas.salvar}

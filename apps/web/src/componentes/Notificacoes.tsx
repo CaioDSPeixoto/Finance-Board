@@ -13,7 +13,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { guardarNotificacoesVistas, lerNotificacoesVistas } from "../utilidades/notificacoesVistas";
 import { Icone, type NomeDoIcone } from "./Icone";
 import { ValorProtegido } from "./ValorProtegido";
-import { EstadoDeErro, EstadoVazio, EsqueletoDeLista, IconeEmCirculo, type TomVisual } from "./Visual";
+import { EstadoDeErro, EsqueletoDeLista, IconeEmCirculo, type TomVisual } from "./Visual";
 
 type AvisoChamado = {id:string;versao:number;tipo:"criar"|"responder"|"reabrir";data:string};
 const tituloAviso = {criar:"Novo chamado",responder:"Nova resposta",reabrir:"Chamado reaberto"};
@@ -43,9 +43,10 @@ export function SinoDeNotificacoes() {
   const [params, atualizar] = useSearchParams();
   const [aberto, setAberto] = useState(false);
   const abrirPorPush = params.get("avisos")==="1";
-  const [vistas, setVistas] = useState(() => lerNotificacoesVistas({ familiaId: familia.id }));
-  const lista = notificacoes.data ?? [];
   const usuario=useUsuarioAtual().data;
+  const caixa=usuario?.uid+":"+familia.id;
+  const [vistas, setVistas] = useState(() => lerNotificacoesVistas({ familiaId: caixa }));
+  const lista = notificacoes.data ?? [];
   const admin=!!usuario?.ehAdministrador;
   const suporte=useQuery({queryKey:["avisosChamados",usuario?.uid],enabled:admin,
     queryFn:()=>chamarApi<AvisoChamado[]>({metodo:"GET",caminho:"/api/chamados/avisos"}),
@@ -54,17 +55,21 @@ export function SinoDeNotificacoes() {
   const chave="avisosChamados:"+usuario?.uid;
   const [lidos,marcar]=useState(()=>lerAvisos(chave));
   useEffect(()=>marcar(lerAvisos(chave)),[chave]);
-  useEffect(()=>{
-    if(!aberto || !admin || !suporte.data) return;
-    const ids=suporte.data.map(chaveAviso);
-    marcar(new Set(ids));
-    try { localStorage.setItem(chave,ids.join(",")) } catch { /* sessão local */ }
-  },[aberto,admin,chave,suporte.data]);
+  function ler(financeiros:string[], chamados:string[]){
+    const ids = [...new Set([...vistas,...financeiros])].slice(-500);
+    const tickets = [...new Set([...lidos,...chamados])].slice(-500);
+    setVistas(new Set(ids));
+    marcar(new Set(tickets));
+    try {
+      guardarNotificacoesVistas({familiaId:caixa,ids});
+      if(admin) localStorage.setItem(chave,tickets.join(","));
+    } catch { /* Mantém a leitura durante esta sessão. */ }
+  }
   const naoVistas = avisos.filter(a=>!lidos.has(chaveAviso(a))).length + lista.filter((notificacao) => !vistas.has(notificacao.id)).length;
 
   useEffect(() => {
-    setVistas(lerNotificacoesVistas({ familiaId: familia.id }));
-  }, [familia.id]);
+    setVistas(lerNotificacoesVistas({ familiaId: caixa }));
+  }, [caixa]);
 
   useEffect(()=>{
     if (!abrirPorPush || notificacoes.isPending) return;
@@ -77,9 +82,7 @@ export function SinoDeNotificacoes() {
   function abrir() {
     setAberto(true);
     if(admin) void suporte.refetch();
-    const ids = lista.map((notificacao) => notificacao.id);
-    guardarNotificacoesVistas({ familiaId: familia.id, ids });
-    setVistas(new Set(ids));
+
   }
 
   return (
@@ -97,14 +100,21 @@ export function SinoDeNotificacoes() {
           </span>
         )}
       </button>
-      {aberto && <PainelDeNotificacoes avisos={avisos} erroSuporte={admin && suporte.isError} consulta={notificacoes} aoFechar={() => setAberto(false)} />}
+      {aberto && <PainelDeNotificacoes ler={ler} vistas={vistas} lidos={lidos} avisos={avisos} erroSuporte={admin && suporte.isError} consulta={notificacoes} aoFechar={() => setAberto(false)} />}
     </>
   );
 }
 
-function PainelDeNotificacoes({ avisos, erroSuporte, consulta, aoFechar }: { avisos:AvisoChamado[];erroSuporte:boolean;consulta: ReturnType<typeof useNotificacoes>; aoFechar: () => void }) {
+function PainelDeNotificacoes({ ler, vistas, lidos, avisos:todosAvisos, erroSuporte, consulta, aoFechar }: { ler:(f:string[],c:string[])=>void;vistas:Set<string>;lidos:Set<string>; avisos:AvisoChamado[];erroSuporte:boolean;consulta: ReturnType<typeof useNotificacoes>; aoFechar: () => void }) {
   const textos = useTextos();
   const janela = useRef<HTMLDialogElement>(null);
+  const [historico, mostrar] = useState(false);
+  const itens = consulta.data??[];
+  const novas=itens.filter(n=>!vistas.has(n.id));
+  const pendentes=todosAvisos.filter(a=>!lidos.has(chaveAviso(a)));
+  const avisos=historico?todosAvisos:pendentes;
+  const lista=historico?itens:novas;
+  const total=novas.length+pendentes.length;
 
   useEffect(() => {
     const elemento = janela.current;
@@ -139,11 +149,16 @@ function PainelDeNotificacoes({ avisos, erroSuporte, consulta, aoFechar }: { avi
             <Icone nome="fechar" />
           </button>
         </div>
+        <div className="flex flex-wrap gap-2">
+          {total>0 && <button className={classes.botaoPrimario} onClick={()=>{ler(novas.map(n=>n.id),pendentes.map(chaveAviso));mostrar(false)}}>Marcar todas como lidas</button>}
+          {itens.length+todosAvisos.length>total && <button className={classes.botaoSecundario} onClick={()=>mostrar(!historico)}>{historico?"Só não lidas":"Mostrar também as lidas"}</button>}
+        </div>
+        {consulta.data && !historico && total===0 && <p role="status">Nenhuma notificação nova.</p>}
         <Link className={classes.linkDeAcao} to="/configuracoes#push" onClick={aoFechar}>Configurar avisos neste aparelho</Link>
         {erroSuporte && <p role="alert">Não foi possível verificar os chamados.</p>}
         {avisos.length>0 && <section className="grid gap-2">
           <h3 className="font-semibold">Chamados pendentes · Administração</h3>
-          {avisos.map(a=><Link key={a.id} className={classes.cartaoCompacto} onClick={aoFechar}
+          {avisos.map(a=><Link key={a.id} className={classes.cartaoCompacto} onClick={()=>{ler([],[chaveAviso(a)]);aoFechar()}}
             to={"/admin/chamados?chamado="+a.id}>{tituloAviso[a.tipo]} #{a.id.slice(-6)}
             <span className={"block "+classes.textoPequenoSuave}>{new Date(a.data).toLocaleString("pt-BR")}</span>
           </Link>)}
@@ -151,11 +166,10 @@ function PainelDeNotificacoes({ avisos, erroSuporte, consulta, aoFechar }: { avi
         {avisos.length>0 && <h3 className="font-semibold">Avisos financeiros</h3>}
         {consulta.isPending && <EsqueletoDeLista linhas={2} />}
         {consulta.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(consulta.error.message)} aoTentarDeNovo={() => void consulta.refetch()} />}
-        {consulta.data?.length === 0 && <EstadoVazio icone="confirmar" titulo={textos.notificacoes.nada} texto={textos.notificacoes.nadaDetalhe} />}
-        {consulta.data && consulta.data.length > 0 && (
+        {lista.length > 0 && (
           <ul className={classes.listaAgrupada}>
-            {consulta.data.map((notificacao) => (
-              <ItemDeNotificacao key={notificacao.id} notificacao={notificacao} aoAbrir={aoFechar} />
+            {lista.map((notificacao) => (
+              <ItemDeNotificacao key={notificacao.id} notificacao={notificacao} aoAbrir={()=>{ler([notificacao.id],[]);aoFechar()}} />
             ))}
           </ul>
         )}

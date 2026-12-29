@@ -3,12 +3,12 @@ import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { useFamiliaAtual } from "../contexto/familia";
 import { pode } from "../api/financeiro";
 import type { components } from "../api/tipos-gerados";
-import { formatarNomeDoMes } from "../utilidades/datas";
+import { obterHojeNoFuso, formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Cartao, Meta, Resumo } from "../api/financeiro";
-import { useValoresOcultos } from "../api/usuario";
+import { useUsuarioAtual, useValoresOcultos } from "../api/usuario";
 import { useTextos } from "../textos";
 import { evolucaoDasMetas } from "./Conquistas";
 import { Icone } from "./Icone";
@@ -48,7 +48,7 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     if (plano.livreCentavos < 0 && atual.saldo >= 0)
       revisar(atual.mes, t.caixa(formatarCentavos(-plano.livreCentavos)));
     if (plano.tetos.some(l => l.valorCentavos > 0 && l.usado * 100 >= l.valorCentavos * l.alerta))
-      dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.tetoAtingido, acao: { nome: t.revisarTetos, destino: "plano-tetos" } });
+      dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.tetoAtingido, acao: { nome: t.revisarTetos, destino: "/cartoes" } });
     if (atual.entradas > 0 && atual.despesas >= atual.entradas) revisar(atual.mes, t.ritmo);
     const aumento = plano.aumentos.reduce((total, item) => total + item.aumento, 0);
     if (aumento > 0) dicas.push({ tipo: "pensando", titulo: t.revisarPlano, texto: t.fixas(formatarCentavos(aumento)) });
@@ -140,18 +140,24 @@ export function DicaDaCaju(contexto: Contexto) {
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
+  const uid = useUsuarioAtual().data?.uid;
   const guiando = useGuiaAtivo();
   if (guiando || !dica) return null;
-  const tela = familia.id + "/" + pathname;
-  const sinal = modo === "manual" || (modo === "contexto" && dica.tipo === "oi")
-    ? "" : modo + "/" + dica.tipo + "/" + dica.titulo;
+  // Guardamos apenas a data, nunca o teor da dica ou o identificador do cartão.
+  const tela = "caju-sinal:"+uid+":"+familia.id+":"+(pathname.split("/")[1] || "inicio");
+  const hoje = obterHojeNoFuso({fuso:familia.fuso});
+  const sinal = !uid || modo === "manual" || (modo === "contexto" && dica.tipo === "oi")
+    ? "" : hoje;
   return <DicaNoCabecalho key={tela + sinal} tela={tela} sinal={sinal} dica={dica} />;
 }
 
 function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; dica: Dica }) {
   const t = useTextos().caju;
   const [aberta, mudar] = useState(false);
-  const [brilho, destacar] = useState(() => Boolean(sinal) && sinalizadas.get(tela) !== sinal);
+  const [brilho, destacar] = useState(() => {
+    if (!sinal || sinalizadas.get(tela)===sinal) return false;
+    try { return localStorage.getItem(tela)!==sinal } catch { return true }
+  });
   const [alvos, posicionar] = useState<{ icone: HTMLElement; painel: HTMLElement } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const rota = useLocation().pathname.split("/")[1] ?? "";
@@ -168,6 +174,7 @@ function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; d
     if (!brilho) return;
     if (sinalizadas.size >= 80) sinalizadas.clear();
     sinalizadas.set(tela, sinal);
+    try { localStorage.setItem(tela,sinal) } catch { /* Só nesta sessão */ }
     const timer = window.setTimeout(() => destacar(false), 1800);
     return () => window.clearTimeout(timer);
   }, [sinal, tela, brilho]);

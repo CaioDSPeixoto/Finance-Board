@@ -19,7 +19,6 @@ export function jornada(mes: string, metas: Meta[], registros: Lancamento[], dad
   const validas = metas.filter(m=>m.situacao!=="encerrada" && m.valorAlvoCentavos>0);
   const progresso = validas.reduce((maior,m)=>Math.max(maior,
     Math.floor(100*m.guardadoCentavos/m.valorAlvoCentavos)),0);
-  const orcamentos = dados.orcamentos.filter(o=>o.mes===mes && o.valorCentavos>0);
   const mesesComMovimento = Object.entries(dados.mensal).filter(([periodo,d])=>
     periodo<=mes && (d.entradasCentavos>0 || d.despesasCentavos>0)).length;
   const verMetas = {rota:"/metas",acao:"Ver metas"};
@@ -29,10 +28,8 @@ export function jornada(mes: string, metas: Meta[], registros: Lancamento[], dad
       atual:movimentos.length,alvo:1,...verLancamentos},
     {id:"categorias",nome:"Tudo no lugar",icone:"confirmar",descricao:"Categorizar todas as entradas e despesas da lista mensal, exceto metas.",
       atual:classificados.length,alvo:Math.max(1,movimentos.length),...verLancamentos},
-    {id:"orcamento",nome:"Plano do mês",icone:"grafico",descricao:"Definir um orçamento de categoria para este mês.",
-      atual:orcamentos.length,alvo:1,rota:"/financas?aba=Orçamentos",acao:"Ver orçamentos"},
     {id:"historico",nome:"Diário em dia",icone:"calendario",descricao:"Ter entradas ou despesas por vencimento neste mês e nos dois anteriores.",
-      atual:mesesComMovimento,alvo:3,rota:"/financas?aba=Relatórios",acao:"Ver relatório"},
+      atual:mesesComMovimento,alvo:3,rota:"/planejamento",acao:"Ver planejamento"},
     {id:"meta",nome:"Uma semente",icone:"meta",descricao:"Ter uma meta ativa ou concluída.",atual:validas.length,alvo:1,...verMetas},
     {id:"constancia",nome:"Criando raízes",icone:"fixos",descricao:"Ter aportes em três dos últimos quatro meses por vencimento. Cada mês conta uma vez.",
       atual:meses.size,alvo:3,...verMetas},

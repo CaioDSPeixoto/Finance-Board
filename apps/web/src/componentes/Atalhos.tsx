@@ -62,15 +62,14 @@ function Favorito({referencia,remover}:{referencia:Ref;remover:()=>void}){
   </div>;
 }
 
-export function Atalhos(){
-  const {familia,abrirRapido} = useFamiliaAtual();
+export function Favoritos(){
+  const {familia} = useFamiliaAtual();
   const {itens,alternar} = useFavoritos();
   const [aberto,mostrar] = useState(false);
   const lancar = pode(familia,"lancar");
+  if(!lancar || !itens.length) return null;
   return <section aria-label="Atalhos" className="grid gap-2">
     <div className="flex flex-wrap gap-2">
-      {lancar && <button className={classes.botaoPrimario+" flex-1"} onClick={()=>abrirRapido()}>Lançar rápido</button>}
-      <Link className={classes.botaoSecundario} to="/menu?buscar=1">Buscar</Link>
       {lancar && <button className={classes.botaoSecundario} aria-expanded={aberto} onClick={()=>mostrar(!aberto)}>★ Favoritos</button>}
     </div>
     {aberto && lancar && (itens.length ? itens.map(i=><Favorito key={i.id} referencia={i} remover={()=>alternar(i)}/>) :

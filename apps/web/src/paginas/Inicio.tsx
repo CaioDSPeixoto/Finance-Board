@@ -1,4 +1,4 @@
-import { Atalhos } from "../componentes/Atalhos";
+import { pode } from "../api/financeiro";
 import { useState } from "react";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
@@ -18,7 +18,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
   const textos = useTextos();
-  const { familia } = useFamiliaAtual();
+  const { familia, abrirRapido } = useFamiliaAtual();
   const ocultos = useValoresOcultos();
   const [grafico, mostrarGrafico] = useState(false);
   const resumo = useResumo({ familiaId: familia.id });
@@ -29,6 +29,7 @@ export function Inicio() {
       <header className="flex items-center justify-between gap-3">
         <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
         <div className="flex items-center gap-2">
+          <Link to="/menu?buscar=1" aria-label="Buscar" className={classes.botaoDeIcone}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></Link>
           {!ocultos && resumo.data && <button type="button" aria-expanded={grafico} title="Gastos por categoria"
             aria-label="Gastos por categoria" className={grafico ? classes.botaoPrimario : classes.botaoDeIcone}
             onClick={()=>mostrarGrafico(!grafico)}><Icone nome="grafico" /></button>}
@@ -71,7 +72,7 @@ export function Inicio() {
             <p className={classes.textoPequenoSuave}>Total com reservas · <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></p>
           </section>
           {!ocultos && grafico && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
-          <Atalhos key={familia.id}/>
+          {pode(familia,"lancar") && <button className={classes.botaoPrimario} onClick={()=>abrirRapido()}>Lançar rápido</button>}
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
           <ResumoDoMes mes={resumo.data.mes}/>

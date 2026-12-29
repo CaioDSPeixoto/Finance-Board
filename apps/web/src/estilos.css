@@ -508,3 +508,30 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior:auto !important; }
 }
+
+.processando-caju::after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: currentColor;
+  color: var(--color-destaque, #159572);
+}
+.carregando-acao {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduzir-animacoes) .processando-caju::after {
+    width: 42%;
+    animation: progresso-caju 1s ease-in-out infinite;
+  }
+  html:not(.reduzir-animacoes) .carregando-acao {
+    animation: girar-acao .75s linear infinite;
+  }
+}
+@keyframes progresso-caju { from {transform:translateX(-100%)} to {transform:translateX(240%)} }
+@keyframes girar-acao { to {transform:rotate(360deg)} }

@@ -1,3 +1,4 @@
+import { ehReserva } from "./metas.ts";
 import { considerar } from "./acompanhamento.ts";
 import { consultas } from "../repositorios/index.ts";
 import { calcularMesesQueFaltam } from "./fixos.ts";
@@ -117,7 +118,7 @@ export function montarPlano({ corte="",mes, contas, itens: existentes, faturas, 
     for (const g of objetivos) {
       const id = "meta_" + g.id + "_" + m;
       const falta = faltas.get(g.id) ?? 0;
-      if (g.situacao === "encerrada" || falta <= 0 || g.primeiroMes > m || g.prazoMes < m || excluidos.has(id)) continue;
+      if (ehReserva(g) || g.situacao === "encerrada" || falta <= 0 || g.primeiroMes > m || g.prazoMes < m || excluidos.has(id)) continue;
       const atual = itens.find(l => l.id === id);
       if (atual) {
         faltas.set(g.id, falta - atual.abertoCentavos);
@@ -152,7 +153,10 @@ export function montarPlano({ corte="",mes, contas, itens: existentes, faturas, 
   });
   const tetos = limites.map(d => {
     const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos : 0),0);
-    return { nome: faturas.find(f => f.cartaoId === d.cartaoId)?.cartaoNome ?? "", cartaoId: d.cartaoId as string | null, valorCentavos: Number(d.valorCentavos), alerta: Number(d.alerta), usado };
+    const usoPorMes = meses.map(({mes:m}) =>
+      faturas.reduce((s,f)=>s+(f.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===f.cartaoId)?f.totalCentavos:0),0)
+      + previsoes.reduce((s,p)=>s+(p.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===p.cartaoId)?p.valorCentavos:0),0));
+    return { usoPorMes, nome: faturas.find(f => f.cartaoId === d.cartaoId)?.cartaoNome ?? "", cartaoId: d.cartaoId as string | null, valorCentavos: Number(d.valorCentavos), alerta: Number(d.alerta), usado };
   });
   const liberacoes = faturas.filter(f => f.abertoCentavos > 0 && f.vencimento.slice(0,7) <= periodo(11))
     .map(f => ({ cartaoId: String(f.cartaoId), fechamento: String(f.mes), vencimento: String(f.vencimento), valorCentavos: Number(f.abertoCentavos) }))

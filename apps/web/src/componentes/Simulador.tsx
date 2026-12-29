@@ -1,115 +1,84 @@
-import { useValoresOcultos } from "../api/usuario";
 import { useState } from "react";
+import { useValoresOcultos } from "../api/usuario";
 import type { Cartao } from "../api/financeiro";
 import { classes } from "../tema/classes";
+import { compararCompra } from "../utilidades/simularCompra";
 import { CampoDeValor } from "./CampoDeValor";
-import { ValorProtegido } from "./ValorProtegido";
-import { moeda, mover, nomeMes, percentual, type Plano } from "./PainelFinanceiro";
+import { moeda, nomeMes, type Plano } from "./PainelFinanceiro";
 import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
 
-function simular(plano: Plano, valor: number, vezes: number, inicio: number) {
-  let restante = valor;
-  const meses = plano.meses.map((m,i)=>{
-    const n = i-inicio;
-    const parcela = n < 0 || n >= vezes ? 0 : Math.floor(valor/vezes) + Number(n < valor % vezes);
-    restante -= parcela;
-    return { ...m, parcela, depois: m.saldo - (valor-restante) };
-  });
-  return { meses, restante, negativos: meses.filter(m=>m.depois<0).length,
-    menor: Math.min(...meses.map(m=>m.depois)), primeiro: meses.find(m=>m.parcela) };
+type Props = {plano:Plano; hoje:string; cartoes:Cartao[]};
+
+export function Simulador({plano,hoje,cartoes}:Props) {
+  const [vista, definir] = useState(0);
+  const [preco, alterar] = useState(0);
+  const [diferente, comparar] = useState(false);
+  const [vezes, dividir] = useState(3);
+  const credito = diferente && cartoes.length ? preco : vista;
+  const invalido = cartoes.length>0 && credito<vezes;
+  if (useValoresOcultos()) return <p>Mostre os valores para simular uma compra.</p>;
+  return <>
+    <section className={classes.cartao+" grid gap-3"}>
+      <label className={classes.rotuloDeCampo}>Preço à vista
+        <CampoDeValor rotulo="Preço à vista" tamanho="normal" centavos={vista} aoMudar={definir}/>
+      </label>
+      {!!cartoes.length && <>
+        <label className={classes.rotuloDeCampo}>Parcelas no cartão
+          <select className={classes.selecao} value={vezes} onChange={e=>dividir(Number(e.target.value))}>
+            {Array.from({length:60},(_,i)=><option key={i} value={i+1}>{i+1}x</option>)}
+          </select>
+        </label>
+        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={diferente} onChange={e=>comparar(e.target.checked)}/>O preço no cartão é diferente</label>
+        {diferente && <label className={classes.rotuloDeCampo}>Total no cartão com juros
+          <CampoDeValor rotulo="Total no cartão com juros" tamanho="normal" centavos={preco} aoMudar={alterar}/>
+        </label>}
+      </>}
+      <p className={classes.ajudaDoCampo}>A simulação não registra a compra. {cartoes.length?"Comparamos seus cartões ativos e o dinheiro livre.":"Sem cartão ativo, vamos comparar pagar agora e esperar."}</p>
+    </section>
+    {vista>0 && (invalido ? <p role="alert">Informe o total no cartão com pelo menos um centavo por parcela.</p> :
+      <Resultado plano={plano} cartoes={cartoes} hoje={hoje} vista={vista} credito={credito} vezes={vezes}/>)}
+  </>;
 }
 
-export function Simulador({ plano, hoje, cartoes }: { plano: Plano; hoje: string; cartoes: Cartao[] }) {
-  const [valor, alterar] = useState(0);
-  const [vezes, dividir] = useState(3);
-  const [id, escolher] = useState(cartoes[0]?.id ?? "");
-  const [espera, adiar] = useState(1);
-  const [opcao, selecionar] = useState(0);
-  const privado = useValoresOcultos();
-  if (privado) return <p>Mostre os valores para simular uma compra.</p>;
-  const cartao = cartoes.find(c=>c.id===id);
-  const mes = hoje.slice(0,7);
-  function ciclo(atraso: number) {
-    if (!cartao) return atraso;
-    const [ano,numero] = mover(mes,atraso).split("-").map(Number);
-    const dia = Math.min(+hoje.slice(-2),new Date(ano!,numero!,0).getDate());
-    return atraso + Number(dia > cartao.diaDeFechamento) + Number(cartao.diaDeVencimento <= cartao.diaDeFechamento);
-  }
-  const cenarios = [
-    { titulo:"À vista hoje", ...simular(plano,valor,1,0) },
-    ...(cartao ? [{ titulo:"Cartão hoje", ...simular(plano,valor,vezes,ciclo(0)) }] : []),
-    { titulo:"Adiar para " + nomeMes(mover(mes,espera)), ...simular(plano,valor,cartao?vezes:1,ciclo(espera)) },
-  ];
-  const ativo = cenarios[opcao] ?? cenarios[0]!;
-  const parcelas = cartao ? vezes : 1;
-  const faltaHoje = valor > (cartao ? cartao.disponivelCentavos : plano.livreCentavos);
-  const alternativa = valor>0 && valor>=parcelas ? Array.from({length:12},(_,i)=>i).find(i=>{
-    const inicio = ciclo(i);
-    if (inicio+parcelas>plano.meses.length || (!i && cartao && valor>cartao.disponivelCentavos)) return false;
-    if (!cartao && !i && valor>plano.livreCentavos) return false;
-    return simular(plano,valor,parcelas,inicio).negativos===0;
-  }) : undefined;
-  const risco = ativo.meses.find(m=>m.depois<0);
+function Resultado({plano,cartoes,hoje,vista,credito,vezes}:Props & {vista:number;credito:number;vezes:number}) {
+  const {opcoes,melhor,adiar,dupla}=compararCompra(plano,cartoes,hoje,vista,credito,vezes);
+  const sugestao = !melhor ? "Melhor esperar" : melhor.dinheiro ? "Pague à vista" :
+    melhor.partes.length===1 ? "Use "+melhor.nome : "Divida em dois cartões";
   return <>
-    <section className={classes.cartao + " grid gap-3"}>
-      <h2 className="font-bold">Posso fazer essa compra?</h2>
-      <label>Preço total com juros<CampoDeValor tamanho="normal" centavos={valor} aoMudar={alterar}/></label>
-      <label className="grid gap-1">Cartão para comparar
-        <select className={classes.selecao} value={id} onChange={e=>{escolher(e.target.value);selecionar(0)}}>
-          <option value="">Somente à vista</option>
-          {cartoes.map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
-        </select>
-      </label>
-      <div className="grid grid-cols-2 gap-2">
-        {cartao && <label className="grid gap-1">Parcelas
-          <select className={classes.selecao} value={vezes} onChange={e=>dividir(+e.target.value)}>
-            {Array.from({length:60},(_,i)=><option key={i} value={i+1}>{i+1}x</option>)}
-          </select></label>}
-        <label className="grid gap-1">Adiar por
-          <select className={classes.selecao} value={espera} onChange={e=>adiar(+e.target.value)}>
-            {Array.from({length:11},(_,i)=><option key={i} value={i+1}>{i+1} {i?"meses":"mês"}</option>)}
-          </select></label>
+    <section aria-live="polite" className={classes.cartaoDestaque+" grid gap-3"}>
+      <div className="flex items-center gap-3">
+        <ExpressaoDaCaju tipo={melhor?"pensando":"preocupada"}/>
+        <h2 className="min-w-0 break-words text-xl font-bold">{sugestao}</h2>
       </div>
-      <p className={classes.ajudaDoCampo}>Mesmo preço nos cenários. Adiamento no mesmo dia do mês, com o cartão escolhido ou à vista. Nenhuma compra será registrada.</p>
+      {!melhor ? <>
+        <p>Nenhuma opção analisada atende aos critérios agora.</p>
+        <p>{adiar>0 ? "Pelo saldo no fim do mês, reavalie o pagamento à vista em "+nomeMes(plano.meses[adiar]!.mes)+"." : "Revise os compromissos e as entradas antes de assumir essa compra."}</p>
+      </> : <>
+        {melhor.dinheiro ? <p>Depois da compra, ficam {moeda(plano.livreCentavos-vista)} livres neste mês.</p> :
+          <p>{melhor.partes.length===2?"Nenhum cartão sozinho passou nos critérios. Confirme se a loja aceita a divisão.":"O cartão distribui a cobrança sem deixar saldo mensal negativo na projeção."}</p>}
+        {melhor.partes.map(p=><p key={p.cartao.id}><strong>{p.cartao.nome} · {moeda(p.valor)}</strong><br/>{vezes}x a partir de {nomeMes(plano.meses[p.inicio]!.mes)}. Limite restante {moeda(p.cartao.disponivelCentavos-p.valor)}.</p>)}
+        {cartoes.length>0 && credito!==vista && <p>No cartão você paga {moeda(Math.abs(credito-vista))} {credito>vista?"a mais":"a menos"} que à vista.</p>}
+      </>}
+      <details className="text-sm">
+        <summary className="cursor-pointer py-2 font-semibold">Como a Caju comparou?</summary>
+        Consideramos o dinheiro livre, o limite disponível, os tetos cadastrados e os saldos no fim de 12 meses. Entre as opções que cabem, priorizamos o menor preço, depois menos cartões e a maior folga mínima. Em cada par, avaliamos metade para cada um e os extremos permitidos. Usamos o mesmo número de parcelas nos dois. Confira o caixa no dia dos vencimentos e os juros da loja.
+      </details>
     </section>
-    {valor > 0 && cartao && vezes > valor ? <p role="alert">Use pelo menos um centavo por parcela.</p> : valor > 0 && <>
-      <section className={classes.cartao+" grid gap-2"} aria-live="polite">
-        <b>{cartao ? "Com "+cartao.nome : "À vista"} · {parcelas}x de {moeda(Math.ceil(valor/parcelas))}{valor%parcelas!==0?" na primeira parcela (ajuste de centavos nas demais)":""}</b>
-        {faltaHoje && <p className={classes.valorDeFalta}>{cartao?"Limite insuficiente para a compra hoje.":"O dinheiro livre hoje não cobre a compra após reservar os compromissos do mês. A projeção mensal inclui receitas ainda não recebidas."}</p>}
-        <p>{alternativa===undefined ? "Não encontrei uma data que atenda aos critérios e inclua todos os débitos em 12 meses." :
-          "Primeira opção com fechamentos não negativos: "+nomeMes(mover(mes,alternativa))+". Último débito em "+nomeMes(mover(mes,ciclo(alternativa)+parcelas-1))+"."}</p>
-        {alternativa!==undefined && alternativa>0 && <button className={classes.botaoSecundario} onClick={()=>{adiar(alternativa);selecionar(cartao?2:1)}}>Comparar esse adiamento</button>}
-        <small>Confira o caixa entre vencimentos e o limite na data da compra.</small>
-      </section>
-      <p className={classes.textoPequenoSuave}>Meses no negativo sem a compra: {plano.meses.filter(m=>m.saldo<0).length}. Selecione um cenário para comparar.</p>
-      <div className="grid gap-2">
-        {cenarios.map((c,i)=><button key={c.titulo} type="button" aria-pressed={ativo===c} onClick={()=>selecionar(i)}
-          className={classes.cartao+" text-left "+(ativo===c?"ring-2 ring-destaque-claro":"")}>
-          <strong>{c.titulo}</strong>
-          <div className="text-sm">Menor saldo {moeda(c.menor)} · {c.negativos} {c.negativos === 1 ? "mês" : "meses"} no negativo</div>
-          {c.primeiro && <div className="text-sm">Primeiro débito em {nomeMes(c.primeiro.mes)} · {moeda(c.primeiro.parcela)}</div>}
-          {c.restante>0 && <p className={classes.situacaoAtencao}>{moeda(c.restante)} além dos 12 meses</p>}
-        </button>)}
-      </div>
-      {cartao && <p className={valor>cartao.disponivelCentavos?classes.valorDeFalta:""}>
-        Limite hoje {moeda(cartao.disponivelCentavos)} → {moeda(cartao.disponivelCentavos-valor)}. O limite futuro depende das faturas pagas.
-      </p>}
-      <aside className={classes.cartao+" flex items-center gap-3"}>
-        <ExpressaoDaCaju tipo={risco?"preocupada":"pensando"}/>
-        <div className="text-sm"><strong>{ativo.titulo}</strong>
-          <p>{risco ? <>Saldo negativo em {nomeMes(risco.mes)}. Antes {moeda(risco.saldo)}, depois {moeda(risco.depois)}.</> :
-            "Sem saldo negativo no fim dos meses projetados. Confira os vencimentos dentro do mês."}</p>
-          {ativo===cenarios[0] && <p>Livre hoje após a compra {moeda(plano.livreCentavos-valor)}.</p>}
-          {ativo.primeiro && <p>Renda comprometida no primeiro débito <ValorProtegido>{percentual(ativo.primeiro.despesas,ativo.primeiro.entradas)} → {percentual(ativo.primeiro.despesas+ativo.primeiro.parcela,ativo.primeiro.entradas)}</ValorProtegido></p>}
-        </div>
-      </aside>
-      <section className={classes.cartao}>
-        <h2 className={classes.tituloDaSecao}>Saldo mensal antes e depois</h2>
-        {ativo.meses.map(m=><div key={m.mes} className="border-t border-borda py-2 text-sm">
-          <div className="flex flex-wrap justify-between"><b>{nomeMes(m.mes)}</b>{m.parcela>0 && <span>Débito {moeda(m.parcela)}</span>}</div>
-          {moeda(m.saldo)} → <span className={m.depois<0?classes.valorDeFalta:""}>{moeda(m.depois)}</span>
+    <section className="grid min-w-0 gap-2">
+      <h2 className={classes.tituloDaSecao}>Comparar opções</h2>
+      {opcoes.map(o=><details key={JSON.stringify([o.nome,...o.partes.map(p=>p.cartao.id)])} className={classes.cartao}>
+        <summary className="cursor-pointer break-words">
+          <strong>{o.nome} · {moeda(o.total)}</strong>
+          <span className={"block pt-1 text-sm "+(o.motivo?classes.situacaoAtencao:"")}>{o.motivo ?? (o===melhor?"Sugestão da Caju":"Cabe na projeção")}</span>
+        </summary>
+        {o.motivos.slice(1).map(m=><p key={m}>{m}</p>)}
+        {o.partes.map(p=><p key={p.cartao.id} className="mt-2 text-sm">{p.cartao.nome} · {moeda(p.valor)} em {vezes}x · primeira parcela de {moeda(Math.ceil(p.valor/vezes))} em {nomeMes(plano.meses[p.inicio]!.mes)}</p>)}
+        {o.meses.map(m=><div key={m.mes} className="mt-2 border-t border-borda pt-2 text-sm">
+          <p>{nomeMes(m.mes)}{m.debito>0 && <> · Débito {moeda(m.debito)}</>}</p>
+          <p>Sem a compra {moeda(m.antes)} · <b className={m.depois<0?classes.valorDeFalta:""}>Com a compra {moeda(m.depois)}</b></p>
         </div>)}
-      </section>
-    </>}
+      </details>)}
+      {cartoes.length>1 && !dupla && <p className={classes.ajudaDoCampo}>Não encontramos dois cartões com espaço para essa divisão nos limites e tetos informados.</p>}
+    </section>
   </>;
 }

@@ -1,3 +1,4 @@
+import { TetoDoCartao } from "../componentes/Planejamento";
 import { DicaDaCaju } from "../componentes/Caju";
 import { pode, useOperar } from "../api/financeiro";
 import { useState, type FormEvent } from "react";
@@ -53,6 +54,7 @@ export function Cartoes() {
         </dl>
       </section>}
       <DicaDaCaju cartoes={ativos} />
+      {!formularioAberto && <TetoDoCartao id={null}/>}
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
       {cartoes.isPending && <EsqueletoDeLista linhas={2} />}
       {cartoes.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(cartoes.error.message)} aoTentarDeNovo={() => void cartoes.refetch()} />}
@@ -139,8 +141,13 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
   const [emissor, setEmissor] = useState<Emissor>("nubank");
   const [bandeira, setBandeira] = useState<Bandeira>("mastercard");
   const nomeSugerido = emissor === "outro" ? "" : textos.cartoes.emissores[emissor];
+  const [modoTeto, definirModo] = useState("");
+  const [percentual, definirPercentual] = useState(50);
+  const [fixo, definirFixo] = useState(0);
   const [limiteCentavos, setLimiteCentavos] = useState(0);
   const [disponivelInformado, setDisponivelInformado] = useState<number | null>(null);
+  const teto = modoTeto==="percentual" ? Math.round(limiteCentavos*percentual/100) : fixo;
+  const tetoInvalido = !!modoTeto && (teto<=0 || (modoTeto==="percentual" && (percentual>100 || percentual<1)));
   const disponivelCentavos = disponivelInformado ?? limiteCentavos;
   const [diaDeFechamento, setDiaDeFechamento] = useState(DIA_DE_FECHAMENTO_SUGERIDO);
   const [diaDeVencimento, setDiaDeVencimento] = useState(DIA_DE_VENCIMENTO_SUGERIDO);
@@ -156,6 +163,7 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
         emissor,
         bandeira,
         limiteCentavos,
+        tetoMensalCentavos:modoTeto?teto:undefined,
         limiteJaUsadoCentavos: limiteCentavos - disponivelCentavos,
         diaDeFechamento,
         diaDeVencimento,
@@ -194,6 +202,16 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
         <CampoDeValor rotulo={textos.cartoes.disponivelHoje} centavos={disponivelCentavos} aoMudar={setDisponivelInformado} tamanho="normal" />
       </label>
       <p className={`-mt-2 ${classes.ajudaDoCampo}`}>{textos.cartoes.explicacaoDoDisponivelHoje}</p>
+      {pode(familia,"tetos") && <div className="grid gap-2">
+        <label className={classes.rotuloDeCampo}>Teto mensal de gastos (opcional)
+          <select className={classes.selecao} value={modoTeto} onChange={e=>definirModo(e.target.value)}>
+            <option value="">Sem teto</option><option value="percentual">Porcentagem do limite</option><option value="valor">Valor em reais</option>
+          </select>
+        </label>
+        {modoTeto==="percentual" && <label>Porcentagem do limite (%)<input type="number" min="1" max="100" className={classes.campo} value={percentual||""} onChange={e=>definirPercentual(Number(e.target.value))}/></label>}
+        {modoTeto==="valor" && <label>Teto em reais<CampoDeValor rotulo="Teto em reais" tamanho="normal" centavos={fixo} aoMudar={definirFixo}/></label>}
+        {modoTeto && <p className={classes.ajudaDoCampo}>Teto de <ValorProtegido>{formatarCentavos(teto)}</ValorProtegido> por mês. Aviso ao atingir 80%. O valor fica fixo até você editar e não altera o limite do banco.</p>}
+      </div>}
       {disponivelCentavos > limiteCentavos && <EstadoDeErro mensagem={textos.cartoes.disponivelAcimaDoLimite} />}
       <div className="flex flex-wrap gap-3 text-sm">
         <CampoDeDia rotulo={textos.cartoes.diaDeFechamento} valor={diaDeFechamento} aoMudar={setDiaDeFechamento} />
@@ -203,7 +221,7 @@ export function FormularioDeCartao({ aoTerminar, aoSalvarComSucesso = aoTerminar
       <SeletorDeConta contas={contas.data ?? []} valor={contaId} aoMudar={setContaId} />
       {criar.error && <EstadoDeErro mensagem={criar.error.message} />}
       <div className="flex gap-2">
-        <button type="submit" disabled={criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || disponivelCentavos > limiteCentavos || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
+        <button type="submit" disabled={tetoInvalido || criar.isPending || !(nome.trim() || nomeSugerido) || !titular.trim() || limiteCentavos <= 0 || disponivelCentavos > limiteCentavos || !diasValidos} className={`${classes.botaoPrimario} flex-1`}>
           {criar.isPending ? textos.geral.salvando : textos.cartoes.adicionarCartao}
         </button>
         <button type="button" onClick={aoTerminar} className={classes.botaoSecundario}>

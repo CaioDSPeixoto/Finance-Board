@@ -1,5 +1,20 @@
 # Histórico de versões
 
+## v1.8.0 · 2026-12-29 — Quando comprar e como pagar
+
+### Novidades
+
+- Simule pagar à vista, usar um ou dois cartões ou esperar. Compare os saldos previstos e os limites antes de decidir.
+- A reserva de emergência não tem prazo. Guarde aos poucos e acompanhe a referência de 10% do salário.
+- Defina um teto mensal ao cadastrar o cartão, por valor ou porcentagem do limite.
+
+### Melhorias
+
+- A busca está na lupa do Início e os favoritos ficam em Lançamentos.
+- Marque todas as notificações como lidas. Consulte as antigas quando quiser neste navegador.
+- O menu mostra os atalhos diretamente. Saúde financeira reúne Diagnóstico e Simulador.
+- A Caju apresenta o suporte no fim do guia. Indicadores de carregamento acompanham as alterações.
+
 ## v1.7.0 · 2026-12-28 — Confira seu saldo e registre o dia a dia
 
 ### Novidades

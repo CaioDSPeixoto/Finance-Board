@@ -1,3 +1,4 @@
+import { useIsMutating } from "@tanstack/react-query";
 import type { Lancamento } from "../api/financeiro";
 import { Atualizacao } from "./Atualizacao";
 import { marcador } from "../versao";
@@ -40,6 +41,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
     && pode(familia, "lancar", "comprar", "fixos");
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
+  const salvando = useIsMutating()>0;
   const visita = useRef("");
   useEffect(()=>{
     if (!usuario.data) return;
@@ -100,6 +102,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
 
   return (
     <ProvedorDaFamilia value={{ familia, abrirRapido: modelo => {iniciar({familiaId:familia.id,modelo});setFolhaAberta(true)}, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
+      {salvando && <div role="status" className="processando-caju pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-superficie"><span className="sr-only">Salvando alterações…</span></div>}
       <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
         <aside className="hidden md:overflow-y-auto md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:gap-6 md:border-r md:border-borda md:bg-fundo-profundo md:p-4">

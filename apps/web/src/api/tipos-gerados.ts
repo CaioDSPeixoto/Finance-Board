@@ -7803,6 +7803,7 @@ export interface components {
                 aumento: number;
             }[];
             tetos: {
+                usoPorMes?: number[];
                 nome: string;
                 cartaoId: string | null;
                 valorCentavos: number;
@@ -8188,6 +8189,8 @@ export interface components {
             faturaAPagar: components["schemas"]["Fatura"] & unknown;
         };
         DadosDoCartao: {
+            /** @description Valor em centavos */
+            tetoMensalCentavos?: number;
             nome: string;
             titular: string;
             /** @enum {string} */
@@ -8338,7 +8341,7 @@ export interface components {
             guardadoCentavos: number;
             faltaCentavos: number;
             primeiroMes: string;
-            prazoMes: string;
+            prazoMes: string | null;
             /** @enum {string} */
             situacao: "ativa" | "concluida" | "encerrada";
             contaId: string;
@@ -8374,7 +8377,7 @@ export interface components {
             /** @description Valor em centavos */
             valorAlvoCentavos: number;
             /** @example 2026-12 */
-            prazoMes: string;
+            prazoMes?: string;
             jaGuardadoCentavos?: number;
             contaOrigemId?: string | null;
         };

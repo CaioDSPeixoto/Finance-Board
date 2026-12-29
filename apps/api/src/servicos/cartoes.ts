@@ -119,6 +119,7 @@ export type ResultadoDoPagamentoDaFaturaDto = {
 };
 
 export type DadosDoCartao = {
+  tetoMensalCentavos?: number;
   nome: string;
   titular: string;
   emissor: EmissorDeCartao;
@@ -243,7 +244,9 @@ export async function criarCartao({
   if (contaId) await exigirContaAtiva({ familiaId, contaId });
   const hoje = await obterHojeDaFamilia({ familiaId });
   const cartaoRef = obterBanco().collection(`familias/${familiaId}/cartoes`).doc();
-  const documento = { ...dados, contaId, ativo: true };
+  const {tetoMensalCentavos,...campos} = dados;
+  if(tetoMensalCentavos) await exigirPapel({familiaId,uid,papeisPermitidos:PAPEIS_QUE_ESCREVEM,permissao:"tetos"});
+  const documento = { ...campos, contaId, ativo: true };
   return executarEmTransacao({
     familiaId,
     uid,
@@ -251,6 +254,12 @@ export async function criarCartao({
     pedido: { operacao: "cartao", dados },
     acao: async (transacao) => {
       if (contaId) await exigirContaAtiva({ familiaId, contaId: contaId, transacao });
+      if(tetoMensalCentavos){
+        const ref=obterBanco().doc("familias/"+familiaId+"/tetos/cartao_"+cartaoRef.id);
+        const teto={acao:"tetos",cartaoId:cartaoRef.id,valorCentavos:tetoMensalCentavos,alerta:80};
+        gravarDocumento(transacao,ref,{...teto,criadoPor:uid,criadoEm:FieldValue.serverTimestamp()});
+        registrarHistorico({transacao,familiaId,uid,entidade:"cartao",entidadeId:ref.id,acao:"tetos",antes:null,depois:teto});
+      }
       gravarDocumento(transacao, cartaoRef, { ...documento, criadoPor: uid, criadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({ transacao, familiaId, uid, entidade: "cartao", entidadeId: cartaoRef.id, acao: "criado", antes: null, depois: documento });
       const cicloAtual = calcularCicloDaCompra({ data: hoje, diaDeFechamento: dados.diaDeFechamento, diaDeVencimento: dados.diaDeVencimento });

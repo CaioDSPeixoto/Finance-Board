@@ -1,3 +1,4 @@
+import { Favoritos } from "../componentes/Atalhos";
 import { useLocation } from "react-router";
 import { useUsuarioAtual } from "../api/usuario";
 import { useState } from "react";
@@ -75,7 +76,7 @@ export function Lancamentos() {
   return (
     <main className={classes.pagina}>
       <header className="flex flex-col gap-4">
-        <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1>
+        <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1><Favoritos/>
         <div data-guia="mes" className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
           <button type="button" onClick={() => setMes(deslocarMes({ mes, deslocamento: -1 }))} aria-label={textos.lancamentos.mesAnterior} className={classes.botaoDeIcone}>
             <Icone nome="voltar" />

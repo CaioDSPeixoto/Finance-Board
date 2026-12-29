@@ -75,10 +75,12 @@ export function JanelaDeConfirmacao({
         <div className="flex gap-2">
           <button
             type="button"
+            aria-busy={ocupado}
             disabled={ocupado || !podeConfirmar}
             onClick={aoConfirmar}
             className={`${perigosa ? classes.botaoPerigo : classes.botaoPrimario} flex-1`}
           >
+            {ocupado && <span aria-hidden="true" className="carregando-acao"/>}
             {ocupado ? textos.geral.aguarde : rotuloDeConfirmar}
           </button>
           <button type="button" disabled={ocupado} onClick={aoCancelar} className={`${classes.botaoSecundario} flex-1`}>

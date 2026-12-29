@@ -48,7 +48,7 @@ export type MetaDto = {
   guardadoCentavos: number;
   faltaCentavos: number;
   primeiroMes: string;
-  prazoMes: string;
+  prazoMes: string | null;
   situacao: SituacaoDaMeta;
   contaId: string;
   contaOrigemId: string | null;
@@ -61,7 +61,7 @@ export type DadosDaMeta = {
   nome: string;
   reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
-  prazoMes: string;
+  prazoMes?: string;
   jaGuardadoCentavos: number;
   contaOrigemId: string | null | undefined;
 };
@@ -74,6 +74,7 @@ export type AlteracoesDaMeta = {
 };
 
 type ContextoDeFolga = {
+  salarioCentavos:number;
   caixaLivreCentavos: number;
   folgaDoMesCentavos: number;
   folgasAnterioresCentavos: number[];
@@ -102,7 +103,7 @@ export async function listarMetas({ familiaId, uid }: { familiaId: string; uid: 
       return paraMetaDto({ id: documento.id, dados, guardadoCentavos, mesAtual, contexto, lancamentoId: lancamento?.id ?? null, guardadoNoMesCentavos });
     }),
   );
-  const ordenadas = resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || a.prazoMes.localeCompare(b.prazoMes) || a.id.localeCompare(b.id));
+  const ordenadas = resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || (a.prazoMes??"").localeCompare(b.prazoMes??"") || a.id.localeCompare(b.id));
   const jaGuardado = ordenadas.reduce((s,m) => s + (m.plano?.guardadoNoMesCentavos ?? 0),0);
   let disponivel = Math.max(0, Math.min(contexto.caixaLivreCentavos, contexto.folgaDoMesCentavos - jaGuardado));
   for (const meta of ordenadas) {
@@ -129,7 +130,7 @@ export async function criarMeta({
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_ESCREVEM, permissao: "metas" });
   const hoje = await obterHojeDaFamilia({ familiaId });
   const primeiroMes = obterMesDaData({ data: hoje });
-  if (dados.prazoMes < primeiroMes) {
+  if (!dados.reservaEmergencia && (!dados.prazoMes || dados.prazoMes < primeiroMes)) {
     throw new ErroDeNegocio({ codigo: "prazo_no_passado", mensagem: "O prazo da meta precisa ser este mês ou depois.", status: 400 });
   }
   const contaOrigemId = dados.contaOrigemId ?? null;
@@ -141,7 +142,7 @@ export async function criarMeta({
     reservaEmergencia:dados.reservaEmergencia===true,
     nome: dados.nome,
     valorAlvoCentavos: dados.valorAlvoCentavos,
-    prazoMes: dados.prazoMes,
+    prazoMes: dados.reservaEmergencia ? null : dados.prazoMes,
     primeiroMes,
     contaId: contaRef.id,
     contaOrigemId,
@@ -205,6 +206,7 @@ export async function editarMeta({
       atualizarDocumento(transacao, metaRef, {
         ...alteracoes,
         reservaEmergencia:ehReserva(dados),
+        ...(ehReserva(dados)?{prazoMes:null}:{}),
         ...(reaberta ? { situacao: SITUACOES_DA_META.ativa } : {}),
         atualizadoPor: uid,
         atualizadoEm: FieldValue.serverTimestamp(),
@@ -315,11 +317,12 @@ async function completarMeta({
     });
     const doMes = lancamentos.docs.find((lancamento) => lancamento.id === lancamentoDoMesRef.id && lerDocumento(lancamento).excluidoEm === null);
     const plano = planejarMes({ dados, guardadoCentavos: lerSaldoDaConta({ dados: lerDocumento(conta) ?? {} }), mesAtual, contexto, guardadoNoMesCentavos: lerDocumento(doMes)?.pagoCentavos ?? 0 });
-    const valorDoMes = doMes ? Math.max(plano.sugestaoCentavos, lerDocumento(doMes).pagoCentavos as number) : plano.sugestaoCentavos;
+    const livre = ehReserva(dados);
+    const valorDoMes = livre ? (lerDocumento(doMes)?.pagoCentavos ?? 0) : doMes ? Math.max(plano.sugestaoCentavos, lerDocumento(doMes).pagoCentavos as number) : plano.sugestaoCentavos;
     const concluida = plano.motivo === MOTIVOS_DO_PLANO_DA_META.concluida;
-    const prazoVencido = mesAtual > dados.prazoMes;
+    const prazoVencido = !ehReserva(dados) && mesAtual > dados.prazoMes;
     const mesJaFoiExcluido = !doMes && lancamentos.docs.some((lancamento) => lancamento.id === lancamentoDoMesRef.id);
-    const mudaOMes = !concluida && !prazoVencido && !mesJaFoiExcluido && (!doMes ? plano.sugestaoCentavos > 0 : lerDocumento(doMes).valorCentavos !== valorDoMes);
+    const mudaOMes = !concluida && !prazoVencido && !mesJaFoiExcluido && (!doMes ? livre || plano.sugestaoCentavos > 0 : lerDocumento(doMes).valorCentavos !== valorDoMes || (livre && !lerDocumento(doMes).aporteLivre));
     if (passadosEmAberto.length === 0 && !mudaOMes && !concluida && !reaberta) return;
 
     for (const lancamento of passadosEmAberto) fecharLancamentoEmAberto({ transacao, familiaId, referencia: lancamento.ref, dados: lerDocumento(lancamento), uid });
@@ -328,7 +331,7 @@ async function completarMeta({
       atualizarDocumento(transacao, metaRef, { situacao: SITUACOES_DA_META.concluida, atualizadoEm: FieldValue.serverTimestamp() });
     } else if (mudaOMes && doMes) {
       const pago = lerDocumento(doMes).pagoCentavos as number;
-      atualizarDocumento(transacao, doMes.ref, { valorCentavos: valorDoMes, quitado: pago >= valorDoMes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, doMes.ref, { ...(livre?{aporteLivre:true}:{}), valorCentavos: valorDoMes, quitado: pago >= valorDoMes, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -345,7 +348,8 @@ async function completarMeta({
       gravarDocumento(transacao, lancamentoDoMesRef, {
         tipo: "despesa",
         titulo: dados.nome,
-        valorCentavos: plano.sugestaoCentavos,
+        valorCentavos: valorDoMes,
+        ...(livre?{aporteLivre:true}:{}),
         vencimento: fim,
         competencia: fim,
         categoriaId: ID_DA_CATEGORIA_DE_METAS,
@@ -356,7 +360,7 @@ async function completarMeta({
         fixoId: null,
         valorEstimado: false,
         pagoCentavos: 0,
-        quitado: false,
+        quitado: livre,
         observacao: null,
         excluidoEm: null,
         criadoPor: uid,
@@ -370,7 +374,7 @@ async function completarMeta({
         entidadeId: lancamentoDoMesRef.id,
         acao: ACOES_DO_HISTORICO_DA_META.criadoPelaMeta,
         antes: null,
-        depois: { valorCentavos: plano.sugestaoCentavos },
+        depois: { valorCentavos: valorDoMes },
       });
     }
     atualizarDocumento(transacao, banco.doc(`familias/${familiaId}`), { versao: FieldValue.increment(1) });
@@ -424,6 +428,10 @@ function planejarMes({
 }): SugestaoDoMes {
   const guardadoAntesDoMes = guardadoCentavos - guardadoNoMesCentavos;
   if (guardadoCentavos >= dados.valorAlvoCentavos) return calcularSugestaoDoMes({ faltaCentavos: 0, mesesRestantes: 1, folgaDoMesCentavos: 0, folgasAnterioresCentavos: [] });
+  if (ehReserva(dados)) {
+    const baseCentavos = Math.ceil(contexto.salarioCentavos / 10);
+    return { baseCentavos, sugestaoCentavos: Math.min(baseCentavos, dados.valorAlvoCentavos-guardadoAntesDoMes), motivo:MOTIVOS_DO_PLANO_DA_META.mesNormal };
+  }
   return calcularSugestaoDoMes({
     faltaCentavos: dados.valorAlvoCentavos - guardadoAntesDoMes,
     mesesRestantes: contarMesesEntre({ primeiro: mesAtual, ultimo: dados.prazoMes }),
@@ -472,7 +480,8 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa =
   const caixaLivreCentavos = contas.reduce((s,c) => s + (c.tipo === "reserva" ? 0 : c.saldoCentavos),0)
     - lancamentos.reduce((s,l) => s + (!l.metaId && l.tipo === "despesa" ? l.abertoCentavos : 0),0)
     - faturas.reduce((s,f) => s + Math.max(0,f.abertoCentavos),0) - estimado;
-  return { caixaLivreCentavos, aportesPorMeta, folgaDoMesCentavos: (folgaPorMes.get(mesAtual) ?? 0) - estimado, folgasAnterioresCentavos };
+  const salarioCentavos = lancamentos.filter(l=>l.tipo==="entrada" && l.categoriaId==="salario" && l.vencimento.startsWith(mesAtual) && !/^13[º°]/.test(l.titulo??"")).reduce((s,l)=>s+l.valorCentavos,0);
+  return { salarioCentavos, caixaLivreCentavos, aportesPorMeta, folgaDoMesCentavos: (folgaPorMes.get(mesAtual) ?? 0) - estimado, folgasAnterioresCentavos };
 }
 
 function paraMetaDto({
@@ -492,7 +501,7 @@ function paraMetaDto({
   lancamentoId: string | null;
   guardadoNoMesCentavos: number;
 }): MetaDto {
-  const prazoVencido = mesAtual > dados.prazoMes;
+  const prazoVencido = !ehReserva(dados) && mesAtual > dados.prazoMes;
   const ativa = dados.situacao === SITUACOES_DA_META.ativa;
   const sugestao = planejarMes({ dados, guardadoCentavos, mesAtual, contexto, guardadoNoMesCentavos });
   const media =
@@ -506,7 +515,7 @@ function paraMetaDto({
     guardadoCentavos,
     faltaCentavos: Math.max(0, dados.valorAlvoCentavos - guardadoCentavos),
     primeiroMes: dados.primeiroMes,
-    prazoMes: dados.prazoMes,
+    prazoMes: ehReserva(dados) ? null : dados.prazoMes,
     situacao: dados.situacao,
     contaId: dados.contaId,
     contaOrigemId: dados.contaOrigemId ?? null,
@@ -553,6 +562,6 @@ function erroDeMetaNaoEncontrada(): ErroDeNegocio {
   return new ErroDeNegocio({ codigo: "meta_nao_encontrada", mensagem: "Meta não encontrada.", status: 404 });
 }
 
-function ehReserva(dados:{nome?:string;reservaEmergencia?:boolean}){
+export function ehReserva(dados:{nome?:string;reservaEmergencia?:boolean}){
   return dados.reservaEmergencia ?? /^reserva (de )?emerg[eê]ncia$/i.test(dados.nome?.trim()??"");
 }

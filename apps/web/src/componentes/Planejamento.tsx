@@ -4,7 +4,7 @@ import { DicaDaCaju } from "./Caju";
 import { Icone } from "./Icone";
 import { useValoresOcultos } from "../api/usuario";
 import { useState, type CSSProperties } from "react";
-import { pode, useCartoes, useOperar, usePainel } from "../api/financeiro";
+import { pode, useOperar, usePainel } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -29,7 +29,6 @@ function Projecao() {
   const textos = useTextos();
   const t = textos.gestao;
   const plano = usePainel(familia.id,"plano",true);
-  const [tetos, abrir] = useState(false);
   const [selecionado, selecionar] = useState<string | null>(null);
   const ocultos = useValoresOcultos();
   if (plano.error) return <p role="alert">{plano.error.message}</p>;
@@ -40,7 +39,6 @@ function Projecao() {
   const escala = Math.max(1, ...meses.flatMap(m => [m.entradas, m.despesas]));
   const indice = meses.findIndex(m => m.mes === selecionado);
   const m = meses[indice];
-  const alertas = plano.data.tetos.filter(l => l.valorCentavos > 0 && l.usado * 100 >= l.valorCentavos * l.alerta);
   return <div className="grid min-w-0 gap-4">
     <DicaDaCaju plano={plano.data} />
     <section className="rounded-3xl border border-borda bg-linear-to-br from-destaque-fundo to-superficie px-4 pt-4">
@@ -139,27 +137,21 @@ function Projecao() {
       <summary className="cursor-pointer font-semibold">{t.aumento} ({aumentos.length})</summary>
       {aumentos.map((a,i) => <p className="pt-2" key={i}><ValorProtegido>{a.nome}</ValorProtegido> +{dinheiro(a.aumento)}</p>)}
     </details>}
-    <details id="plano-tetos" className={classes.cartao + " scroll-mt-20"} onToggle={e => abrir(e.currentTarget.open)}>
-      <summary className="cursor-pointer font-semibold">{t.tetos}{alertas.length > 0 && <span className={classes.situacaoAtencao}> · {t.limite} ({alertas.length})</span>}</summary>
-      {alertas.map(l => <p key={l.cartaoId ?? "geral"} className={classes.situacaoAtencao}><ValorProtegido>{l.cartaoId ? l.nome : t.geral}</ValorProtegido> · {dinheiro(l.usado)} / {dinheiro(l.valorCentavos)}</p>)}
-      {tetos && <Tetos />}
-    </details>
+
   </div>;
 }
 
-function Tetos() {
-  const { familia } = useFamiliaAtual();
-  const t = useTextos().gestao;
-  const cartoes = useCartoes({ familiaId: familia.id });
-  const plano = usePainel(familia.id,"plano",true);
-  return <div className="grid gap-3 py-3">
-    <p className={classes.ajudaDoCampo}>{t.explicarTeto}</p>
-    {cartoes.error && <p role="alert">{cartoes.error.message}</p>}
-    {[{id:null,nome:t.geral},...(cartoes.data ?? [])].map(c => {
-      const l = plano.data?.tetos.find(x => x.cartaoId === c.id);
-      return <Teto key={(c.id ?? "geral") + "-" + l?.valorCentavos + "-" + l?.alerta} nome={c.nome} id={c.id} inicial={l?.valorCentavos ?? 0} percentual={l?.alerta ?? 80} />;
-    })}
-  </div>;
+export function TetoDoCartao({id}:{id:string|null}) {
+  const {familia}=useFamiliaAtual();
+  const plano=usePainel(familia.id,"plano",true);
+  if(plano.error) return <button onClick={()=>void plano.refetch()}>Recarregar teto mensal</button>;
+  if(!plano.data) return <p role="status">Carregando teto…</p>;
+  const atual=plano.data.tetos.find(t=>t.cartaoId===id);
+  if(!atual?.valorCentavos && !pode(familia,"tetos")) return null;
+  return <section className={classes.cartao}>
+    <Teto key={String(id)+":"+atual?.valorCentavos+":"+atual?.alerta} id={id} nome={id?"Teto mensal":"Teto geral dos cartões"} inicial={atual?.valorCentavos??0} percentual={atual?.alerta??80}/>
+    {!!atual?.valorCentavos && <p>Uso neste mês · {dinheiro(atual.usado)}</p>}
+  </section>;
 }
 
 function Teto({ nome,id,inicial,percentual }: {nome:string;id:string|null;inicial:number;percentual:number}) {
@@ -169,11 +161,12 @@ function Teto({ nome,id,inicial,percentual }: {nome:string;id:string|null;inicia
   const [valorCentavos, mudar] = useState(inicial);
   const [alerta, avisar] = useState(percentual);
   const op = useOperar(familia.id);
-  const resumo = <><ValorProtegido>{nome}</ValorProtegido> · {dinheiro(inicial)}</>;
+  const resumo = <><ValorProtegido>{nome}</ValorProtegido> · {inicial?dinheiro(inicial):"Definir"}</>;
   if (!pode(familia,"tetos")) return <p>{resumo}</p>;
   return <details>
     <summary className="cursor-pointer py-3">{resumo}</summary>
     <div className="grid gap-2 pt-2">
+      <p className={classes.ajudaDoCampo}>Use zero para desativar. O teto gera um aviso e não bloqueia compras.</p>
       <label>{t.teto}<CampoDeValor centavos={valorCentavos} aoMudar={mudar} tamanho="normal" /></label>
       <label>{t.alerta}<input type="number" className={classes.campo} min={1} max={100} value={alerta} onChange={e => avisar(Number(e.target.value))} /></label>
       <button className={classes.botaoSecundario} type="button" disabled={op.isPending || (inicial === valorCentavos && percentual === alerta) || alerta < 1 || alerta > 100 || !Number.isInteger(alerta)}

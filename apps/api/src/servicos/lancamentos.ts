@@ -107,7 +107,7 @@ export async function listarLancamentosPorVencimento({
   const documentos = await consultas.vencimentos(familiaId, inicio, fim, incluirAtrasados, somenteAbertos);
   return documentos
     .flatMap(({ id, dados, revisao }) => {
-      if (dados.excluidoEm !== null || dados.cartaoId || dados.vencimento > fim) return [];
+      if ((dados.aporteLivre && !dados.pagoCentavos) || dados.excluidoEm !== null || dados.cartaoId || dados.vencimento > fim) return [];
       return [{ ...paraLancamentoDto({ id, dados }), revisao }];
     })
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento) || (a.titulo ?? "").localeCompare(b.titulo ?? "", "pt-BR"));
@@ -316,7 +316,15 @@ export async function pagarLancamento({
       if (valorReal !== undefined && valorReal < dados.pagoCentavos) {
         throw new ErroDeNegocio({ codigo: "valor_abaixo_do_pago", mensagem: "O valor real não pode ser menor que o já pago.", status: 409 });
       }
-      const valorDoLancamento: number = valorReal ?? dados.valorCentavos;
+      if (dados.aporteLivre) {
+        const meta=lerDocumento(await transacao.get(banco.doc("familias/"+familiaId+"/metas/"+dados.metaId)));
+        const destino=lerDocumento(await transacao.get(banco.doc("familias/"+familiaId+"/contas/"+dados.contaDestinoId)));
+        const saldo=(destino?.saldoInicialCentavos??0)+(destino?.efeitosAcumuladosCentavos??0);
+        if(!meta || meta.situacao!=="ativa" || meta.contaId!==dados.contaDestinoId || !valorCentavos ||
+           saldo+valorCentavos>meta.valorAlvoCentavos || data.slice(0,7)!==dados.vencimento.slice(0,7))
+          throw new ErroDeNegocio({codigo:"aporte_invalido",mensagem:"Confira o valor restante e o mês da reserva.",status:409});
+      }
+      const valorDoLancamento: number = dados.aporteLivre ? dados.pagoCentavos+valorCentavos! : valorReal ?? dados.valorCentavos;
       const restante = valorDoLancamento - dados.pagoCentavos;
       if (valorReal !== undefined && restante === 0 && valorCentavos === undefined) {
         const confirmado = { valorCentavos: valorReal, valorEstimado: false, quitado: true };
@@ -369,7 +377,7 @@ export async function pagarLancamento({
         criadoEm: FieldValue.serverTimestamp(),
       });
       const valorConfirmado = {
-        ...(valorReal === undefined ? {} : { valorCentavos: valorReal }),
+        ...(dados.aporteLivre ? {valorCentavos:novoPago} : valorReal === undefined ? {} : { valorCentavos: valorReal }),
         ...(valorReal !== undefined || quitado ? { valorEstimado: false } : {}),
       };
       atualizarDocumento(transacao, lancamentoRef, {
@@ -460,7 +468,7 @@ export async function estornarPagamento({
         criadoPor: uid,
         criadoEm: FieldValue.serverTimestamp(),
       });
-      atualizarDocumento(transacao, lancamentoRef, { pagoCentavos: novoPago, quitado: false, atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
+      atualizarDocumento(transacao, lancamentoRef, { pagoCentavos: novoPago, quitado: !!dados.aporteLivre, ...(dados.aporteLivre?{valorCentavos:novoPago}:{}), atualizadoPor: uid, atualizadoEm: FieldValue.serverTimestamp() });
       registrarHistorico({
         transacao,
         familiaId,
@@ -471,7 +479,7 @@ export async function estornarPagamento({
         antes: { pagoCentavos: dados.pagoCentavos },
         depois: { contaId: dadosDoPagamento.contaId, pagoCentavos: novoPago, pagamentoId },
       });
-      return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, pagoCentavos: novoPago, quitado: false } });
+      return paraLancamentoDto({ id: lancamentoId, dados: { ...dados, pagoCentavos: novoPago, quitado: !!dados.aporteLivre, ...(dados.aporteLivre?{valorCentavos:novoPago}:{}) } });
     },
   });
 }

@@ -330,6 +330,7 @@ export const esquemaCartao = z
 export const esquemaListaDeCartoes = z.object({ cartoes: z.array(esquemaCartao) }).openapi("ListaDeCartoes");
 export const esquemaDadosDoCartao = z
   .object({
+    tetoMensalCentavos: esquemaCentavos.optional(),
     nome: esquemaTextoCurto.max(60),
     titular: esquemaTextoCurto.max(60),
     emissor: z.enum(EMISSORES_DE_CARTAO),
@@ -473,7 +474,7 @@ export const esquemaMeta = z
     guardadoCentavos: z.number().int(),
     faltaCentavos: z.number().int(),
     primeiroMes: z.string(),
-    prazoMes: z.string(),
+    prazoMes: z.string().nullable(),
     situacao: z.enum(Object.values(SITUACOES_DA_META) as [string, ...string[]]),
     contaId: z.string(),
     contaOrigemId: z.string().nullable(),
@@ -489,10 +490,11 @@ export const esquemaDadosDaMeta = z
     reservaEmergencia:z.boolean().optional(),
     nome: esquemaTextoCurto.max(60),
     valorAlvoCentavos: esquemaCentavos,
-    prazoMes: esquemaMes,
+    prazoMes: esquemaMes.optional(),
     jaGuardadoCentavos: z.number().int().min(0).max(VALOR_MAXIMO_EM_CENTAVOS).optional(),
     contaOrigemId: esquemaIdentificador.nullish(),
   })
+  .refine(d=>d.reservaEmergencia || !!d.prazoMes, {message:"Informe o prazo da meta.",path:["prazoMes"]})
   .openapi("DadosDaMeta");
 export const esquemaAlteracoesDaMeta = z
   .object({
@@ -573,7 +575,7 @@ export const esquemaPlano = z.object({
   parcelas: z.array(z.object({ aberta: z.boolean().nullable(), fechamento: esquemaMes, cartaoId: z.string(), compraId: z.string(), titulo: z.string().nullable(), vencimento: esquemaData, numero: z.number(), total: z.number(), valorCentavos: z.number() })),
   meses: z.array(z.object({ mes: esquemaMes, comprometidoCentavos: z.number().int(), assinaturas: z.number().int(), entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
   aumentos: z.array(z.object({ nome: z.string(), aumento: z.number().int() })),
-  tetos: z.array(z.object({ nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
+  tetos: z.array(z.object({ usoPorMes:z.array(z.number().int()).optional(), nome: z.string(), cartaoId: z.string().nullable(), valorCentavos: z.number().int(), alerta: z.number(), usado: z.number().int() })),
 }).openapi("Plano");
 
 export const consultaAnalise = z.object({ mes: esquemaMes, anual: z.enum(["sim","nao"]) });

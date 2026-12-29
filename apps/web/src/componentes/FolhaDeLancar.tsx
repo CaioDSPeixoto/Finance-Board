@@ -434,7 +434,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo }: { rapido?:boolea
         {soCartao && cartoes.data?.length===0 && <p role="status">Peça ao dono da família para cadastrar um cartão.</p>}
         {!autorizado && !soCartao && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
         <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={classes.botaoPrimario+" min-h-14 text-base "+(simples?"sticky bottom-0":"")}>
-          <Icone nome="confirmar" />
+          {ocupado ? <span aria-hidden="true" className="carregando-acao"/> : <Icone nome="confirmar" />}
           {rotuloDoSalvar}
         </button>
       </form>

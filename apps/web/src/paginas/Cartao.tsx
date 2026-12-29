@@ -1,3 +1,4 @@
+import { TetoDoCartao } from "../componentes/Planejamento";
 import { AvisoDaCaju } from "../componentes/AvisoDaCaju";
 import { datasDaFatura } from "../utilidades/cicloFatura";
 import { OpcoesCartao } from "../componentes/OpcoesCartao";
@@ -100,6 +101,7 @@ export function Cartao() {
         <div className="flex flex-col gap-3">
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
+          {!cartao.arquivado && <TetoDoCartao id={cartao.id}/>}
           {!cartao.arquivado && <GestaoDoCartao parcelasIniciais={parametros.get("modo")==="parcelas"} key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />}
         </div>
       )}

@@ -1,9 +1,4 @@
 import { ferramentas } from "../textos/ferramentas";
-import { Radar } from "../componentes/Radar";
-import { Dividas } from "../componentes/Dividas";
-import { Relatorios } from "../componentes/Relatorios";
-import { LeituraDaCaju } from "../componentes/LeituraDaCaju";
-import { Orcamentos } from "../componentes/Orcamentos";
 import { Simulador } from "../componentes/Simulador";
 import { useSearchParams } from "react-router";
 import { useAnalise, useCartoes, useCategorias, useContas, usePainel } from "../api/financeiro";
@@ -20,6 +15,7 @@ export function Financas() {
 
 function Painel() {
   const { familia } = useFamiliaAtual();
+
   const [params, mudar] = useSearchParams();
   const ferramenta = ferramentas.find(f=>f.titulo===params.get("aba")) ?? ferramentas[0]!;
   const aba = ferramenta.titulo;
@@ -33,8 +29,8 @@ function Painel() {
       </select>
       <span className={classes.textoSuave}>{ferramenta.descricao}</span>
     </label>
-    {aba==="Dívidas" ? <Dividas/> : aba==="Simulador" ? <Compra familiaId={familiaId} hoje={hoje}/> :
-      <PorCategoria familiaId={familiaId} hoje={hoje} aba={aba}/>}
+    {aba==="Simulador" ? <Compra familiaId={familiaId} hoje={hoje}/> :
+      <PorCategoria familiaId={familiaId} hoje={hoje}/>}
   </main>;
 }
 
@@ -52,14 +48,11 @@ function Falha({tentar}:{tentar:()=>void}) {
   return <button className={classes.botaoSecundario} onClick={tentar}>Falha ao carregar. Tentar novamente</button>;
 }
 
-function PorCategoria({familiaId,hoje,aba}: Contexto & {aba:string}) {
+function PorCategoria({familiaId,hoje}: Contexto) {
   const categorias = useCategorias({familiaId});
   if (categorias.error) return <Falha tentar={()=>void categorias.refetch()} />;
   if (!categorias.data) return <CarregamentoCaju modo="plano" />;
   const nomes = new Map(categorias.data.map(c=>[c.id,c.nome]));
-  if (aba==="Relatórios") return <Relatorios atual={hoje.slice(0,7)} nomes={nomes} />;
-  if (aba==="Orçamentos") return <Orcamentos hoje={hoje} categorias={categorias.data} />;
-  if (aba==="Radar da Caju") return <Inteligencia familiaId={familiaId} hoje={hoje} nomes={nomes}/>;
   return <VisaoGeral familiaId={familiaId} hoje={hoje} nomes={nomes} />;
 }
 
@@ -72,17 +65,7 @@ function VisaoGeral({familiaId,hoje,nomes}: Contexto & {nomes:Map<string,string>
   if (erro) return <Falha tentar={()=>void erro.refetch()} />;
   if (!dados.data || !plano.data || !contas.data || !cartoes.data) return <CarregamentoCaju modo="plano" />;
   return <>
-    <LeituraDaCaju dados={dados.data} plano={plano.data} hoje={hoje} nomes={nomes} />
     <Diagnostico dados={dados.data} plano={plano.data} nomes={nomes} contas={contas.data}
       divida={cartoes.data.reduce((s,c)=>s+c.usadoCentavos,0)} />
   </>;
-}
-
-function Inteligencia({familiaId,hoje,nomes}: Contexto & {nomes:Map<string,string>}) {
-  const plano = usePainel(familiaId,"plano",true);
-  const dados = useAnalise(familiaId,hoje.slice(0,7));
-  const erro = plano.error ? plano : dados.error ? dados : null;
-  if (erro) return <Falha tentar={()=>void erro.refetch()} />;
-  if (!dados.data || !plano.data) return <CarregamentoCaju modo="plano" />;
-  return <Radar dados={dados.data} plano={plano.data} familiaId={familiaId} nomes={nomes}/>;
 }

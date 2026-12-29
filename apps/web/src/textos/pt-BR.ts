@@ -14,7 +14,7 @@ export const ptBR = {
       contexto: "Sinalizar só dicas sobre meus dados",
       manual: "Somente quando eu pedir",
     },
-    local: "Toque na Caju para ler a dica. Esta preferência vale neste navegador.",
+    local: "Um sinal por tela ao dia neste navegador. Toque na Caju quando quiser consultar a dica.",
     ajuda: "Entender esta tela",
     explicacoes: {
       "": "O saldo disponível exclui as reservas. A previsão soma o que falta receber e desconta os compromissos pendentes. Toque no olho para ocultar valores.",
@@ -69,9 +69,9 @@ export const ptBR = {
       { rota: "/cartoes", alvo: "cartoes", titulo: "Acompanhe as faturas", texto: "Abra o cartão e escolha o mês de fechamento. Use Registrar fatura para um saldo existente ou Registrar compra para uma compra nova." },
       { rota: "/menu", alvo: "contas", titulo: "Onde está o dinheiro?", texto: "Em Contas, confira o extrato. Para mover dinheiro entre contas da família, use uma transferência." },
       { rota: "/menu", alvo: "metas", titulo: "Quando quiser guardar dinheiro", texto: "Metas é opcional. Escolha um objetivo e acompanhe quanto falta para alcançá-lo." },
-      { rota: "/chamados", alvo: "suporte", titulo: "Fale com a equipe", texto: "Em Menu → Extras opcionais → Sugestões e problemas, envie uma ideia ou relate um erro com um print. Volte aqui para acompanhar o chamado e responder." },
       { rota: "/planejamento", alvo: "planejamento", titulo: "Planeje os próximos meses", texto: "Abra um mês para revisar o saldo previsto e as parcelas. No Menu, busque uma tarefa ou reveja os primeiros passos." },
       { rota: "/", alvo: "privacidade", titulo: "Proteja seus valores", texto: "O olho esconde os valores nas telas. Use-o quando alguém estiver por perto." },
+      { rota: "/chamados", alvo: "suporte", titulo: "Fale com a equipe", texto: "Em Menu → Sugestões e problemas, envie uma ideia ou relate um erro com um print. Volte aqui para acompanhar o chamado e responder." },
     ],
     indisponivel: "Esta opção não está disponível agora. Você pode continuar o guia.",
 
@@ -134,7 +134,7 @@ export const ptBR = {
     instrucoes: "O saldo em aberto será quitado no crédito. O dinheiro sairá da conta ao pagar a fatura.",
   },
   permissoes: {
-    orcamento: "Define orçamento", indexarFaturas: "Otimiza consultas de faturas", gerirAssinatura: "Gerencia assinaturas", assinatura: "Cadastra assinaturas", encerrarAssinatura: "Encerra assinaturas", resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos, orçamentos e alertas",
+    orcamento: "Define orçamento", indexarFaturas: "Otimiza consultas de faturas", gerirAssinatura: "Gerencia assinaturas", assinatura: "Cadastra assinaturas", encerrarAssinatura: "Encerra assinaturas", resgatar: "Resgata reservas de metas", ajustar: "Ajusta saldos de contas", estornarTransferencia: "Estorna transferências", restaurar: "Restaura lançamentos", conferir: "Registra conferências de faturas", tetos: "Configura tetos e alertas de crédito",
     transferir: "Transfere entre contas",
     "lancar": "Faz lançamentos",
     "editar": "Edita e adia lançamentos",

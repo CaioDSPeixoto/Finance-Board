@@ -42,7 +42,7 @@ function Colecao({mes}:{mes:string}) {
   const visiveis = lista.filter(s=>filtro==="Todos" || s.completo===(filtro==="Obtidos"));
   const atual = visiveis.find(s=>s.id===foco) ?? visiveis.find(s=>!s.completo) ?? visiveis[0];
   const periodo = [-3,-2,-1,0].map(deslocamento=>deslocarMes({mes,deslocamento}));
-  const podeAgir = atual && (atual.id==="orcamento" ? pode(familia,"tetos") :
+  const podeAgir = atual && (
     atual.id==="meta" ? pode(familia,"metas") : atual.id==="inicio" ? pode(familia,"lancar") :
     atual.id==="categorias" ? pode(familia,"editar") : pode(familia,"pagar"));
   return <>

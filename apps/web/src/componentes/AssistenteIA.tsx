@@ -8,9 +8,9 @@ import { classes } from "../tema/classes";
 
 type Estado = components["schemas"]["EstadoIA"];
 const destinos = {
-  orcamento: ["?aba=Orçamentos","Revisar orçamentos"],
+  orcamento: ["/planejamento","Revisar planejamento"],
   plano: ["/planejamento","Conferir planejamento"],
-  radar: ["?aba=Radar%20da%20Caju","Voltar ao radar"],
+  radar: ["/financas","Ver diagnóstico"],
 } as const;
 
 export function AssistenteIA() {

@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.7.0"
+    "version": "1.8.0"
   },
   "components": {
     "securitySchemes": {
@@ -1395,6 +1395,12 @@
             "items": {
               "type": "object",
               "properties": {
+                "usoPorMes": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
                 "nome": {
                   "type": "string"
                 },
@@ -3064,6 +3070,13 @@
       "DadosDoCartao": {
         "type": "object",
         "properties": {
+          "tetoMensalCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
           "nome": {
             "type": "string",
             "minLength": 1,
@@ -3659,7 +3672,8 @@
             "type": "string"
           },
           "prazoMes": {
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "situacao": {
             "type": "string",
@@ -3813,8 +3827,7 @@
         },
         "required": [
           "nome",
-          "valorAlvoCentavos",
-          "prazoMes"
+          "valorAlvoCentavos"
         ]
       },
       "AlteracoesDaMeta": {
