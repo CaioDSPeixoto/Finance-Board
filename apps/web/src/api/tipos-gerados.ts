@@ -931,8 +931,16 @@ export interface paths {
                         /** Format: uri */
                         endpoint: string;
                         /** @enum {string} */
-                        acao: "consultar" | "ativar" | "desativar";
+                        acao: "consultar" | "ativar" | "desativar" | "testar";
+                        chaves?: {
+                            p256dh: string;
+                            auth: string;
+                        };
                         preferencias?: {
+                            movimentos?: boolean;
+                            suporte?: boolean;
+                            silencioInicio?: number;
+                            silencioFim?: number;
                             contas: boolean;
                             faturas: boolean;
                             antecedencia: 0 | 1 | 3;
@@ -7585,6 +7593,10 @@ export interface components {
             chave: string;
             permitido: boolean;
             preferencias: {
+                movimentos?: boolean;
+                suporte?: boolean;
+                silencioInicio?: number;
+                silencioFim?: number;
                 contas: boolean;
                 faturas: boolean;
                 antecedencia: 0 | 1 | 3;

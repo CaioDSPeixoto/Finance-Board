@@ -35,6 +35,7 @@ export async function chamarApi<TResposta>({
 
   let resposta: Response;
   try {
+    if (!navigator.onLine) throw new Error(CODIGO_SEM_CONEXAO);
     resposta = await fetch(caminho, {
       method: metodo,
       credentials: "same-origin",

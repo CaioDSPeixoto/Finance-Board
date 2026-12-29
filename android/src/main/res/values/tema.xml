@@ -1,0 +1,10 @@
+<resources>
+    <string name="asset_statements" translatable="false">[{\"relation\":[\"delegate_permission/common.handle_all_urls\"],\"target\":{\"namespace\":\"web\",\"site\":\"https://finance-board-weld.vercel.app\"}}]</string>
+    <color name="creme">#FFF7EA</color>
+    <style name="Caju" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/creme</item>
+        <item name="android:statusBarColor">@color/creme</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:colorAccent">#29674C</item>
+    </style>
+</resources>

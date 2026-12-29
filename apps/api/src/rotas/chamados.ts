@@ -1,3 +1,4 @@
+import { avisarEvento } from "../servicos/push.ts";
 import { randomUUID } from "node:crypto";
 import { OpenAPIHono, createRoute, z } from "@hono/zod-openapi";
 import { FieldPath, type DocumentData } from "firebase-admin/firestore";
@@ -113,7 +114,10 @@ export const rotasDeChamados=new OpenAPIHono<AmbienteDaRequisicao>()
     const numero=String(d.versao);
     tx.create(ref.collection("mensagens").doc(numero),{numero:d.versao,texto:reabertura?"Chamado reaberto.":entrada.texto,estado:d.estado,admin,data,imagem:!reabertura && !!entrada.imagem});
     if(!reabertura && entrada.imagem) tx.create(ref.collection("imagens").doc(numero),{imagem:entrada.imagem});
-    return resumo.parse(d);
+    return {dados:resumo.parse(d),autor:d.autor as string};
   });
-  return c.json(result,200);
+  if(admin && entrada.acao==="responder" && result.autor!==u.uid) {
+    await avisarEvento({tipo:"suporte",uid:result.autor,chamado:result.dados.id}).catch(()=>console.warn("Falha no aviso de suporte"));
+  }
+  return c.json(result.dados,200);
 });

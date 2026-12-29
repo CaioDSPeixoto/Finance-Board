@@ -1,3 +1,4 @@
+import webpush from 'web-push';
 import { exigirDentroDoLimitePorConta } from "./limiteDeTentativas.ts";
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { z } from "@hono/zod-openapi";
@@ -9,12 +10,15 @@ import { obterBanco } from "../firebase.ts";
 import { exigirPapel } from "./permissoes.ts";
 
 const hash = (s:string)=>createHash("sha256").update(s).digest("hex");
+const chaves=z.object({p256dh:z.string().regex(/^[A-Za-z0-9_-]{87}$/),auth:z.string().regex(/^[A-Za-z0-9_-]{22}$/)});
 const canais = z.object({
+  movimentos:z.boolean().optional(), suporte:z.boolean().optional(),
+  silencioInicio:z.number().int().min(0).max(23).optional(), silencioFim:z.number().int().min(0).max(23).optional(),
   contas:z.boolean(), faturas:z.boolean(), antecedencia:z.union([z.literal(0),z.literal(1),z.literal(3)]),
 }).strict();
 export const pedidoPush = z.object({
   endpoint:z.string().max(2048).url(),
-  acao:z.enum(["consultar","ativar","desativar"]),
+  acao:z.enum(["consultar","ativar","desativar","testar"]), chaves:chaves.optional(),
   preferencias:canais.optional(),
 }).strict();
 export const estadoPush = z.object({
@@ -62,6 +66,15 @@ export async function dispositivo(familiaId:string,uid:string,pedido?:z.infer<ty
   validarDestino(endpoint,config);
   if (acao==="ativar") await exigirDentroDoLimitePorConta({acao:"push",conta:uid,maximo:10,janelaEmMinutos:60});
   const ref = db.collection("dispositivosPush").doc(hash(endpoint));
+  if(acao==="testar") {
+    await exigirDentroDoLimitePorConta({acao:"testePush",conta:uid,maximo:3,janelaEmMinutos:15});
+    const doc=await ref.get();
+    if(!permitido || doc.get("uid")!==uid || doc.get("familiaId")!==familiaId || doc.get("expira")<=Date.now())
+      throw new ErroDeNegocio({codigo:"push_inativo",status:409,mensagem:"Ative ou renove os avisos primeiro."});
+    const status=await entregar(doc,config,"teste");
+    if(status<200 || status>=300) throw new ErroDeNegocio({codigo:"push_falha",status:409,mensagem:"Renove os avisos e tente de novo."});
+    return {...estado,preferencias:canais.parse(doc.get("preferencias"))};
+  }
   return db.runTransaction(async tx=>{
     const anterior = (await tx.get(ref)).data();
     const proprio = anterior?.uid===uid && anterior?.familiaId===familiaId;
@@ -70,21 +83,24 @@ export async function dispositivo(familiaId:string,uid:string,pedido?:z.infer<ty
       return estado;
     }
     if (!permitido) throw new ErroDeNegocio({status:403,codigo:"push_bloqueado",mensagem:"Notificações desativadas na família."});
-    if (acao==="consultar") return {...estado,preferencias:proprio?canais.parse(anterior?.preferencias):null};
-    if (!proprio && (await tx.get(db.collection("dispositivosPush").where("uid","==",uid).limit(5))).size>=5)
+    if (acao==="consultar") return {...estado,preferencias:proprio && anterior?.expira>Date.now()?canais.parse(anterior.preferencias):null};
+    if (anterior?.uid!==uid && (await tx.get(db.collection("dispositivosPush").where("uid","==",uid).limit(5))).size>=5)
       throw new ErroDeNegocio({status:429,codigo:"push_limite",mensagem:"Limite de cinco aparelhos atingido."});
-    if (!preferencias || !(preferencias.contas || preferencias.faturas))
+    if (!preferencias || !(preferencias.contas || preferencias.faturas || preferencias.movimentos || preferencias.suporte))
       throw new ErroDeNegocio({status:400,codigo:"push_vazio",mensagem:"Selecione ao menos um aviso."});
-    tx.set(ref,{uid,familiaId,preferencias,expira:Date.now()+90*86400000,
+    if((preferencias.silencioInicio??20)===(preferencias.silencioFim??8)) throw new ErroDeNegocio({codigo:"horario",status:400,mensagem:"Escolha horários diferentes."});
+    tx.set(ref,{...(pedido.chaves?{chaves:cifrarValor({chave:config.chave,valor:pedido.chaves,contexto:ref.path+"/keys"})}:{}),
+      ultimoSuporte:proprio?anterior?.ultimoSuporte??0:0,ultimoMovimento:proprio?anterior?.ultimoMovimento??0:0,uid,familiaId,preferencias,expira:Date.now()+90*86400000,
       destino:cifrarValor({chave:config.chave,valor:endpoint,contexto:ref.path}),
       ultimo:proprio?anterior?.ultimo??"":"",grupo:proprio?anterior?.grupo??"":"",proxima:Date.now()});
     return {...estado,preferencias};
   });
 }
 
-// Sem payload. O dispositivo recebe apenas um sinal, sem dados da família.
-async function enviar(endpoint:string, config:Config) {
+// Inscrições antigas recebem apenas um sinal até a renovação.
+async function enviar(endpoint:string, config:Config,tipo:string,keys?:z.infer<typeof chaves>,chamado?:string) {
   const url = validarDestino(endpoint,config);
+  const corpo=keys?webpush.encrypt(keys.p256dh,keys.auth,JSON.stringify({tipo,chamado}),"aes128gcm").cipherText:undefined;
   if (!config.real) return url.pathname==="/expirado"?410:201;
   const codificar = (valor:object)=>Buffer.from(JSON.stringify(valor)).toString("base64url");
   const token = codificar({typ:"JWT",alg:"ES256"})+"."+codificar({
@@ -92,7 +108,8 @@ async function enviar(endpoint:string, config:Config) {
   });
   const assinatura = sign("sha256",Buffer.from(token),{key:config.privada,dsaEncoding:"ieee-p1363"}).toString("base64url");
   const res = await fetch(url,{method:"POST",redirect:"error",signal:AbortSignal.timeout(6000),
-    headers:{TTL:"14400",Urgency:"normal",Topic:"caju-diario",
+    ...(corpo?{body:new Uint8Array(corpo)}:{}),
+    headers:{...(corpo?{"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream"}:{}),TTL:"14400",Urgency:tipo==="diario"?"normal":"high",Topic:"caju-"+tipo,
       Authorization:"vapid t="+token+"."+assinatura+", k="+config.publica}});
   return res.status;
 }
@@ -140,12 +157,11 @@ export async function despacharPush() {
     }
     const fuso = f.get("fuso");
     const hoje = obterHojeNoFuso({fuso});
-    const hora = Number(new Intl.DateTimeFormat("pt-BR",{timeZone:fuso,hour:"2-digit",hourCycle:"h23"}).format(agora));
-    if (config.real && (hora<8 || hora>=20)) {
+    const prefs = canais.parse(d.preferencias);
+    if ((!prefs.contas && !prefs.faturas) || silencioso(fuso,prefs,agora)) {
       await doc.ref.update({proxima:agora+3600000},{lastUpdateTime:doc.updateTime});
       return;
     }
-    const prefs = canais.parse(d.preferencias);
     if (!cache.has(familia.id)) cache.set(familia.id,pendencias(familia,hoje));
     const fim = somarDias({data:hoje,dias:prefs.antecedencia});
     const alertas = (await cache.get(familia.id)!).filter(a=>prefs[a.tipo] && a.data<=fim && (!f.get("inicioAcompanhamento") || f.get("inicioAcompanhamento")>hoje || a.data>=f.get("inicioAcompanhamento") || f.get("pendenciasMantidas")?.includes((a.tipo==="contas"?"l:":"f:")+a.id)))
@@ -156,7 +172,6 @@ export async function despacharPush() {
       await doc.ref.update({proxima,...(!alertas.length?{grupo:""}:{})},{lastUpdateTime:doc.updateTime});
       return;
     }
-    const destino = String(decifrarValor({chave:config.chave,valor:d.destino,contexto:doc.ref.path}));
     // Reserva antes da entrega. Duas execuções simultâneas não enviam o mesmo lote.
     const reserva = await db.runTransaction(async tx=>{
       const [atual,acesso,raiz] = await tx.getAll(doc.ref,membro,familia);
@@ -166,7 +181,7 @@ export async function despacharPush() {
       return true;
     });
     if (!reserva) return;
-    const status = await enviar(destino,config);
+    const status = await entregar(doc,config,"diario");
     if (status===404 || status===410) {
       await db.runTransaction(async tx=>{
         if ((await tx.get(doc.ref)).get("destino")===d.destino) tx.delete(doc.ref);
@@ -188,4 +203,55 @@ export async function removerDispositivos(uid:string) {
   const dispositivos = await banco.collection("dispositivosPush").where("uid","==",uid).get();
   for (const doc of dispositivos.docs) lote.delete(doc.ref);
   if (dispositivos.size) await lote.commit();
+}
+
+type Evento = {tipo:"movimentos";familiaId:string;autor:string} | {tipo:"suporte";uid:string;chamado:string};
+function silencioso(fuso:string, prefs:z.infer<typeof canais>, agora:number) {
+  const hora=Number(new Intl.DateTimeFormat("pt-BR",{timeZone:fuso,hour:"2-digit",hourCycle:"h23"}).format(agora));
+  const inicio=prefs.silencioInicio??20, fim=prefs.silencioFim??8;
+  return inicio<fim ? hora>=inicio && hora<fim : hora>=inicio || hora<fim;
+}
+
+// Só após o commit. Falhas de entrega não desfazem operações financeiras.
+export async function avisarEvento(evento:Evento) {
+  const config=configuracao();
+  if(!config) return;
+  const db=obterBanco();
+  const lista=await db.collection("dispositivosPush")
+    .where(evento.tipo==="movimentos"?"familiaId":"uid","==",evento.tipo==="movimentos"?evento.familiaId:evento.uid)
+    .limit(100).get();
+  const agora=Date.now();
+  const campo=evento.tipo==="suporte"?"ultimoSuporte":"ultimoMovimento";
+  const intervalo=evento.tipo==="suporte"?60000:900000;
+  const resultados=await Promise.allSettled(lista.docs.map(async doc=>{
+    const d=doc.data(), prefs=canais.parse(d.preferencias);
+    if(!prefs[evento.tipo] || d.expira<=agora || (evento.tipo==="movimentos" && d.uid===evento.autor)
+       || agora-(d[campo]??0)<intervalo) return;
+    const familia=db.collection("familias").doc(d.familiaId);
+    const enviarAgora=await db.runTransaction(async tx=>{
+      const [atual,f,m]=await tx.getAll(doc.ref,familia,familia.collection("membros").doc(d.uid));
+      if(!atual?.updateTime?.isEqual(doc.updateTime) || !f?.exists || f.get("excluidoEm") ||
+         !m?.exists || m.get("familiaExcluida") || m.get("recebeNotificacoes")===false ||
+         silencioso(f.get("fuso"),prefs,agora)) return false;
+      tx.update(doc.ref,{[campo]:agora});
+      return true;
+    });
+    if(enviarAgora) {
+      const status=await entregar(doc,config,evento.tipo,evento.tipo==="suporte"?evento.chamado:undefined);
+      if(status!==404 && status!==410 && (status<200 || status>=300)) throw new Error("Entrega recusada");
+      if(status===404 || status===410) await db.runTransaction(async tx=>{
+        if((await tx.get(doc.ref)).get("destino")===d.destino) tx.delete(doc.ref);
+      });
+    }
+  }));
+  const falhas=resultados.filter(r=>r.status==="rejected").length;
+  if(falhas) console.warn("Falhas de entrega push",falhas);
+}
+
+function entregar(doc:FirebaseFirestore.DocumentSnapshot,config:Config,tipo:string,chamado?:string){
+  const contexto=doc.ref.path,chave=config.chave;
+  const endpoint=String(decifrarValor({chave,valor:doc.get("destino"),contexto}));
+  const valor=doc.get("chaves");
+  const keys=valor ? chaves.parse(decifrarValor({chave,valor,contexto:contexto+"/keys"})) : undefined;
+  return enviar(endpoint,config,tipo,keys,chamado);
 }

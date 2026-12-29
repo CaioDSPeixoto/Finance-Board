@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "br.com.financeboard.caju",
+      "sha256_cert_fingerprints": [
+        "E0:E4:F6:B4:E6:13:2B:1E:9D:80:E8:80:08:68:FE:CE:93:1F:98:A3:0D:9F:F3:16:AE:93:D4:67:CA:F2:80:56"
+      ]
+    }
+  }
+]

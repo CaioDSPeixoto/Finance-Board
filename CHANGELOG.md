@@ -1,5 +1,33 @@
 # Histórico de versões
 
+## v1.8.4 · 2026-12-29 — Mais conforto no celular
+
+### Melhorias
+
+- A tela se ajusta ao teclado e às bordas do aparelho.
+- Um aviso indica quando o aparelho está sem conexão. Alterações não ficam na fila para envio automático.
+
+## v1.8.3 · 2026-12-29 — Caju no Android
+
+### Novidades
+
+- Aplicativo Android com ícone da Caju e acesso à mesma conta da versão web.
+
+### Melhorias
+
+- A permissão para notificações é opcional.
+
+## v1.8.2 · 2026-12-29 — Avisos da Caju no celular
+
+### Novidades
+
+- Escolha se quer receber avisos de movimentações da família e respostas da equipe.
+- Defina o horário de silêncio e teste o envio pelo aparelho.
+
+### Melhorias
+
+- Os avisos abrem a área correspondente sem exibir valores na tela bloqueada.
+
 ## v1.8.1 · 2026-12-29 — Faturas, metas e simulações mais precisas
 
 ### Correções

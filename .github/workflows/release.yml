@@ -25,8 +25,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(cat VERSION)"
+          apk="Caju-$(cat VERSION).apk"
+          anexos=()
+          if [[ -f "downloads/$apk" ]]; then
+            (cd downloads && sha256sum -c "$apk.sha256")
+            anexos=("downloads/$apk" "downloads/$apk.sha256")
+            echo >> "$RUNNER_TEMP/notas.md"
+            echo "Para instalar no Android, baixe $apk nos anexos. A interface acompanha as atualizações do site. Use um navegador atualizado e configure os avisos pelo aplicativo." >> "$RUNNER_TEMP/notas.md"
+          fi
           if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
             test "$(git rev-list -n 1 "$tag")" = "$GITHUB_SHA"
             if gh release view "$tag" >/dev/null 2>&1; then exit 0; fi
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notas.md"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notas.md" "${anexos[@]}"
+          for arquivo in "${anexos[@]}"; do
+            gh release view "$tag" --json assets --jq '.assets[].name' | grep -Fx "$(basename "$arquivo")"
+          done

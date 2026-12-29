@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' version '8.10.1' }
+
+def releaseName = file('../VERSION').text.trim()
+def parts = releaseName.tokenize('.').collect { it.toInteger() }
+android {
+    namespace 'br.com.financeboard.caju'
+    compileSdk 36
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    defaultConfig {
+        applicationId 'br.com.financeboard.caju'
+        minSdk 23
+        targetSdk 35
+        versionCode parts[0]*1000000 + parts[1]*1000 + parts[2]
+        versionName releaseName
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.local'
+            resValue 'string', 'start_url', 'http://localhost:5173/'
+        }
+        release {
+            resValue 'string', 'start_url', 'https://finance-board-weld.vercel.app/'
+        }
+    }
+}
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+    implementation 'androidx.browser:browser:1.9.0' }

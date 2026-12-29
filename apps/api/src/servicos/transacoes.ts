@@ -1,3 +1,4 @@
+import { avisarEvento } from "./push.ts";
 import { identificarPedido, recuperarResultado } from "../repositorios/idempotencia.ts";
 import { versoesDosMembros } from "../cifra/chavesDaRequisicao.ts";
 import { atualizarDocumento, gravarDocumento } from "../cifra/cifraNoFirestore.ts";
@@ -28,7 +29,7 @@ export async function executarEmTransacao<TResultado>({
     ? banco.doc(`familias/${familiaId}/idempotencia/${uid}_${chaveDeIdempotencia}`)
     : null;
 
-  return banco.runTransaction(async (transacao) => {
+  const gravado = await banco.runTransaction(async (transacao) => {
     const membro = banco.doc("familias/" + familiaId + "/membros/" + uid);
     const versao = versoesDosMembros().get(membro.path);
     if (!versao || (await transacao.get(membro)).updateTime?.valueOf() !== versao) {
@@ -38,7 +39,7 @@ export async function executarEmTransacao<TResultado>({
       const existente = await transacao.get(idempotenciaRef);
       if (existente.exists) {
         const salvo = lerDocumento(existente);
-        return recuperarResultado<TResultado>(salvo, assinatura);
+        return {resultado:recuperarResultado<TResultado>(salvo, assinatura), novo:false};
       }
     }
 
@@ -62,6 +63,10 @@ export async function executarEmTransacao<TResultado>({
     if (idempotenciaRef) {
       gravarDocumento(transacao, idempotenciaRef, { assinatura, resultado, criadoEm: FieldValue.serverTimestamp() });
     }
-    return resultado;
+    return {resultado,novo:true};
   });
+  if (gravado.novo && !lote && ["compra","lancamento","pagamento","fatura"].includes(String(pedido?.operacao))) {
+    await avisarEvento({tipo:"movimentos",familiaId,autor:uid}).catch(()=>console.warn("Falha no aviso de movimento"));
+  }
+  return gravado.resultado;
 }

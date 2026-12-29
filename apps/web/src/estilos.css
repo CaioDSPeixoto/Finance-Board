@@ -535,3 +535,21 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
 }
 @keyframes progresso-caju { from {transform:translateX(-100%)} to {transform:translateX(240%)} }
 @keyframes girar-acao { to {transform:rotate(360deg)} }
+
+/* Android e PWA em tela cheia, inclusive em paisagem. */
+@media (max-width: 767px), (max-height: 500px) {
+  .cabecalho-caju {
+    padding-top: env(safe-area-inset-top);
+    min-height: calc(3.5rem + env(safe-area-inset-top));
+    padding-inline: max(1rem, env(safe-area-inset-left)) max(1rem, env(safe-area-inset-right));
+  }
+  .navegacao-caju, dialog[open] {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  dialog[open] { overscroll-behavior: contain; scroll-padding-block: 1rem; }
+  :is(input, textarea, select) { scroll-margin-block: 1.25rem; font-size: max(1rem, 1em); }
+}
+@media (max-height: 500px) {
+  body:has(input:focus, textarea:focus) .navegacao-caju { display: none; }
+  dialog[open] { max-height: calc(100dvh - env(safe-area-inset-top) - .5rem); }
+}

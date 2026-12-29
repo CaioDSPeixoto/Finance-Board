@@ -103,7 +103,7 @@ function PortaDaFamilia() {
     <MarcaDoApp subtitulo="Qual família você quer acessar?"/>
     {familias.data.map(f=><button key={f.id} className={classes.cartao+" flex items-center justify-between gap-2 text-left hover:border-destaque"}
       onClick={()=>{guardarFamiliaEscolhida({familiaId:f.id});setEscolhida(f.id);
-        if((location.pathname.startsWith("/cartoes/") && location.pathname!=="/cartoes/importar") || (location.search.includes("avisos=1") && localStorage.getItem("familiaPush")!==f.id)) navegar("/",{replace:true});
+        if((location.pathname.startsWith("/cartoes/") && location.pathname!=="/cartoes/importar") || ((location.search.includes("avisos=1") || location.search.includes("movimentoPush=1")) && localStorage.getItem("familiaPush")!==f.id)) navegar("/",{replace:true});
       }}>
       <strong className="break-all">{f.acessoPendente?"Família aguardando acesso":f.nome+" · #"+f.id.slice(-4)}</strong><span className={classes.textoPequenoSuave}>{f.acessoPendente?"Acesso pendente":textos.papeis[f.papel]}</span>
     </button>)}

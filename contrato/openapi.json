@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.8.1"
+    "version": "1.8.4"
   },
   "components": {
     "securitySchemes": {
@@ -439,6 +439,22 @@
             "type": "object",
             "nullable": true,
             "properties": {
+              "movimentos": {
+                "type": "boolean"
+              },
+              "suporte": {
+                "type": "boolean"
+              },
+              "silencioInicio": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23
+              },
+              "silencioFim": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23
+              },
               "contas": {
                 "type": "boolean"
               },
@@ -5181,12 +5197,46 @@
                     "enum": [
                       "consultar",
                       "ativar",
-                      "desativar"
+                      "desativar",
+                      "testar"
+                    ]
+                  },
+                  "chaves": {
+                    "type": "object",
+                    "properties": {
+                      "p256dh": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{87}$"
+                      },
+                      "auth": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9_-]{22}$"
+                      }
+                    },
+                    "required": [
+                      "p256dh",
+                      "auth"
                     ]
                   },
                   "preferencias": {
                     "type": "object",
                     "properties": {
+                      "movimentos": {
+                        "type": "boolean"
+                      },
+                      "suporte": {
+                        "type": "boolean"
+                      },
+                      "silencioInicio": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 23
+                      },
+                      "silencioFim": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 23
+                      },
                       "contas": {
                         "type": "boolean"
                       },

@@ -1,5 +1,53 @@
 [
   {
+    "versao": "1.8.4",
+    "data": "2026-12-29",
+    "titulo": "Mais conforto no celular",
+    "novidades": [],
+    "melhorias": [
+      "A tela se ajusta ao teclado e às bordas do aparelho.",
+      "Um aviso indica quando o aparelho está sem conexão. Alterações não ficam na fila para envio automático."
+    ],
+    "correcoes": [],
+    "acao": {
+      "texto": "Ver configurações",
+      "rota": "/configuracoes"
+    }
+  },
+  {
+    "versao": "1.8.3",
+    "data": "2026-12-29",
+    "titulo": "Caju no Android",
+    "novidades": [
+      "Aplicativo Android com ícone da Caju e acesso à mesma conta da versão web."
+    ],
+    "melhorias": [
+      "A permissão para notificações é opcional."
+    ],
+    "correcoes": [],
+    "acao": {
+      "texto": "Ver configurações",
+      "rota": "/configuracoes"
+    }
+  },
+  {
+    "versao": "1.8.2",
+    "data": "2026-12-29",
+    "titulo": "Avisos da Caju no celular",
+    "novidades": [
+      "Escolha se quer receber avisos de movimentações da família e respostas da equipe.",
+      "Defina o horário de silêncio e teste o envio pelo aparelho."
+    ],
+    "melhorias": [
+      "Os avisos abrem a área correspondente sem exibir valores na tela bloqueada."
+    ],
+    "correcoes": [],
+    "acao": {
+      "texto": "Configurar avisos",
+      "rota": "/configuracoes"
+    }
+  },
+  {
     "versao": "1.8.1",
     "data": "2026-12-29",
     "titulo": "Faturas, metas e simulações mais precisas",

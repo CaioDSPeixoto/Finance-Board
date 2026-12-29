@@ -28,7 +28,7 @@
       "destination": "https://api-seven-mu-56.vercel.app/api/:path*"
     },
     {
-      "source": "/((?!api/).*)",
+      "source": "/((?!api/|[.]well-known/).*)",
       "destination": "/index.html"
     }
   ]

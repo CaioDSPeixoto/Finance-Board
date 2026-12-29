@@ -1,3 +1,4 @@
+import { EstadoDaRede } from "./componentes/EstadoDaRede";
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,6 +25,8 @@ const clienteDeConsultas = new QueryClient({
   queryCache: new QueryCache({ onError: aoFalhar }),
   mutationCache: new MutationCache({ onError: aoFalhar }),
   defaultOptions: {
+    // Não enfileirar alterações financeiras para outra sessão após reconectar.
+    mutations: { networkMode: "always", retry: false },
     queries: {
       retry: (tentativas, erro) => !(erro instanceof ErroDaApi && erro.status >= 400 && erro.status < 500) && tentativas < MAXIMO_DE_TENTATIVAS,
     },
@@ -42,6 +45,7 @@ createRoot(raiz).render(
   <StrictMode>
     <QueryClientProvider client={clienteDeConsultas}>
       <BrowserRouter>
+        <EstadoDaRede />
         <App />
       </BrowserRouter>
     </QueryClientProvider>

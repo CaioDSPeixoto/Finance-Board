@@ -129,7 +129,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           </nav>
         </aside>
         <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
-          <div className="sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
+          <div className="cabecalho-caju sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
               <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><img src="/caju-64.png" alt="" className="hidden h-9 w-9 max-md:peer-empty:block" /></span>
               <AtalhoFamilia nome={familia.nome} celular />
@@ -199,7 +199,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
         )}
         <nav
           aria-label={textos.navegacao.principal}
-          className="fixed inset-x-0 bottom-0 z-10 border-t border-borda bg-fundo-profundo/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="navegacao-caju fixed inset-x-0 bottom-0 z-10 border-t border-borda bg-fundo-profundo/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           <div className="mx-auto flex max-w-xl">
             {ITENS_DA_NAVEGACAO.map((item) => (

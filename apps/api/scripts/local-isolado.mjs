@@ -13,6 +13,7 @@ const ambiente = {
   SEGREDO_DO_LIMITE_DE_TENTATIVAS: segredo(), SEGREDO_DAS_CHAVES_DA_SESSAO: segredo(),
   SEGREDO_DA_RECUPERACAO: segredo(), SESSAO_DURACAO_DIAS: "1", COOKIE_SEGURO: "false",
   ADMINISTRADORES_DO_SISTEMA: "demo@example.test", ORIGEM_PERMITIDA: "http://localhost:5173",
+  PUSH_MODO:"simulado", PUSH_SEGREDO:randomBytes(32).toString("base64url"), CRON_SECRET:segredo(),
   PORTA_LOCAL: "8787", API_LOCAL_URL: "http://127.0.0.1:8787",
 };
 delete ambiente.GOOGLE_APPLICATION_CREDENTIALS;

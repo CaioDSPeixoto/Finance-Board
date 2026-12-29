@@ -13,6 +13,8 @@ export default defineConfig(({ command, mode }) => {
   }
 
   return {
+    // WebView de contingência do emulador Android 11. TWA exige navegador atualizado.
+    build: { target: ["chrome83", "edge83", "firefox78", "safari14"] },
     plugins: [
       react(),
       tailwindcss(),

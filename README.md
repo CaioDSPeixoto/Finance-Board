@@ -194,3 +194,11 @@ Consulte o [histórico](CHANGELOG.md) e o [processo de publicação](docs/versio
 [Conferência de saldo, atalhos e validação das etapas 1.6 e 1.7](docs/evolucao-1.6-a-1.7.md)
 
 [Simulador, reserva e uso diário · 1.8.0](docs/inteligencia-caju-1.8.md)
+
+## Android e Web Push
+
+- [Avisos e preferências por aparelho · 1.8.2](docs/avisos-1.8.2.md)
+- [APK, assinatura e domínio · 1.8.3](docs/android-1.8.3.md)
+- [Instalação e validações mobile · 1.8.4](docs/mobile-1.8.4.md)
+
+[Baixar o APK assinado da versão 1.8.4](https://github.com/CaioDSPeixoto/Finance-Board/releases/download/v1.8.4/Caju-1.8.4.apk) · [SHA-256](downloads/Caju-1.8.4.apk.sha256)
