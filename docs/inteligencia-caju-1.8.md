@@ -22,7 +22,9 @@ A referência mensal usa 10% das entradas da categoria salário pelo vencimento 
 
 Informe preço à vista, total no crédito com juros se diferente e quantidade de parcelas. A simulação não cria lançamentos. Compara caixa após compromissos, limites disponíveis, tetos individuais e geral, faturas e assinaturas previstas. Usa fechamento e vencimento para distribuir parcelas. Prioriza menor preço, menos cartões e maior folga no pior mês.
 
-A projeção cobre 12 meses. Não recomenda parcelas fora desse horizonte nem opções que deixem um mês negativo. A divisão entre dois cartões considera o meio e os extremos viáveis, com a mesma quantidade de parcelas, e depende da aceitação da loja. Não examina todas as proporções. Se nenhuma opção couber, sugere esperar e indica quando o caixa projetado comportaria o pagamento, se possível. O saldo mensal não garante dinheiro disponível no dia da compra.
+A projeção cobre 12 meses. Não recomenda parcelas fora desse horizonte nem opções que deixem um mês negativo. A divisão entre dois cartões depende da aceitação da loja e usa a mesma quantidade de parcelas. Além do meio e dos extremos, o cálculo considera os limites de cada mês e uma distribuição por resto da divisão em centavos. O saldo previsto inclui receitas em aberto, inclusive atrasadas. Se nenhuma opção couber, sugere esperar e indica quando o caixa projetado comportaria o pagamento, se possível. O saldo mensal não garante dinheiro disponível no dia da compra.
+
+Veja também a [auditoria financeira da 1.8.0](auditoria-1.8.0.md).
 
 ## Validação local
 

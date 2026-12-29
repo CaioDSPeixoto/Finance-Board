@@ -152,9 +152,9 @@ export function montarPlano({ corte="",mes, contas, itens: existentes, faturas, 
     return [{ nome: ehPacoteLegado(l.titulo) ? l.categoriaId : l.titulo ?? l.categoriaId, aumento: l.valorCentavos - anterior.valorCentavos }];
   });
   const tetos = limites.map(d => {
-    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos : 0),0);
+    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos - (f.roladoCentavos ?? 0) : 0),0);
     const usoPorMes = meses.map(({mes:m}) =>
-      faturas.reduce((s,f)=>s+(f.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===f.cartaoId)?f.totalCentavos:0),0)
+      faturas.reduce((s,f)=>s+(f.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===f.cartaoId)?f.totalCentavos-(f.roladoCentavos??0):0),0)
       + previsoes.reduce((s,p)=>s+(p.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===p.cartaoId)?p.valorCentavos:0),0));
     return { usoPorMes, nome: faturas.find(f => f.cartaoId === d.cartaoId)?.cartaoNome ?? "", cartaoId: d.cartaoId as string | null, valorCentavos: Number(d.valorCentavos), alerta: Number(d.alerta), usado };
   });

@@ -173,7 +173,7 @@ function PlanoDoMes({ plano, podeEscrever, livre }: { livre?:number; plano: NonN
     <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm font-medium">{livre!==undefined ? "Referência · 10% do salário" : "Alvo deste mês"}</span>
-        <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(plano.sugestaoCentavos)}</ValorProtegido></span>
+        <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(livre !== undefined ? plano.baseCentavos : plano.sugestaoCentavos)}</ValorProtegido></span>
       </div>
       <p className={classes.textoPequenoSuave}>{livre!==undefined ? (plano.baseCentavos ? "Tente guardar pelo menos 10% por mês. Pode ser aos poucos, sem compromisso fixo." : "Registre uma entrada na categoria Salário para calcular os 10%. Você já pode guardar qualquer valor.") : textos.metas.motivos[plano.motivo]}</p>
       {livre===undefined && faltaNoMes > 0 && <p className="text-sm">Após as contas pendentes e as metas por prazo, a sugestão adicional é de <ValorProtegido>{formatarCentavos(plano.recomendadoCentavos ?? faltaNoMes)}</ValorProtegido>. Confira o saldo antes de guardar.</p>}

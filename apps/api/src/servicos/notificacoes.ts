@@ -110,7 +110,7 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
   const mes = hoje.slice(0,7);
   const alertas = tetos.docs.flatMap((doc): NotificacaoDto[] => {
     const d = lerDocumento(doc);
-    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos : 0),0);
+    const usado = faturas.reduce((s,f) => s + (f.vencimento.startsWith(mes) && (!d.cartaoId || d.cartaoId === f.cartaoId) ? f.totalCentavos - (f.roladoCentavos ?? 0) : 0),0);
     if (!d.valorCentavos || usado * 100 < d.valorCentavos * d.alerta) return [];
     return [{ id: "tetoMensal:" + doc.id + ":" + mes + ":" + d.alerta, tipo: "tetoMensal",
       titulo: cartoes.find(c => c.id === d.cartaoId)?.nome ?? "", valorCentavos: usado,

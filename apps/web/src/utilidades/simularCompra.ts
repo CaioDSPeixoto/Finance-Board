@@ -69,7 +69,25 @@ export function compararCompra(plano: Plano, cartoes: Cartao[], hoje: string,
       const maximo = Math.min(a.maximo,credito-vezes);
       if(minimo>maximo) continue;
       const meio = Math.max(minimo,Math.min(maximo,Math.ceil(credito/2)));
-      for(const valor of new Set([meio,minimo,maximo])) {
+      const candidatos = new Set([meio,minimo,maximo]);
+      // Transferir uma unidade de cada parcela para o cartão que vence depois
+      // nunca piora o caixa acumulado. No trecho em que ambos cobram, o
+      // total mensal não muda. Fora dele, o teto geral limita cada lado.
+      if (Math.max(a.inicio,b.inicio)+vezes <= plano.meses.length) {
+        let inferior = minimo, superior = maximo;
+        if (geral) for (let i=0;i<vezes;i++) {
+          const capacidade = (mes:number) => Math.max(0,geral.valorCentavos -
+            (geral.usoPorMes?.[mes] ?? (mes===0 ? geral.usado : 0))) * vezes + i;
+          if (a.inicio+i < b.inicio || a.inicio+i >= b.inicio+vezes)
+            superior = Math.min(superior,capacidade(a.inicio+i));
+          if (b.inicio+i < a.inicio || b.inicio+i >= a.inicio+vezes)
+            inferior = Math.max(inferior,credito-capacidade(b.inicio+i));
+        }
+        // Um candidato por resto cobre todos os arredondamentos em centavos.
+        for (let r=0;r<vezes && inferior+r<=superior;r++)
+          candidatos.add(a.inicio<=b.inicio ? inferior+r : superior-r);
+      }
+      for(const valor of candidatos) {
         const partes=[{...a,valor},{...b,valor:credito-valor}];
         const candidata=avaliar({nome:a.cartao.nome+" + "+b.cartao.nome,partes,dinheiro:0,inicio:0});
         if(!dupla || ordenar(candidata,dupla)<0) dupla=candidata;

@@ -103,7 +103,7 @@ export async function listarMetas({ familiaId, uid }: { familiaId: string; uid: 
       return paraMetaDto({ id: documento.id, dados, guardadoCentavos, mesAtual, contexto, lancamentoId: lancamento?.id ?? null, guardadoNoMesCentavos });
     }),
   );
-  const ordenadas = resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || (a.prazoMes??"").localeCompare(b.prazoMes??"") || a.id.localeCompare(b.id));
+  const ordenadas = resultado.sort((a, b) => ordemDaSituacao(a.situacao) - ordemDaSituacao(b.situacao) || (a.prazoMes ?? "9999-12").localeCompare(b.prazoMes ?? "9999-12") || a.id.localeCompare(b.id));
   const jaGuardado = ordenadas.reduce((s,m) => s + (m.plano?.guardadoNoMesCentavos ?? 0),0);
   let disponivel = Math.max(0, Math.min(contexto.caixaLivreCentavos, contexto.folgaDoMesCentavos - jaGuardado));
   for (const meta of ordenadas) {
@@ -155,6 +155,14 @@ export async function criarMeta({
     pedido: { operacao: "meta", dados },
     acao: async (transacao) => {
       if (contaOrigemId) await exigirContaAtiva({ familiaId, contaId: contaOrigemId, transacao });
+      if (dados.reservaEmergencia) {
+        const metas = await transacao.get(metaRef.parent);
+        if (metas.docs.some(doc => {
+          const meta = lerDocumento(doc);
+          return meta.situacao !== SITUACOES_DA_META.encerrada && ehReserva(meta);
+        })) throw new ErroDeNegocio({ codigo: "reserva_existente", status: 409,
+          mensagem: "A família já tem uma reserva de emergência. Atualize a reserva existente." });
+      }
       gravarDocumento(transacao, contaRef, {
         nome: dados.nome,
         tipo: "reserva",

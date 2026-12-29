@@ -1,5 +1,23 @@
 [
   {
+    "versao": "1.8.1",
+    "data": "2026-12-29",
+    "titulo": "Faturas, metas e simulações mais precisas",
+    "novidades": [],
+    "melhorias": [],
+    "correcoes": [
+      "O saldo transferido para a próxima fatura passou a contar uma única vez nos tetos e alertas.",
+      "O simulador encontra mais divisões possíveis entre dois cartões com vencimentos diferentes.",
+      "As sugestões priorizam metas com prazo e distinguem os 10% do salário do valor que falta guardar.",
+      "A família não pode mais criar duas reservas de emergência ativas.",
+      "A exportação omite registros de reserva sem movimentação e preserva os estornos."
+    ],
+    "acao": {
+      "texto": "Ver saúde financeira",
+      "rota": "/financas"
+    }
+  },
+  {
     "versao": "1.8.0",
     "data": "2026-12-29",
     "titulo": "Quando comprar e como pagar",

@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## v1.8.1 · 2026-12-29 — Faturas, metas e simulações mais precisas
+
+### Correções
+
+- O saldo transferido para a próxima fatura passou a contar uma única vez nos tetos e alertas.
+- O simulador encontra mais divisões possíveis entre dois cartões com vencimentos diferentes.
+- As sugestões priorizam metas com prazo e distinguem os 10% do salário do valor que falta guardar.
+- A família não pode mais criar duas reservas de emergência ativas.
+- A exportação omite registros de reserva sem movimentação e preserva os estornos.
+
 ## v1.8.0 · 2026-12-29 — Quando comprar e como pagar
 
 ### Novidades

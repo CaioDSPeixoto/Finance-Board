@@ -89,6 +89,13 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
       const id = item[campo + "Id"];
       if (id && mapa.has(id)) item[campo + "Nome"] = mapa.get(id);
     }
+  // A reserva cria um registro interno antes do primeiro aporte. Preserve estornos com histórico.
+  const movimentados = new Set(dados.pagamentos.map(p => p.lancamentoId));
+  dados.lancamentos = dados.lancamentos.filter(l => !l.aporteLivre || l.pagoCentavos || movimentados.has(l.id));
+  const ids = new Set(dados.lancamentos.map(l => l.id));
+  for (const grupo of Object.values(meses)) {
+    if (grupo.lancamentos) grupo.lancamentos = grupo.lancamentos.filter(id => ids.has(id));
+  }
   const ativos = dados.lancamentos.filter(l => !l.excluidoEm);
   const itens = ativos.filter(l => ["normal","fixo","meta"].includes(l.origem)).map(l => ({
     ...l, id:l.id, noCreditoCentavos: l.noCreditoCentavos ?? 0, abertoCentavos: l.valorCentavos - (l.pagoCentavos ?? 0),

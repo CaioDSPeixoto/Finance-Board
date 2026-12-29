@@ -61,7 +61,7 @@ function Resultado({plano,cartoes,hoje,vista,credito,vezes}:Props & {vista:numbe
       </>}
       <details className="text-sm">
         <summary className="cursor-pointer py-2 font-semibold">Como a Caju comparou?</summary>
-        Consideramos o dinheiro livre, o limite disponível, os tetos cadastrados e os saldos no fim de 12 meses. Entre as opções que cabem, priorizamos o menor preço, depois menos cartões e a maior folga mínima. Em cada par, avaliamos metade para cada um e os extremos permitidos. Usamos o mesmo número de parcelas nos dois. Confira o caixa no dia dos vencimentos e os juros da loja.
+        Consideramos o dinheiro livre, o limite disponível, os tetos cadastrados e os saldos no fim de 12 meses. Entre as opções que cabem, priorizamos o menor preço, depois menos cartões e a maior folga mínima. A divisão considera as datas das faturas e o arredondamento de cada parcela. Usamos o mesmo número de parcelas nos dois. O saldo previsto inclui receitas em aberto, até as atrasadas. Confira o caixa no dia dos vencimentos e os juros da loja.
       </details>
     </section>
     <section className="grid min-w-0 gap-2">
