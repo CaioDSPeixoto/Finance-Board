@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.8.9"
+    "version": "1.8.10"
   },
   "components": {
     "securitySchemes": {
@@ -3918,7 +3918,11 @@
               "natal",
               "verao",
               "aurora",
-              "lavanda"
+              "lavanda",
+              "fiorde",
+              "savana",
+              "ameixa",
+              "bosque"
             ]
           },
           "corDeDestaque": {
@@ -3971,7 +3975,11 @@
               "natal",
               "verao",
               "aurora",
-              "lavanda"
+              "lavanda",
+              "fiorde",
+              "savana",
+              "ameixa",
+              "bosque"
             ]
           },
           "corDeDestaque": {

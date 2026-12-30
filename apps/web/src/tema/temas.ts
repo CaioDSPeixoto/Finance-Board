@@ -112,6 +112,26 @@ const CORES_DOS_TEMAS: Record<TemaDoApp, CoresDoFundo> = {
     superficieAlta: "#2c325b", borda: "#464e78", bordaDoCampo: "#9099c4",
     texto: "#f6f5ff", textoSuave: "#cbcdee", textoApagado: "#aab1d7",
   },
+  fiorde: {
+    ...BASE.escuro, fundo:"#203649", fundoProfundo:"#192d3e", superficie:"#294359",
+    superficieAlta:"#34526a", borda:"#52728a", bordaDoCampo:"#98b8cb",
+    texto:"#f5faff", textoSuave:"#d4e5ef", textoApagado:"#bdd5e3",
+  },
+  savana: {
+    ...BASE.escuro, fundo:"#3b3028", fundoProfundo:"#30261f", superficie:"#493b30",
+    superficieAlta:"#594939", borda:"#77614f", bordaDoCampo:"#bea58d",
+    texto:"#fff9ed", textoSuave:"#f2e0cb", textoApagado:"#e0cbb4",
+  },
+  ameixa: {
+    ...BASE.escuro, fundo:"#342c44", fundoProfundo:"#2a2338", superficie:"#443853",
+    superficieAlta:"#554669", borda:"#75658a", bordaDoCampo:"#b9a6cd",
+    texto:"#fff8ff", textoSuave:"#ede1f9", textoApagado:"#dccae9",
+  },
+  bosque: {
+    ...BASE.escuro, fundo:"#243b35", fundoProfundo:"#1a302b", superficie:"#304941",
+    superficieAlta:"#39564e", borda:"#58766c", bordaDoCampo:"#a1bfb2",
+    texto:"#f3fff9", textoSuave:"#d7ece2", textoApagado:"#c2dbd0",
+  },
   lavanda: {
     ...BASE.claro, fundo: "#f3edff", fundoProfundo: "#faf7ff", superficie: "#ffffff",
     superficieAlta: "#ece4fa", borda: "#d5c8ed", bordaDoCampo: "#84719e",

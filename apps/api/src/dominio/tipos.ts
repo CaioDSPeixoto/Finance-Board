@@ -26,7 +26,7 @@ export const ACOES_DO_HISTORICO_DA_META = {
   fechadoPelaMeta: "fechado_pela_meta",
 } as const;
 export const TAMANHO_MINIMO_DA_SENHA = 8;
-export const TEMAS_DO_APP = ["escuro", "escuroAzulado", "claro", "altoContraste", "natal", "verao", "aurora", "lavanda"] as const;
+export const TEMAS_DO_APP = ["escuro", "escuroAzulado", "claro", "altoContraste", "natal", "verao", "aurora", "lavanda", "fiorde", "savana", "ameixa", "bosque"] as const;
 export type TemaDoApp = (typeof TEMAS_DO_APP)[number];
 export const CORES_DE_DESTAQUE = ["menta", "azul", "verde", "roxo", "laranja", "rosa", "oceano", "lima"] as const;
 export type CorDeDestaque = (typeof CORES_DE_DESTAQUE)[number];

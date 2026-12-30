@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## v1.8.10 · 2026-12-30 — Seu mês, com mais clareza
+
+### Novidades
+
+- No Início, navegue entre meses e volte ao mês atual com um toque.
+- Experimente Fiorde, Bosque, Ameixa e Savana nas configurações de aparência.
+
+### Melhorias
+
+- O Início agora tem um único botão de lançamento. Ao mudar de página, você volta ao topo.
+- As novidades aparecem ao abrir a versão atualizada.
+
+### Correções
+
+- Receitas atrasadas ficam fora do saldo previsto até o recebimento.
+- Nos próximos meses, o valor livre considera o dinheiro disponível hoje e os compromissos acumulados. O saldo com recebimentos aparece separado.
+
 ## v1.8.9 · 2026-12-29 — Primeiros passos com a Caju
 
 ### Novidades

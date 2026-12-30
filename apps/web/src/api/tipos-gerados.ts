@@ -8411,7 +8411,7 @@ export interface components {
         };
         Preferencias: {
             /** @enum {string} */
-            tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda";
+            tema: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda" | "fiorde" | "savana" | "ameixa" | "bosque";
             /** @enum {string} */
             corDeDestaque: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa" | "oceano" | "lima";
             /** @enum {string} */
@@ -8421,7 +8421,7 @@ export interface components {
         };
         AlteracoesDasPreferencias: {
             /** @enum {string} */
-            tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda";
+            tema?: "escuro" | "escuroAzulado" | "claro" | "altoContraste" | "natal" | "verao" | "aurora" | "lavanda" | "fiorde" | "savana" | "ameixa" | "bosque";
             /** @enum {string} */
             corDeDestaque?: "menta" | "azul" | "verde" | "roxo" | "laranja" | "rosa" | "oceano" | "lima";
             /** @enum {string} */

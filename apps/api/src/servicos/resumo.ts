@@ -83,11 +83,11 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const vencidos = emAberto.filter((lancamento) => lancamento.vencimento < hoje);
   const naJanela = emAberto.filter((lancamento) => lancamento.vencimento >= hoje && lancamento.vencimento <= fimDaJanela);
 
-  const mes = calcularResumoDoMes({ assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias,corte?.inicio).previsto(mesAtual),
+  const mes = calcularResumoDoMes({ hoje, assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias,corte?.inicio).previsto(mesAtual),
     mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos: saldoDisponivelCentavos });
   if (leitor) {
     // Um leitor pode ser a primeira pessoa a abrir a família no mês.
-    const plano = montarPlano({ corte:corte?.inicio, mes: mesAtual, contas, itens: todosOsLancamentos, faturas, recorrencias,
+    const plano = montarPlano({ corte:corte?.inicio, hoje, contas, itens: todosOsLancamentos, faturas, recorrencias,
       limites: [], compras: [], ...await carregarRecorrencias(familiaId, mesAtual, todosOsLancamentos) });
     const atual = plano.meses[0]!;
     mes.entradasCentavos = atual.entradas;
@@ -115,6 +115,7 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
 }
 
 function calcularResumoDoMes({
+  hoje,
   assinaturasCentavos,
   mes,
   intervaloDoMes,
@@ -123,6 +124,7 @@ function calcularResumoDoMes({
   faturas,
   saldoTotalCentavos,
 }: {
+  hoje: string;
   mes: string;
   intervaloDoMes: { inicio: string; fim: string };
   lancamentos: LancamentoDto[];
@@ -160,7 +162,7 @@ function calcularResumoDoMes({
       despesasDoMes.reduce((total, lancamento) => total + lancamento.pagoCentavos - lancamento.noCreditoCentavos, 0) + faturasDoMes.reduce((total, fatura) => total + fatura.pagoCentavos, 0),
     resultadoCentavos: entradasCentavos - saidasCentavos,
     livreCentavos,
-    saldoPrevistoNoFimDoMesCentavos: livreCentavos + somarEmAberto({ lancamentos: ateOFimDoMes, tipo: "entrada" }),
+    saldoPrevistoNoFimDoMesCentavos: livreCentavos + somarEmAberto({ lancamentos: ateOFimDoMes.filter(l=>l.vencimento>=hoje), tipo: "entrada" }),
   };
 }
 

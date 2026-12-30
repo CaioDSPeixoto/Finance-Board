@@ -1,5 +1,26 @@
 [
   {
+    "versao": "1.8.10",
+    "data": "2026-12-30",
+    "titulo": "Seu mês, com mais clareza",
+    "novidades": [
+      "No Início, navegue entre meses e volte ao mês atual com um toque.",
+      "Experimente Fiorde, Bosque, Ameixa e Savana nas configurações de aparência."
+    ],
+    "melhorias": [
+      "O Início agora tem um único botão de lançamento. Ao mudar de página, você volta ao topo.",
+      "As novidades aparecem ao abrir a versão atualizada."
+    ],
+    "correcoes": [
+      "Receitas atrasadas ficam fora do saldo previsto até o recebimento.",
+      "Nos próximos meses, o valor livre considera o dinheiro disponível hoje e os compromissos acumulados. O saldo com recebimentos aparece separado."
+    ],
+    "acao": {
+      "texto": "Conhecer os temas",
+      "rota": "/configuracoes"
+    }
+  },
+  {
     "versao": "1.8.9",
     "data": "2026-12-29",
     "titulo": "Primeiros passos com a Caju",

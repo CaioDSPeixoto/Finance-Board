@@ -31,7 +31,7 @@ export async function planejar(familiaId: string, uid: string) {
   ]);
   const itens=originais.filter(l=>considerar(corte,l));
   const faturas=cobrancas.filter(f=>considerar(corte,f,"f"));
-  return montarPlano({ corte:corte?.inicio, mes, contas, itens, faturas, limites,
+  return montarPlano({ corte:corte?.inicio, hoje, contas, itens, faturas, limites,
     compras: parcelas, recorrencias,
     ...await carregarRecorrencias(familiaId, mes, itens) });
 }
@@ -42,7 +42,7 @@ export async function carregarRecorrencias(familiaId: string, mes: string, itens
 
 type DadosDoPlano = {
   corte?:string;
-  mes: string;
+  hoje: string;
   contas: Registro[];
   itens: Registro[];
   faturas: Registro[];
@@ -55,8 +55,9 @@ type DadosDoPlano = {
 };
 
 // As previsões virtuais nunca gravam na conta nem alteram o limite.
-export function montarPlano({ corte="",mes, contas, itens: existentes, faturas, limites, compras, recorrencias,
+export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas, limites, compras, recorrencias,
   fixos, objetivos, excluidos }: DadosDoPlano) {
+  const mes=hoje.slice(0,7);
   const itens = existentes.filter(l => !l.metaId || l.vencimento >= mes);
   const estimativas: { origem: string; referencia: string; titulo: string; tipo: string; vencimento: string; valorCentavos: number }[] = [];
   for (const fixo of fixos) {
@@ -106,7 +107,7 @@ export function montarPlano({ corte="",mes, contas, itens: existentes, faturas, 
       if (!inclui(l.vencimento)) continue;
       if (l.tipo === "entrada") {
         if (l.vencimento>=corte && l.vencimento.startsWith(m)) entradas += l.valorCentavos;
-        receber += l.abertoCentavos;
+        if (l.vencimento >= hoje) receber += l.abertoCentavos;
       } else if (l.metaId) metas += l.abertoCentavos;
       else pagar += l.abertoCentavos;
     }

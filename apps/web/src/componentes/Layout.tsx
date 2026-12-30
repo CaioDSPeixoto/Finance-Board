@@ -1,3 +1,4 @@
+import { obterHojeNoFuso } from "../utilidades/datas";
 import { useIsMutating } from "@tanstack/react-query";
 import type { Lancamento } from "../api/financeiro";
 import { Atualizacao } from "./Atualizacao";
@@ -9,7 +10,7 @@ import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { DicaDaCaju, RostoDaCaju } from "./Caju";
 import { pode } from "../api/financeiro";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useVersaoDaFamilia, type Familia } from "../api/financeiro";
 import { useUsuarioAtual, useValoresOcultos } from "../api/usuario";
@@ -37,7 +38,11 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const privado = useValoresOcultos();
   const clienteDeConsultas = useQueryClient();
   const { pathname, state } = useLocation();
-  const mostrarLancamento = ["/", "/lancamentos", "/planejamento"].includes(pathname)
+  useLayoutEffect(() => {
+    window.scrollTo({top:0,left:0,behavior:"instant"});
+  }, [pathname]);
+  const [,atualizarMarcador]=useState(false);
+  const mostrarLancamento = ["/lancamentos", "/planejamento"].includes(pathname)
     && pode(familia, "lancar", "comprar", "fixos");
   const versao = useVersaoDaFamilia({ familiaId: familia.id });
   const usuario = useUsuarioAtual();
@@ -51,8 +56,24 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
     if (!["/cartoes","/contas","/fixos","/metas","/financas"].includes(pathname)) return;
     try {localStorage.setItem(chave,String(Number(localStorage.getItem(chave))+1))} catch { /* opcional */ }
   },[usuario.data,familia.id,pathname]);
+  // A virada do dia muda vencimentos e projeções mesmo sem gravações na família.
+  useEffect(()=>{
+    const dataLocal=()=>obterHojeNoFuso({fuso:familia.fuso});
+    let dia=dataLocal();
+    function conferirDia(){
+      if(document.hidden) return;
+      const novo=dataLocal();
+      if(novo===dia) return;
+      dia=novo;
+      void clienteDeConsultas.invalidateQueries({queryKey:["familia",familia.id],predicate:q=>
+        ["resumo","plano","lancamentos","cartoes","faturas","fatura","metas","analise","notificacoes"].includes(String(q.queryKey[2]))});
+    }
+    const intervalo=window.setInterval(conferirDia,60000);
+    document.addEventListener("visibilitychange",conferirDia);
+    return ()=>{window.clearInterval(intervalo);document.removeEventListener("visibilitychange",conferirDia)};
+  },[familia.id,familia.fuso,clienteDeConsultas]);
   const versaoAnterior = useRef<number | undefined>(undefined);
-  const [rapido, iniciar] = useState<{familiaId:string; modelo?:Lancamento}>();
+  const [rapido, iniciar] = useState<{familiaId:string; modelo?:Lancamento; mes?:string}>();
   const [renda, definirRenda]=useState<"13º salário"|"PPR">();
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [aviso, setAviso] = useState<Aviso | null>(null);
@@ -63,6 +84,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   useEffect(() => {
     if (familiaAnterior.current === familia.id) return;
     familiaAnterior.current = familia.id;
+    versaoAnterior.current = undefined;
     iniciar(undefined);setFolhaAberta(false);definirRenda(undefined);
     setAviso(null);
     window.scrollTo({ top: 0 });
@@ -101,7 +123,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   }
 
   return (
-    <ProvedorDaFamilia value={{ familia, abrirRapido: modelo => {iniciar({familiaId:familia.id,modelo});setFolhaAberta(true)}, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
+    <ProvedorDaFamilia value={{ familia, abrirRapido: (modelo,mes) => {iniciar({familiaId:familia.id,modelo,mes});setFolhaAberta(true)}, abrirLancamento: valor=>{definirRenda(valor); setFolhaAberta(true)}, mostrarAviso: setAviso, escolherFamilia }}>
       {salvando && <div role="status" className="processando-caju pointer-events-none fixed inset-x-0 top-0 z-[100] h-1 overflow-hidden bg-superficie"><span className="sr-only">Salvando alterações…</span></div>}
       <PasseioDaCaju key={familia.id}>
       <div className="min-h-dvh md:flex">
@@ -154,7 +176,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
             {["/", "/menu", "/novidades"].includes(pathname) && !folhaAberta && <Atualizacao />}
-            {pathname === "/" && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} />}
+            {!["/comecar","/novidades"].includes(pathname) && !folhaAberta && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} aoFechar={()=>atualizarMarcador(true)} />}
             {pathname !== "/novidades" && pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             {state?.resumoInicial && <Link className={classes.botaoSecundario} to="/comecar">← Voltar ao resumo</Link>}
             <Outlet />
@@ -208,7 +230,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             ))}
           </div>
         </nav>
-        {folhaAberta && (!rapido || rapido.familiaId===familia.id) && <FolhaDeLancar rapido={!!rapido} modelo={rapido?.modelo} key={familia.id} renda={renda} aoFechar={() => {iniciar(undefined);definirRenda(undefined);setFolhaAberta(false)}} />}
+        {folhaAberta && (!rapido || rapido.familiaId===familia.id) && <FolhaDeLancar mes={rapido?.mes} rapido={!!rapido} modelo={rapido?.modelo} key={familia.id} renda={renda} aoFechar={() => {iniciar(undefined);definirRenda(undefined);setFolhaAberta(false)}} />}
       </div>
       </PasseioDaCaju>
     </ProvedorDaFamilia>

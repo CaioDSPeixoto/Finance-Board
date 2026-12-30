@@ -1,4 +1,5 @@
-import { pode } from "../api/financeiro";
+import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
+import { pode, usePainel } from "../api/financeiro";
 import { useState } from "react";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
@@ -13,15 +14,23 @@ import { BarraDeProgresso, EsqueletoDeLista, EstadoDeErro, IconeEmCirculo, type 
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { deslocarMes, formatarDataCurta, formatarNomeDoMes } from "../utilidades/datas";
+import { obterHojeNoFuso, deslocarMes, formatarDataCurta, formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 
 export function Inicio() {
   const textos = useTextos();
-  const { familia, abrirRapido } = useFamiliaAtual();
+  const { familia, abrirRapido, abrirLancamento } = useFamiliaAtual();
   const ocultos = useValoresOcultos();
   const [grafico, mostrarGrafico] = useState(false);
-  const resumo = useResumo({ familiaId: familia.id });
+  const atual = obterHojeNoFuso({fuso:familia.fuso}).slice(0,7);
+  const [escolha,selecionar]=useState<string>();
+  const mes=escolha ?? atual;
+  const resumo = useResumo({ familiaId: familia.id, enabled:mes===atual });
+  const lancar=pode(familia,"lancar");
+  const acao=pode(familia,"lancar","comprar","fixos") && <button data-guia="lancar" className={classes.botaoPrimario}
+    onClick={()=>(lancar || mes!==atual) ? abrirRapido(undefined,mes===atual?undefined:mes) : abrirLancamento()}>
+    <Icone nome="mais"/> {mes===atual && lancar?"Lançar rápido":"Novo lançamento"}
+  </button>;
   const categorias = useCategorias({ familiaId: familia.id });
 
   return (
@@ -30,20 +39,24 @@ export function Inicio() {
         <h1 className={classes.tituloDaPagina}>{textos.inicio.titulo}</h1>
         <div className="flex items-center gap-2">
           <Link to="/menu?buscar=1" aria-label="Buscar" className={classes.botaoDeIcone}><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></Link>
-          {!ocultos && resumo.data && <button type="button" aria-expanded={grafico} title="Gastos por categoria"
+          {!ocultos && <button type="button" aria-expanded={grafico} title="Gastos por categoria"
             aria-label="Gastos por categoria" className={grafico ? classes.botaoPrimario : classes.botaoDeIcone}
             onClick={()=>mostrarGrafico(!grafico)}><Icone nome="grafico" /></button>}
           <span data-guia="privacidade"><BotaoDeOcultarValores /></span>
         </div>
       </header>
+      <NavegacaoMensal mes={mes} mesAtual={atual} ultimo={deslocarMes({mes:atual,deslocamento:11})}
+        setMes={m=>selecionar(m===atual?undefined:m)}/>
+      {mes!==atual ? <>
+        {mes>atual ? <Previsao familiaId={familia.id} mes={mes}/> : <Historico familiaId={familia.id} mes={mes}/>}
+        {acao}
+        {!ocultos && grafico && <GastosDoMes familiaId={familia.id} mes={mes} categorias={categorias.data??[]}/>}
+        <Link className={classes.linkDeAcao} to={"/lancamentos?mes="+mes}>Ver lançamentos de {formatarNomeDoMes({mes})}</Link>
+      </> : <>
       {resumo.isPending && <EsqueletoDeLista linhas={4} />}
       {resumo.isError && <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(resumo.error.message)} aoTentarDeNovo={() => void resumo.refetch()} />}
       {resumo.data && !resumo.isError && (
         <>
-          {!ocultos && resumo.data.contas.length === 1 && resumo.data.contas[0]?.padrao &&
-            !resumo.data.mes.entradasCentavos && !resumo.data.mes.saidasCentavos &&
-            !resumo.data.proximosVencimentos.length && !resumo.data.faturasAPagar.length &&
-            <PrimeirosPassos key={familia.id} inicio />}
           <section className={classes.cartaoDestaque+" grid gap-4 [overflow-wrap:anywhere]"}>
             <Link data-guia="saldo" to="/contas" className="grid gap-1">
               <span className="flex items-center justify-between gap-2 text-sm font-bold">
@@ -63,7 +76,7 @@ export function Inicio() {
               <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
                 <strong><ValorProtegido>{formatarCentavos(resumo.data.saldoReservadoCentavos)}</ValorProtegido></strong>
               </Link>
-              <Link to="/planejamento"><span className={"block "+classes.textoPequenoSuave}>Se receber tudo até o fim do mês</span>
+              <Link to="/planejamento"><span className={"block "+classes.textoPequenoSuave}>Saldo previsto sem receitas atrasadas</span>
                 <strong className={resumo.data.mes.saldoPrevistoNoFimDoMesCentavos<0 ? classes.valorDeFalta : ""}>
                   <ValorProtegido>{formatarCentavos(resumo.data.mes.saldoPrevistoNoFimDoMesCentavos)}</ValorProtegido>
                 </strong>
@@ -72,20 +85,56 @@ export function Inicio() {
             <p className={classes.textoPequenoSuave}>Total com reservas · <ValorProtegido>{formatarCentavos(resumo.data.saldoTotalCentavos)}</ValorProtegido></p>
           </section>
           {!ocultos && grafico && <GastosDoMes key={resumo.data.mes.mes} familiaId={familia.id} mes={resumo.data.mes.mes} categorias={categorias.data??[]}/>}
-          {pode(familia,"lancar") && <button className={classes.botaoPrimario} onClick={()=>abrirRapido()}>Lançar rápido</button>}
+          {acao}
+          {!ocultos && resumo.data.contas.length === 1 && resumo.data.contas[0]?.padrao &&
+            !resumo.data.mes.entradasCentavos && !resumo.data.mes.saidasCentavos &&
+            !resumo.data.proximosVencimentos.length && !resumo.data.faturasAPagar.length &&
+            <PrimeirosPassos key={familia.id} inicio />}
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
           <ResumoDoMes mes={resumo.data.mes}/>
           <div className="empty:hidden"><DicaDaCaju resumo={resumo.data} /></div>
         </>
       )}
-      <Link to="/planejamento" className={classes.botaoSecundario}><Icone nome="alta" />{textos.gestao.plano}</Link>
+      </>}
     </main>
   );
 }
 
-function GastosDoMes({familiaId,mes:inicial,categorias}:{familiaId:string;mes:string;categorias:Categoria[]}) {
-  const [mes,escolher]=useState(inicial);
+type Periodo={familiaId:string;mes:string};
+function Previsao({familiaId,mes}:Periodo){
+  const plano=usePainel(familiaId,"plano",true);
+  if(plano.error) return <EstadoDeErro mensagem="Não foi possível calcular a previsão." aoTentarDeNovo={()=>void plano.refetch()}/>;
+  if(!plano.data) return <EsqueletoDeLista linhas={3}/>;
+  const m=plano.data.meses.find(item=>item.mes===mes);
+  if(!m) return <p>Previsão indisponível para este mês.</p>;
+  const livre=plano.data.meses.slice(1,plano.data.meses.indexOf(m)+1)
+    .reduce((saldo,item)=>saldo-item.comprometidoCentavos,plano.data.livreCentavos);
+  return <Balanco titulo="Quanto posso gastar neste mês?" valor={Math.max(0,livre)} detalhe="Do saldo de hoje, descontamos os compromissos até o fim deste mês, sem contar novas entradas."
+    linhas={[...(livre<0?[["A cobrir com novas entradas",-livre] as [string,number]]:[]),["Entradas previstas",m.entradas],["Despesas previstas",m.despesas],["↳ Faturas incluídas",m.faturas],["↳ Assinaturas incluídas",m.assinaturas??0],["Para guardar",m.metas],["Saldo final com recebimentos",m.saldo]]}/>;
+}
+function Historico({familiaId,mes}:Periodo){
+  const consulta=useAnalise(familiaId,mes);
+  if(consulta.error) return <EstadoDeErro mensagem="Não foi possível carregar o histórico." aoTentarDeNovo={()=>void consulta.refetch()}/>;
+  if(!consulta.data) return <EsqueletoDeLista linhas={3}/>;
+  const m=consulta.data.mensal[mes];
+  if(!m) return <p>Sem registros neste mês.</p>;
+  return <Balanco titulo="Movimentação líquida" valor={m.fluxoRealizadoCentavos} detalhe="Recebimentos menos pagamentos realizados no mês."
+    linhas={[["Entradas por vencimento",m.entradasCentavos],["Despesas por vencimento",m.despesasCentavos]]}/>;
+}
+function Balanco({titulo,valor,detalhe,linhas}:{titulo:string;valor:number;detalhe:string;linhas:[string,number][]}){
+  return <section className={classes.cartaoDestaque+" grid gap-3"}>
+    <h2 className="font-bold">{titulo}</h2>
+    <strong className={"text-3xl font-black "+(valor<0?classes.valorDeFalta:"")}><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></strong>
+    <p className={classes.textoPequenoSuave}>{detalhe}</p>
+    <dl className="grid gap-2 text-sm">{linhas.map(([nome,n])=><div className="flex flex-wrap justify-between gap-1" key={nome}>
+      <dt>{nome}</dt><dd className="font-semibold"><ValorProtegido>{formatarCentavos(n)}</ValorProtegido></dd>
+    </div>)}</dl>
+  </section>;
+}
+
+function GastosDoMes({familiaId,mes,categorias}:{familiaId:string;mes:string;categorias:Categoria[]}) {
+
   const consulta=useAnalise(familiaId,mes);
   if(consulta.isError) return <EstadoDeErro mensagem="Não foi possível carregar os gastos por categoria." aoTentarDeNovo={()=>void consulta.refetch()}/>;
   if(!consulta.data) return <EsqueletoDeLista linhas={2}/>;
@@ -104,11 +153,7 @@ function GastosDoMes({familiaId,mes:inicial,categorias}:{familiaId:string;mes:st
   }
   return <section className={classes.cartao+" grid gap-3"}>
     <h2 className="font-semibold">Gastos por categoria</h2>
-    <div className="flex items-center justify-between gap-2 text-sm">
-      <button className={classes.botaoDeIcone} aria-label="Gastos do mês anterior" onClick={()=>escolher(deslocarMes({mes,deslocamento:-1}))}><Icone nome="voltar"/></button>
-      <button className="font-semibold" title="Voltar ao mês atual" onClick={()=>escolher(inicial)}>{formatarNomeDoMes({mes})}</button>
-      <button className={classes.botaoDeIcone} aria-label="Gastos do próximo mês" onClick={()=>escolher(deslocarMes({mes,deslocamento:1}))}><Icone nome="seguir"/></button>
-    </div>
+
     <p className={classes.textoPequenoSuave}>{valores.length?
       "Contas e cartões por vencimento · "+formatarCentavos(total)+" em despesas pagas e em aberto.":
       "Nenhuma despesa registrada com vencimento neste mês."}</p>

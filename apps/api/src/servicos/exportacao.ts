@@ -120,7 +120,7 @@ export async function exportar(familiaId: string, usuario: UsuarioDaSessao, senh
     for(const c of dados.contas) if(saldos.has(c.id)) c.saldoCentavos=saldos.get(c.id);
   }
   const dentro=(d:DocumentData)=>!corte || (d.vencimento??d.data)>=corte.inicio;
-  const planejamento = montarPlano({ corte:corte?.inicio, mes: obterHojeNoFuso({ fuso: familia.fuso }).slice(0,7),
+  const planejamento = montarPlano({ corte:corte?.inicio, hoje: obterHojeNoFuso({ fuso: familia.fuso }),
     contas: dados.contas.filter(c => c.ativa), itens:itens.filter(l=>dentro(l)||corte?.manter.includes("l:"+l.id)), faturas: dados.faturas.filter(f => f.totalCentavos > 0 && (dentro(f)||corte?.manter.includes("f:"+f.id)))
       .map(f => ({ ...f, roladoCentavos: f.roladoCentavos ?? 0 })), limites: dados.tetos, compras: parcelas,
     recorrencias: dados.assinaturas, fixos: dados.fixos, objetivos: dados.metas,

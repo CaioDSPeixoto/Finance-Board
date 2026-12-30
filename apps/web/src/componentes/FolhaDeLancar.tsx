@@ -32,7 +32,7 @@ const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
 const PARCELAS_MAXIMAS_NO_CARTAO = 24;
 const OPCOES_DE_PARCELAS = Array.from({ length: PARCELAS_MAXIMAS_NO_CARTAO }, (_, indice) => indice + 1);
 
-export function FolhaDeLancar({ aoFechar,renda,rapido,modelo }: { rapido?:boolean; modelo?:Modelo; renda?:"13º salário"|"PPR";aoFechar: () => void }) {
+export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:string; rapido?:boolean; modelo?:Modelo; renda?:"13º salário"|"PPR";aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
@@ -51,7 +51,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo }: { rapido?:boolea
   const soCartao=!pode(familia,"lancar","fixos") && pode(familia,"comprar");
   const fixoObrigatorio=!pode(familia,"lancar") && pode(familia,"fixos");
   const protegido = useValoresOcultos() && !!modelo;
-  const [simples, simplificar] = useState(!!rapido);
+  const [simples, simplificar] = useState(!!rapido && !mes);
   const [tipo, setTipo] = useState<"despesa" | "entrada">(modelo?.tipo ?? (renda?"entrada":"despesa"));
   const [centavos, setCentavos] = useState(modelo?.valorCentavos ?? 0);
   const [titulo, setTitulo] = useState<string>(modelo?.titulo ?? renda ?? "");
@@ -60,8 +60,8 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo }: { rapido?:boolea
   const [escolhido, setCartaoId] = useState("");
   const cartaoId=escolhido || (soCartao?cartoes.data?.[0]?.id??"":"");
   const [parcelas, setParcelas] = useState(1);
-  const [vencimento, setVencimento] = useState(hoje);
-  const [outraData, setOutraData] = useState(false);
+  const [vencimento, setVencimento] = useState(mes ? mes+"-01" : hoje);
+  const [outraData, setOutraData] = useState(!!mes);
   const [recebidoEm, definirRecebimento] = useState("");
   const [jaPago, setJaPago] = useState(false);
   const [repeteTodoMes, setRepeteTodoMes] = useState(fixoObrigatorio);

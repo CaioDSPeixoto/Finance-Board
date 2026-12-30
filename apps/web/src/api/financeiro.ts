@@ -72,8 +72,9 @@ export function useVersaoDaFamilia({ familiaId }: { familiaId: string }) {
   });
 }
 
-export function useResumo({ familiaId }: { familiaId: string }) {
+export function useResumo({ familiaId, enabled=true }: { familiaId: string; enabled?:boolean }) {
   return useQuery({
+    enabled,
     staleTime: 60_000,
     queryKey: ["familia", familiaId, "resumo"],
     queryFn: () => chamarApi<Resumo>({ caminho: `/api/familias/${familiaId}/resumo`, metodo: "GET" }),

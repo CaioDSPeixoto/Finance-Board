@@ -5,14 +5,14 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Auditoria } from "../componentes/Auditoria";
 import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
-import { Icone } from "../componentes/Icone";
+import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
 import { EsqueletoDeLista, EstadoDeErro, EstadoVazio, Secao } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
-import { deslocarMes, formatarNomeDoMes, obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
+import { obterHojeNoFuso, obterMesDaData } from "../utilidades/datas";
 
 const PADRAO_DE_MES = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -77,22 +77,7 @@ export function Lancamentos() {
     <main className={classes.pagina}>
       <header className="flex flex-col gap-4">
         <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1><Favoritos/>
-        <div data-guia="mes" className={`${classes.cartaoFino} flex items-center justify-between gap-2`}>
-          <button type="button" onClick={() => setMes(deslocarMes({ mes, deslocamento: -1 }))} aria-label={textos.lancamentos.mesAnterior} className={classes.botaoDeIcone}>
-            <Icone nome="voltar" />
-          </button>
-          <span className="flex flex-col items-center">
-            <span className="font-semibold first-letter:uppercase">{formatarNomeDoMes({ mes })}</span>
-            {mes !== mesAtual && (
-              <button type="button" onClick={() => setMes(mesAtual)} className={classes.linkDeAcao}>
-                {textos.lancamentos.voltarParaEsteMes}
-              </button>
-            )}
-          </span>
-          <button type="button" onClick={() => setMes(deslocarMes({ mes, deslocamento: 1 }))} aria-label={textos.lancamentos.proximoMes} className={classes.botaoDeIcone}>
-            <Icone nome="seguir" />
-          </button>
-        </div>
+        <NavegacaoMensal guia mes={mes} mesAtual={mesAtual} setMes={setMes}/>
       </header>
       <div className="flex flex-wrap gap-2">
         {["hoje","atraso"].map(v=><button key={v} aria-pressed={prazo===v}
