@@ -1,3 +1,4 @@
+import { Codigos } from "../componentes/Codigos";
 import { PreferenciaLocal } from "../componentes/PrivacidadeLocal";
 import { Link } from "react-router";
 import { versao } from "../versao";
@@ -35,6 +36,7 @@ export function Configuracoes() {
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.configuracoes.titulo} />
       <PreferenciasDaCaju />
+      {preferencias.data && usuario.data && <Codigos key={usuario.data.uid} preferencias={preferencias.data} />}
       <AvisosPush />
       {usuario.data && <PreferenciaLocal uid={usuario.data.uid}/> }
       <Secao titulo={textos.configuracoes.conta}>

@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## v1.10.9 · 2026-12-31 — Códigos e Personalidade Radical
+
+### Novidades
+
+- Recebeu um código? Abra Configurações e escolha Códigos para descobrir o que ele libera.
+- A Personalidade Radical traz palavrões e provocações às dicas da Caju. Leia a prévia antes de ativar.
+
+### Melhorias
+
+- A escolha vale só para a sua conta. Em Códigos, toque em Voltar ao normal quando quiser.
+
 ## v1.10.8 · 2026-12-31 — Fatura atualizada depois do pagamento
 
 ### Novidades

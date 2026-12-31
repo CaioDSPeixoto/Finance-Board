@@ -6768,6 +6768,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/eu/codigos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consulta e gerencia recursos desbloqueados na própria conta */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        acao: "revelar";
+                    } | {
+                        /** @enum {string} */
+                        acao: "remover";
+                    } | {
+                        /** @enum {string} */
+                        acao: "consultar" | "ativar";
+                        codigo: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Recurso */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            recurso: "radical";
+                            codigo?: string;
+                        };
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/eu/recuperacao": {
         parameters: {
             query?: never;
@@ -8544,6 +8634,8 @@ export interface components {
             tamanhoDaFonte: "pequena" | "normal" | "grande" | "muitoGrande";
             ocultarValores: boolean;
             reduzirAnimacoes: boolean;
+            radical?: boolean;
+            podeVerCodigos?: boolean;
         };
         AlteracoesDasPreferencias: {
             /** @enum {string} */

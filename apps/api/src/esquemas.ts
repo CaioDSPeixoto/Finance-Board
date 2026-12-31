@@ -60,9 +60,12 @@ export const esquemaPreferencias = z
     tamanhoDaFonte: z.enum(TAMANHOS_DA_FONTE),
     ocultarValores: z.boolean(),
     reduzirAnimacoes: z.boolean(),
+    radical: z.boolean().optional(),
+    podeVerCodigos: z.boolean().optional(),
   })
   .openapi("Preferencias");
 export const esquemaAlteracoesDasPreferencias = esquemaPreferencias
+  .omit({ radical: true, podeVerCodigos: true })
   .partial()
   .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos uma preferência")
   .openapi("AlteracoesDasPreferencias");

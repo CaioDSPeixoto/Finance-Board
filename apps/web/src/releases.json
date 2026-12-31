@@ -1,5 +1,22 @@
 [
   {
+    "versao": "1.10.9",
+    "data": "2026-12-31",
+    "titulo": "Códigos e Personalidade Radical",
+    "novidades": [
+      "Recebeu um código? Abra Configurações e escolha Códigos para descobrir o que ele libera.",
+      "A Personalidade Radical traz palavrões e provocações às dicas da Caju. Leia a prévia antes de ativar."
+    ],
+    "melhorias": [
+      "A escolha vale só para a sua conta. Em Códigos, toque em Voltar ao normal quando quiser."
+    ],
+    "correcoes": [],
+    "acao": {
+      "texto": "Abrir configurações",
+      "rota": "/configuracoes"
+    }
+  },
+  {
     "versao": "1.10.8",
     "data": "2026-12-31",
     "titulo": "Fatura atualizada depois do pagamento",

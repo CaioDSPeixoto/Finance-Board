@@ -9,7 +9,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Cartao, Meta, Resumo } from "../api/financeiro";
-import { useUsuarioAtual, useValoresOcultos } from "../api/usuario";
+import { usePreferencias, useUsuarioAtual, useValoresOcultos } from "../api/usuario";
 import { useTextos } from "../textos";
 import { evolucaoDasMetas } from "./Conquistas";
 import { Icone } from "./Icone";
@@ -141,12 +141,24 @@ function irPara(id: string) {
 // Assinatura da dica por conta e família. Sem texto financeiro no armazenamento.
 const sinalizadas = new Map<string, string>();
 
+const provocacoes: Record<string,string> = {
+  cartoes: "Limite não é salário, seu animal.",
+  lancamentos: "Anota essa porra antes que você esqueça de novo.",
+  metas: "Bora guardar alguma coisa, seu mão de alface.",
+  planejar: "Planeja essa merda antes de passar o cartão.",
+  inicio: "Abre o olho, seu desastre ambulante. O boleto não vai se pagar sozinho, porra!",
+};
+
 export function DicaDaCaju(contexto: Contexto) {
-  const [dica,...outras] = useDicas(contexto);
+  const dicas = useDicas(contexto);
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
   const uid = useUsuarioAtual().data?.uid;
+  const radical = usePreferencias({ ativo: Boolean(uid) }).data?.radical;
+  const rota = pathname.split("/")[1] || "inicio";
+  const prefixo = provocacoes[rota] ?? "Presta atenção nessa porra.";
+  const [dica,...outras] = radical ? dicas.map((d,i)=>({...d,texto:(i ? "E tem mais, criatura. " : prefixo+" ")+d.texto})) : dicas;
   const guiando = useGuiaAtivo();
   if (guiando || !dica) return null;
   const tela = "caju-dica-v2:"+uid+":"+familia.id+":"+(pathname.split("/")[1] || "inicio");

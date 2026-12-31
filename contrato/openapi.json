@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.10.8"
+    "version": "1.10.9"
   },
   "components": {
     "securitySchemes": {
@@ -4113,6 +4113,12 @@
             "type": "boolean"
           },
           "reduzirAnimacoes": {
+            "type": "boolean"
+          },
+          "radical": {
+            "type": "boolean"
+          },
+          "podeVerCodigos": {
             "type": "boolean"
           }
         },
@@ -12490,6 +12496,142 @@
             }
           },
           "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/eu/codigos": {
+      "post": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "summary": "Consulta e gerencia recursos desbloqueados na própria conta",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "revelar"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "remover"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "acao"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "acao": {
+                        "type": "string",
+                        "enum": [
+                          "consultar",
+                          "ativar"
+                        ]
+                      },
+                      "codigo": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      }
+                    },
+                    "required": [
+                      "acao",
+                      "codigo"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recurso",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "recurso": {
+                      "type": "string",
+                      "enum": [
+                        "radical"
+                      ]
+                    },
+                    "codigo": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "recurso"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "429": {
             "description": "Erro",
             "content": {
               "application/json": {

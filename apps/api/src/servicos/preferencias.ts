@@ -8,6 +8,14 @@ import { obterAutenticacao, obterBanco } from "../firebase.ts";
 
 export const ESPERA_DEPOIS_DE_REVOGAR_EM_MS = 1100;
 
+import { obterConfiguracao } from "../configuracao.ts";
+
+export function donoDosCodigos(email: string) {
+  const admins = obterConfiguracao().administradoresDoSistema;
+  const dono = process.env.DONO_DOS_CODIGOS?.trim().toLowerCase() || (admins.length === 1 ? admins[0] : undefined);
+  return admins.includes(email.toLowerCase()) && email.toLowerCase() === dono;
+}
+
 export type PreferenciasDto = {
   tema: TemaDoApp;
   corDeDestaque: CorDeDestaque;
@@ -16,12 +24,12 @@ export type PreferenciasDto = {
   reduzirAnimacoes: boolean;
 };
 
-export async function obterPreferencias({ uid }: { uid: string }): Promise<PreferenciasDto> {
+export async function obterPreferencias({ uid }: { uid: string }): Promise<PreferenciasDto & { radical: boolean }> {
   const usuario = await obterBanco().doc(`usuarios/${uid}`).get();
-  return { ...PREFERENCIAS_PADRAO, ...((usuario.data()?.preferencias as Partial<PreferenciasDto> | undefined) ?? {}) };
+  return { ...PREFERENCIAS_PADRAO, ...((usuario.data()?.preferencias as Partial<PreferenciasDto> | undefined) ?? {}), radical: usuario.data()?.recursos?.radical === true };
 }
 
-export async function salvarPreferencias({ uid, alteracoes }: { uid: string; alteracoes: Partial<PreferenciasDto> }): Promise<PreferenciasDto> {
+export async function salvarPreferencias({ uid, alteracoes }: { uid: string; alteracoes: Partial<PreferenciasDto> }): Promise<PreferenciasDto & { radical: boolean }> {
   await obterBanco().doc(`usuarios/${uid}`).set({ preferencias: alteracoes }, { merge: true });
   return obterPreferencias({ uid });
 }
