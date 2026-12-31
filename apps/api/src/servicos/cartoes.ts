@@ -372,19 +372,20 @@ export async function registrarCompra({
           diaDeVencimento: cartao.diaDeVencimento,
         }),
       );
+      const atualizacao = lote && dados.primeiroFechamento && !dados.saldoAnteriorMes;
       if (dados.saldoFaturaEsperadoCentavos !== undefined) {
         const ref = referenciaDaFatura({ familiaId, cartaoId, mes: ciclos[0]!.mes });
         const valores = lerValoresDaFatura({ dados: lerDocumento(await transacao.get(ref)) ?? {} });
         const aberto = calcularAbertoDaFatura(valores);
         if (aberto !== dados.saldoFaturaEsperadoCentavos || aberto < 0 ||
-            (aberto === 0 && (valores.pagoCentavos > 0 || valores.roladoCentavos > 0))) {
+            valores.roladoCentavos > 0 || (!atualizacao && aberto === 0 && valores.pagoCentavos > 0)) {
           throw new ErroDeNegocio({ codigo: "fatura_alterada", status: 409,
             mensagem: "A fatura mudou ou já foi quitada. Atualize e confira os valores." });
         }
       }
       const somas = await lerParaSomar({ transacao, referencias: ciclos.map((ciclo) => referenciaDaFatura({ familiaId, cartaoId, mes: ciclo.mes })) });
       if (dados.saldoFaturaEsperadoCentavos !== undefined && (dados.primeiroFechamento || dados.saldoAnteriorMes) && dados.parcelas>1) {
-        for (const ciclo of ciclos) {
+        for (const ciclo of atualizacao ? ciclos.slice(1) : ciclos) {
           const existente = somas.consultar(referenciaDaFatura({ familiaId, cartaoId, mes:ciclo.mes }));
           if (existente && (existente.pagoCentavos>0 || existente.roladoCentavos>0))
             throw new ErroDeNegocio({ codigo:"fatura_alterada", status:409,

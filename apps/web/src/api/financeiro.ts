@@ -556,6 +556,11 @@ export function useOperar(familiaId: string) {
     },
   });
 }
+export function useRitmo(familiaId:string,enabled:boolean){
+  return useQuery({queryKey:["familia",familiaId,"plano","ritmo"],enabled,staleTime:60000,
+    queryFn:()=>chamarApi<components["schemas"]["Ritmo"]>({caminho:"/api/familias/"+familiaId+"/ritmo",metodo:"GET"})});
+}
+
 export function usePainel<T extends "plano" | "lixeira" | "extrato">(familiaId: string, tipo: T, enabled: boolean, contaId = "", mes = "") {
   const caminho = tipo==="plano" && mes==="24"?"plano?meses=24":tipo === "extrato" ? "contas/" + contaId + "/extrato?mes=" + mes : tipo;
   return useQuery({ queryKey: ["familia", familiaId, tipo, contaId, mes], enabled, staleTime: 60000,

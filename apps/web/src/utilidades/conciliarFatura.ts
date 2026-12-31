@@ -6,7 +6,7 @@ function normalizar(t:string) {
 }
 
 export function ehEstorno(m:Movimento) {
-  return /^(estorno|reembolso|devolucao|refund|chargeback|credito de estorno)\b/.test(normalizar(m.titulo));
+  return /^(estorno|reembolso|devolucao|refund|chargeback|desconto|cashback|credito)\b/.test(normalizar(m.titulo));
 }
 
 export function ehPagamento(m:Movimento) {
@@ -32,7 +32,7 @@ export function compraImportada(m:Movimento, mes:string, esperado:number, projet
 }
 
 export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:boolean,
-  {fatura,itens}:DetalheDaFatura, hoje:string, feitas:string[] = []) {
+  {fatura,itens,pagamentos}:DetalheDaFatura, hoje:string, feitas:string[] = []) {
   const vistos = new Set<string>();
   return linhas.map(m=>{
     const valor = Math.abs(m.valor);
@@ -53,7 +53,10 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
       vistos.add(chave);
       if (m.referencia) vistos.add("ofx:"+m.referencia);
     }
-    const motivo = feitas.includes(m.chave)?"Importada":ehEstorno(m)?"Estorno ou reembolso · confira o crédito":ignorar?"Crédito, pagamento ou resumo":
+    const motivo = feitas.includes(m.chave)?"Importada":
+      ehPagamento(m) ? (pagamentos.some(p=>!p.estornado && p.data===m.data && p.valorCentavos===valor)
+        ? "Pagamento já registrado" : "Confira em Conciliar pagamentos") :
+      ehEstorno(m)?(itens.some(i=>i.tipo==="entrada" && i.competencia===m.data && i.valorCentavos===valor)?"Possível crédito já registrado":"Confira o crédito ou estorno no cartão"):ignorar?"Crédito, pagamento ou resumo":
       m.data>hoje || m.data>fatura.fechamento?"Data posterior a hoje ou ao fechamento":
       !parcela && /\bparcela\s+\d+\s*\//i.test(m.titulo)?"Numeração de parcela inválida":
       prevista && prevista.valorCentavos!==valor?"Parcela prevista com valor diferente. Confira no cartão":

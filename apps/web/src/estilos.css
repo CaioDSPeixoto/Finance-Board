@@ -581,3 +581,23 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
   .entrada-caju button[type=submit] { background:var(--cor-destaque); color:var(--cor-texto-sobre-destaque); font-weight:bold; }
   .entrada-caju a { text-align:center; color:var(--cor-destaque-claro); }
 }
+
+@media (pointer: coarse), (max-width: 767px) {
+  body:has(:is(input,textarea,select):focus) { padding-bottom: var(--teclado,0px); }
+  body:has(:is(input,textarea,select):focus) .navegacao-caju { display:none; }
+  dialog[open]:focus-within {
+    bottom:var(--teclado,0px);
+    max-height:calc(100dvh - var(--teclado,0px) - env(safe-area-inset-top) - .75rem);
+    overflow-y:auto;
+  }
+  :is(input,textarea,select):focus { scroll-margin-block:4rem; }
+  main form, dialog form { min-width:0; }
+  main form button, dialog form button { white-space:normal; max-width:100%; }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.reduzir-animacoes) .caju-brilho {animation:brilho-caju .75s ease-out;}
+  html:not(.reduzir-animacoes) .caju-atenta {animation:escutar-caju 1s ease-in-out;}
+}
+@keyframes brilho-caju {30%{transform:translateY(-6px) rotate(-9deg)}65%{transform:rotate(7deg)}}
+@keyframes escutar-caju {45%,65%{transform:rotate(11deg)}}

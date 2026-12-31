@@ -96,3 +96,7 @@ Em Lançar rápido ou Lançamentos, selecione Guardei, escolha a meta ou reserva
 Metas sem prazo aceitam novos aportes até o valor restante do objetivo, mesmo após atingir a sugestão do mês. Metas com prazo respeitam o saldo da parcela mensal. O botão de salvar agora acompanha a rolagem do formulário para deixar os campos acessíveis com altura reduzida.
 
 Validação com Auth e Firestore locais, dados fictícios e Edge. Dois aportes de R$ 25 e R$ 10 na mesma reserva totalizaram R$ 35. Conferência visual em 360 × 395 (altura reduzida simulando teclado) e 1366 × 768. Sem teclado físico Android ou testes unitários.
+
+## Sugestão mensal personalizada
+
+Na reserva ou em uma meta sem prazo, mantenha o alvo total em reais. Em Sugestão de aporte mensal, selecione valor fixo ou porcentagem de uma ou várias entradas fixas. A previsão considera a soma dos lançamentos selecionados no mês, mesmo que ainda não tenham sido recebidos. Use Guardei para confirmar cada aporte. Veja [cenários e limites da versão 1.10.7](evolucao-1.10.5-a-1.10.7.md).

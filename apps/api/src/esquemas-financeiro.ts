@@ -467,8 +467,15 @@ export const esquemaPlanoDoMes = z
     guardadoNoMesCentavos: z.number().int(),
   })
   .openapi("PlanoDoMes");
+const regraMensal = z.object({
+  valorCentavos:esquemaCentavos.optional(),
+  pontosBase:z.number().int().min(1).max(10000).optional(),
+  fixos:z.array(esquemaIdentificador).min(1).max(50).refine(ids=>new Set(ids).size===ids.length,"Remova entradas repetidas").optional(),
+}).strict().refine(r=>r.valorCentavos!==undefined ? !r.pontosBase && !r.fixos : !!r.pontosBase && !!r.fixos,
+  "Informe valor ou porcentagem com entradas fixas").nullish().openapi("RegraMensal");
 export const esquemaMeta = z
   .object({
+    regraMensal,
     reservaEmergencia:z.boolean().optional(),
     id: z.string(),
     nome: z.string(),
@@ -489,6 +496,7 @@ export const esquemaMeta = z
 export const esquemaListaDeMetas = z.object({ metas: z.array(esquemaMeta) }).openapi("ListaDeMetas");
 export const esquemaDadosDaMeta = z
   .object({
+    regraMensal,
     reservaEmergencia:z.boolean().optional(),
     nome: esquemaTextoCurto.max(60),
     valorAlvoCentavos: esquemaCentavos,
@@ -501,6 +509,7 @@ export const esquemaDadosDaMeta = z
 export const esquemaAlteracoesDaMeta = z
   .object({
     nome: esquemaTextoCurto.max(60).optional(),
+    regraMensal,
     valorAlvoCentavos: esquemaCentavos.optional(),
     prazoMes: esquemaMes.nullable().optional(),
     contaOrigemId: esquemaIdentificador.nullable().optional(),

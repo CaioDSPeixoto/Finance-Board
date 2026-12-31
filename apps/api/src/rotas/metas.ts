@@ -71,7 +71,7 @@ export const rotasDeMetas = new OpenAPIHono<AmbienteDaRequisicao>()
       familiaId,
       uid: contexto.get("usuario").uid,
       dados: {
-        nome: dados.nome, reservaEmergencia:dados.reservaEmergencia===true,
+        regraMensal:dados.regraMensal??null, nome: dados.nome, reservaEmergencia:dados.reservaEmergencia===true,
         valorAlvoCentavos: dados.valorAlvoCentavos,
         prazoMes: dados.prazoMes,
         ...(dados.separarDoSaldo ? { separarDoSaldo:true } : {}),

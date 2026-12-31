@@ -17,6 +17,7 @@ import type { Movimento } from "../utilidades/importarExtrato";
 
 type Linha = Movimento & {chave:string};
 type Props = {
+  referenciaPdf?:string;
   informar?:(id:string,valor:number,futuras:number,n:number)=>void;
   cartaoId:string;
   arquivo:string; linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
@@ -33,7 +34,7 @@ export function ImportarFatura(props:Props) {
   const dataArquivo=props.arquivo.match(/20\d{2}-(?:0[1-9]|1[0-2])-[0-3]\d/)?.[0];
   const sugerido=cartao && dataArquivo?mesDoFechamento(dataArquivo.slice(0,7),cartao):"";
   const confere=cartao && sugerido && datasDaFatura(sugerido,cartao).vencimento===dataArquivo;
-  const [vencimento, definir] = useState(confere?dataArquivo!.slice(0,7):"");
+  const [vencimento, definir] = useState(props.referenciaPdf || (confere?dataArquivo!.slice(0,7):""));
   const compras=props.linhas.filter(l=>!ehPagamento(l) && !ehEstorno(l) && !/^(estorno|crédito|credito|saldo anterior|total da fatura)/i.test(l.titulo));
   const [sinal,mudar]=useState(props.ofx?"-":compras.length && compras.every(l=>l.valor>0)?"+":"");
   const mes=cartao && vencimento?mesDoFechamento(vencimento,cartao):"";
@@ -41,13 +42,14 @@ export function ImportarFatura(props:Props) {
   const amostra=sinal?[...exemplos.filter(l=>(l.valor<0)===(sinal==="-")).slice(0,2),...exemplos.filter(l=>(l.valor<0)!==(sinal==="-")).slice(0,1)]:exemplos.slice(0,3);
   return <>
     <fieldset disabled={props.ocupado || iniciado} className={classes.cartao+" grid min-w-0 gap-3"}>
-      {confere && vencimento===dataArquivo?.slice(0,7) && <p className="text-sm">Vencimento sugerido pelo nome do arquivo. Confira antes de importar.</p>}
+      {props.referenciaPdf && <p className={classes.ajudaDoCampo}>As datas sem ano usam o mês informado. Para alterá-lo, escolha o PDF novamente.</p>}
+      {!props.referenciaPdf && confere && vencimento===dataArquivo?.slice(0,7) && <p className="text-sm">Vencimento sugerido pelo nome do arquivo. Confira antes de importar.</p>}
       {cartao && dataArquivo && sugerido && !mes && datasDaFatura(sugerido,cartao).vencimento===dataArquivo &&
         <button type="button" className={classes.botaoSecundario} onClick={()=>definir(dataArquivo.slice(0,7))}>Usar sugestão · {datasDaFatura(sugerido,cartao).rotulo}</button>}
-      <label>Mês do vencimento<input type="month" className={classes.campo+" min-w-0"} value={vencimento}
+      <label>Mês do vencimento<input type="month" className={classes.campo+" min-w-0"} value={vencimento} disabled={!!props.referenciaPdf}
         onChange={e=>definir(e.target.value)}/></label>
       {mes && cartao && <strong>{datasDaFatura(mes,cartao).rotulo}</strong>}
-      {!props.ofx && <label>Como as compras aparecem no CSV?
+      {!props.ofx && <label>Como as compras aparecem no arquivo?
         <select className={classes.selecao+" w-full"} value={sinal} onChange={e=>mudar(e.target.value)}>
           <option value="">Escolha o sinal</option><option value="+">Positivas (32,90)</option><option value="-">Negativas (-32,90)</option>
         </select></label>}
@@ -87,7 +89,7 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
   if (consulta.error) return <button onClick={()=>void consulta.refetch()}>Falha ao consultar fatura. Tentar novamente</button>;
   if (!detalhe) return <p>Consultando fatura…</p>;
   const {fatura} = detalhe;
-  const fechado = fatura.pagoCentavos>0 || fatura.roladoCentavos>0 || fatura.abertoCentavos<0;
+  const fechado = fatura.roladoCentavos>0 || fatura.abertoCentavos<0;
   const previsao = new Map<string,number>();
   for (const {m,parcela,valor} of lote) {
     if (!parcela || !projetadas.includes(m.chave)) continue;
@@ -99,7 +101,7 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
   const futuras = [...previsao.values()].reduce((a,b)=>a+b,0);
   const excedeu = lote.length>100 || lote.reduce((s,r)=>s+1+(projetadas.includes(r.m.chave)?r.parcela?.futuras??0:0),0)>180;
   const vincular=anterior>0 && origem==="anterior";
-  const origemOk=!anterior || origem==="novo" || (vincular && total+futuras<=anterior && pode(familia,"editarCartoes"));
+  const origemOk=!anterior || origem==="novo" || (vincular && !fatura.pagoCentavos && total+futuras<=anterior && pode(familia,"editarCartoes"));
   const liberado = origemOk && !excedeu && aceite && !fechado && !ocupado && !consulta.isFetching && lote.length>0;
   async function salvar() {
     if (!liberado) return;
@@ -128,18 +130,19 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
   return <section className={classes.cartao+" grid gap-3"}>
     <h2 className={classes.tituloDaSecao}>{nome} · {mes.split("-").reverse().join("/")}</h2>
     <Link to={"/cartoes/"+id+"?mes="+mes} className={classes.linkDeAcao}>Conferir fatura · {moeda(fatura.abertoCentavos)} em aberto</Link>
-    {fechado && <p role="alert">Esta fatura tem pagamento, crédito excedente ou saldo transferido. Importação bloqueada.</p>}
+    {fatura.pagoCentavos>0 && !fechado && <p role="status">Já pago neste ciclo · {moeda(fatura.pagoCentavos)}. Selecione apenas compras que faltam. O pagamento será mantido.</p> }
+    {fechado && <p role="alert">Esta fatura tem crédito excedente ou saldo transferido. Importação bloqueada.</p>}
     {feitas.length>0 && <p role="status">{feitas.length} {feitas.length===1?"compra importada":"compras importadas"}. <a className={classes.linkDeAcao} href="#historico-importacao" onClick={()=>document.getElementById("historico-importacao")?.setAttribute("open","")}>Ver histórico e opções de reversão</a></p>}
     <DivergenciasImportacao cartao ofx={saldoOfx} previsto={fatura.abertoCentavos+total}
       avisos={revisao.flatMap(({m,valor,motivo,parecida})=>{
         if(ehPagamento(m)) return detalhe.pagamentos.some(p=>!p.estornado && p.data===m.data && p.valorCentavos===valor)
           ? [] : ["Pagamento sem correspondência nesta fatura"];
-        if(motivo==="Importada") return [];
+        if(motivo==="Importada" || motivo==="Já consta nesta fatura") return [];
         return motivo?[motivo]:parecida?["Compra de mesmo valor na fatura"]:[];
       })}/>
     <fieldset className="grid gap-3 min-w-0" disabled={ocupado || fechado || consulta.isFetching}>
       <div className="flex flex-wrap gap-3">
-        <button className={classes.linkDeAcao} onClick={()=>{marcar(revisao.filter(r=>!r.motivo&&!r.parecida).map(r=>r.m.chave));aceitar(false)}}>Selecionar sem alertas</button>
+        {!arquivo.toLowerCase().endsWith(".pdf") && <button className={classes.linkDeAcao} onClick={()=>{marcar(revisao.filter(r=>!r.motivo&&!r.parecida).map(r=>r.m.chave));aceitar(false)}}>Selecionar sem alertas</button>}
         <button className={classes.linkDeAcao} onClick={()=>{marcar([]);projetar([]);aceitar(false)}}>Limpar</button>
       </div>
       {revisao.map(({m,motivo,parecida,parcela,valor})=><div key={m.chave}><label className="flex items-start gap-3 border-t border-borda pt-3 text-sm">
@@ -167,7 +170,7 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
         {anterior>0 && <label>As compras selecionadas já fazem parte dos {moeda(anterior)} usados no cadastro?
           <select className={classes.selecao+" w-full"} value={origem} onChange={e=>{escolher(e.target.value);aceitar(false)}}>
             <option value="">Escolha a origem</option>
-            <option value="anterior" disabled={!pode(familia,"editarCartoes")}>Sim, manter limite livre</option>
+            <option value="anterior" disabled={fatura.pagoCentavos>0 || !pode(familia,"editarCartoes")}>Sim, manter limite livre</option>
             <option value="novo">Não, reduzir limite livre</option>
           </select>
         </label>}

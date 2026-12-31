@@ -3,7 +3,7 @@ import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
 
 const chave = "caju-frequencia";
-const modos = ["sempre", "contexto", "manual"] as const;
+const modos = ["sempre", "diaria", "contexto", "manual"] as const;
 type Modo = typeof modos[number];
 let temporario: Modo | undefined;
 

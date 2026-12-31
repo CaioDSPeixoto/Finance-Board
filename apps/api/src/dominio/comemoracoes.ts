@@ -18,9 +18,12 @@ const frases=[
   "O Pix é rápido. A Caju prefere conferir antes de correr.",
   "A fatura tem memória de elefante. Ainda bem que você tem a Caju.",
   "O mês tem dias contados. O saldo agradece se os gastos também tiverem.",
-  "O boleto é pontual. Deve ter um ótimo despertador."
+  "O boleto é pontual. Deve ter um ótimo despertador.",
+  "Meu carrinho de compras entrou de férias. A reserva agradeceu.",
+  "O parcelamento é uma série. Confira quantos episódios ainda faltam.",
+  "O desconto piscou pra mim. Pisquei de volta e fechei o aplicativo."
 ];
 
 export function humorFinanceiro(data:string) {
-  return frases[new Date(data+"T12:00:00Z").getUTCDay()]!;
+  return frases[Math.floor(Date.parse(data+"T12:00:00Z")/86400000)%frases.length]!;
 }

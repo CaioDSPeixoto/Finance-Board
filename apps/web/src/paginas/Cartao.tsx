@@ -102,7 +102,6 @@ export function Cartao() {
           <CartaoDePlastico cartao={cartao} />
           <BarraDeLimite cartao={cartao} />
           {!cartao.arquivado && <TetoDoCartao id={cartao.id}/>}
-          {!cartao.arquivado && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to={"/cartoes/importar?cartao="+encodeURIComponent(cartao.id)}>Importar fatura · CSV ou OFX</Link>}
           {!cartao.arquivado && <GestaoDoCartao key={cartao.id} cartao={cartao} abrir={mes => setParametros({ mes })} />}
         </div>
       )}
@@ -131,14 +130,17 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
   if (detalhe.isPending) return <EsqueletoDeLista linhas={3} />;
   if (detalhe.isError) return <EstadoDeErro mensagem={textos.geral.naoFoiPossivelCarregar(detalhe.error.message)} aoTentarDeNovo={() => void detalhe.refetch()} />;
   const { fatura, itens } = detalhe.data;
+  const ultimo = detalhe.data.pagamentos.reduce((dia, p) => !p.estornado && p.data > dia ? p.data : dia, "");
+  const depois = ultimo && itens.filter(i => i.origem === "compraNoCartao" && i.competencia > ultimo && (i.parcelaNumero ?? 1) === 1);
+  const creditos = itens.reduce((s, i) => s + (i.tipo === "entrada" ? i.valorCentavos : 0), 0);
   const podePagar = pode(familia, "faturas") && fatura.abertoCentavos > 0;
   return (
     <>
       <section className={`${classes.cartaoDestaque} flex flex-col gap-3`}>
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className={classes.textoSuave}>{fatura.abertoCentavos > 0 ? textos.cartoes.emAberto : textos.cartoes.total}</p>
-            <p className={classes.valorGrande}><ValorProtegido>{formatarCentavos(fatura.abertoCentavos > 0 ? fatura.abertoCentavos : fatura.totalCentavos)}</ValorProtegido></p>
+            <p className={classes.textoSuave}>{fatura.abertoCentavos < 0 ? "Crédito disponível" : textos.cartoes.emAberto}</p>
+            <p className={classes.valorGrande}><ValorProtegido>{formatarCentavos(Math.abs(fatura.abertoCentavos))}</ValorProtegido></p>
           </div>
           <span className={`text-right ${classes.textoPequenoSuave}`}>
             <span className="block">{textos.cartoes.fechaEm(formatarDataCurta({ data: fatura.fechamento }))}</span>
@@ -146,19 +148,18 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
             <span className={`mt-1 ${ETIQUETA_DA_SITUACAO_DA_FATURA[fatura.situacao]}`}>{textos.cartoes.situacao[fatura.situacao]}</span>
           </span>
         </div>
-        {fatura.pagoCentavos > 0 && (
-          <p className={classes.textoPequenoSuave}>
-            {textos.cartoes.total} <ValorProtegido>{formatarCentavos(fatura.totalCentavos)}</ValorProtegido>
-            {textos.formato.separador}
-            {textos.cartoes.pago} <ValorProtegido>{formatarCentavos(fatura.pagoCentavos)}</ValorProtegido>
-          </p>
-        )}
+        <dl className="grid grid-cols-2 gap-2 text-sm">
+          {Object.entries({"Compras e encargos": fatura.totalCentavos + creditos, "Créditos": creditos, "Total líquido": fatura.totalCentavos, "Já pago": fatura.pagoCentavos}).map(([nome, valor]) =>
+            <div key={nome}><dt className={classes.textoPequenoSuave}>{nome}</dt><dd><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></dd></div>)}
+        </dl>
+        {depois && depois.length > 0 && <p className={classes.textoSuave}>Caju · Compras após o pagamento de {formatarDataCurta({data: ultimo})} neste ciclo somam <ValorProtegido>{formatarCentavos(depois.reduce((s,i) => s+i.valorCentavos,0))}</ValorProtegido>.</p>}
+        {!cartao.arquivado && !pagando && !registrando && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to={"/cartoes/importar?cartao="+encodeURIComponent(cartao.id)}>{itens.length ? "Atualizar" : "Importar"} fatura · CSV, OFX ou PDF</Link>}
         {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}><ValorProtegido>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</ValorProtegido></p>}
         {!cartao.arquivado && (!pagando || !podePagar) && <RegistrarFatura cartao={cartao} fatura={fatura} aoAbrir={setRegistrando} />}
         {podePagar && !pagando && !registrando && (
           <button type="button" onClick={() => setPagando(true)} className={`${classes.botaoPrimario} h-12`}>
             <Icone nome="confirmar" />
-            {textos.cartoes.pagarFatura}
+            {fatura.pagoCentavos > 0 ? "Pagar restante" : textos.cartoes.pagarFatura}
           </button>
         )}
         {podePagar && pagando && <FormularioDePagamento key={mes+":"+fatura.abertoCentavos} cartao={cartao} mes={mes} abertoCentavos={fatura.abertoCentavos} aoTerminar={() => setPagando(false)} />}

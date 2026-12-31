@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import type { Meta as MetaAporte } from "../api/financeiro";
+import { celebrarAporte } from "../utilidades/celebrarAporte";
 import { Repetir } from "./Atalhos";
 import { DataDaBaixa } from "./DataDaBaixa";
 import { SeletorDeConta } from "./SeletorDeConta";
@@ -25,6 +28,7 @@ import { ValorProtegido } from "./ValorProtegido";
 
 export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lancamento; categorias: Categoria[] }) {
   const textos = useTextos();
+  const cache=useQueryClient();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const pagar = usePagarLancamento({ familiaId: familia.id });
   const estornar = useEstornarUltimoPagamento({ familiaId: familia.id });
@@ -65,9 +69,11 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
       return;
     }
     void executar(async () => {
+      const meta=cache.getQueryData<MetaAporte[]>(["familia",familia.id,"metas"])?.find(m=>m.id===lancamento.metaId);
       await pagar.mutateAsync({ lancamentoId: lancamento.id, data: hoje, valorCentavos: valorGuardado, chaveDeIdempotencia: chaveDoPagamento.current });
       chaveDoPagamento.current = crypto.randomUUID();
       setGuardando(false);
+      mostrarAviso(meta?celebrarAporte(meta.faltaCentavos,valorGuardado,lancamento.pagoCentavos):{texto:"Aporte registrado.",reacao:"muda"});
     });
   }
 

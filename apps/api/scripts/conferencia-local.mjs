@@ -136,7 +136,8 @@ const membro = cookie;
   await chamar("/chamados",resposta,"POST",409);
   await chamar("/chamados",{...resposta,versao:2,estado:"finalizado"});
   cookie=membro;
-  const reaberto=await chamar("/chamados",{...resposta,admin:false,versao:3});
+  await chamar("/chamados",{...resposta,admin:false,versao:3},"POST",409);
+  const reaberto=await chamar("/chamados",{acao:"reabrir",id:t.id,admin:false,versao:3});
   if(reaberto.estado!=="aberto")throw Error("Reabertura");
   cookie=equipe;
   await chamar("/chamados",{...resposta,versao:4,estado:"encerrado"});
@@ -207,7 +208,7 @@ async function conferirJornada() {
   return jornada(mes,metas,registros,dados);
 }
 const jardim = await conferirJornada();
-if (!["inicio","orcamento","meta"].every(id=>jardim.lista.some(s=>s.id===id && s.completo)) ||
+if (!["inicio","meta"].every(id=>jardim.lista.some(s=>s.id===id && s.completo)) ||
     jardim.lista.find(s=>s.id==="metade").completo || jardim.meses.size) throw Error("Progresso da família divergente");
 const pedidoIA = {pergunta:"Como está meu orçamento?",consentimento:true,versao:"resumo-v1",provedor:"Demonstração local"};
 process.env.CAJU_IA = "";
@@ -241,7 +242,7 @@ for(const formato of ["excel","pdf"]) {
 await chamar("/operacoes",{...teto,valorCentavos:0,esperado:35000});
 if((await chamar(analise)).orcamentos.length) throw Error("Orçamento não removido");
 const semTeto = await conferirJornada();
-if (semTeto.ganhos!==jardim.ganhos-1 || semTeto.lista.find(s=>s.id==="orcamento").completo)
+if (semTeto.ganhos!==jardim.ganhos || semTeto.lista.some(s=>s.id==="orcamento"))
   throw Error("Conquista após remoção incorreta");
 console.log("Jornada da Caju conferida",jardim.ganhos,semTeto.ganhos);
 await chamar("/resumo");

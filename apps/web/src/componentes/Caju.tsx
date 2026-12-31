@@ -4,7 +4,7 @@ import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { useFamiliaAtual } from "../contexto/familia";
 import { pode } from "../api/financeiro";
 import type { components } from "../api/tipos-gerados";
-import { formatarNomeDoMes } from "../utilidades/datas";
+import { obterHojeNoFuso, formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -158,6 +158,10 @@ export function DicaDaCaju(contexto: Contexto) {
 function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: string; sinal: string; dica: Dica }) {
   const t = useTextos().caju;
   const [aberta, mudar] = useState(false);
+  const diaria=useFrequenciaDaCaju()==="diaria";
+  const {familia}=useFamiliaAtual();
+  const hoje=obterHojeNoFuso({fuso:familia.fuso});
+  const limite=tela.slice(0,tela.lastIndexOf(":"))+":dia";
   const [brilho, destacar] = useState(false);
   const [alvos, posicionar] = useState<{ icone: HTMLElement; painel: HTMLElement } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
@@ -180,13 +184,18 @@ function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: s
       const id=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
       if(sinalizadas.get(tela)===id) return;
       try { if(localStorage.getItem(tela)===id) return; } catch { /* sessão local */ }
+      if(diaria){
+        if(sinalizadas.get(limite)===hoje) return;
+        try{if(localStorage.getItem(limite)===hoje)return;localStorage.setItem(limite,hoje)}catch{/* sessão */}
+        sinalizadas.set(limite,hoje);
+      }
       sinalizadas.set(tela,id);
       try { localStorage.setItem(tela,id); } catch { /* sessão local */ }
       destacar(true);
       timer=window.setTimeout(()=>destacar(false),1800);
     }).catch(()=>destacar(false));
     return ()=>{ativo=false;window.clearTimeout(timer)};
-  }, [sinal,tela,alvos]);
+  }, [sinal,tela,alvos,diaria,hoje,limite]);
 
   function fechar() {
     mudar(false);

@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## v1.10.8 · 2026-12-31 — Fatura atualizada depois do pagamento
+
+### Novidades
+
+- Atualize a fatura mesmo depois de pagar. Veja as novas compras e pague só o restante.
+- Defina um valor mensal ou escolha uma porcentagem de várias entradas fixas nas metas sem prazo e na reserva.
+- Confira faturas em PDF com texto no próprio aparelho. Selecione as compras que deseja importar.
+- Em Conquistas, consulte a retrospectiva do mês ou do ano.
+
+### Melhorias
+
+- Deslize sobre o mês para mudar o período. Configure a Caju para destacar uma dica nova por dia.
+- Use os atalhos do aplicativo em dispositivos compatíveis.
+
+### Correções
+
+- Os formulários se ajustam à área visível com o teclado aberto. Sem conexão, a Caju avisa antes de enviar uma alteração.
+
 ## v1.10.4 · 2026-12-31 — Guarde dinheiro direto em Lançamentos
 
 ### Novidades

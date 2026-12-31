@@ -1,3 +1,4 @@
+import { celebrarAporte } from "../utilidades/celebrarAporte";
 import { useValoresOcultos } from "../api/usuario";
 import type { Lancamento as Modelo } from "../api/financeiro";
 import { ConferirRepeticao } from "./AvisoDaCaju";
@@ -159,7 +160,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes,aporte=false }:
       if(tentativa.current?.dados!==dados) tentativa.current={dados,chave:crypto.randomUUID()};
       pagamento.mutate({lancamentoId,data:hoje,valorCentavos:centavos,contaId:origem.contaId||null,
         chaveDeIdempotencia:tentativa.current.chave},{onSuccess:()=>{
-          mostrarAviso({texto:"Aporte registrado na meta.",reacao:"muda"});
+          mostrarAviso(celebrarAporte(destino.faltaCentavos,centavos,destino.plano?.guardadoNoMesCentavos??0));
           aoFechar();
         }});
       return;

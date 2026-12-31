@@ -14,7 +14,7 @@ import { listarContasDaFamilia } from "./contas.ts";
 import { listarLancamentosPorVencimento } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
-export async function planejar(familiaId: string, uid: string, horizonte=12) {
+export async function planejar(familiaId: string, uid: string, horizonte=12, apenasRitmo=false) {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
   const { indexada, fuso, corte } = await consultas.familia(familiaId);
   const hoje = obterHojeNoFuso({ fuso });
@@ -26,8 +26,8 @@ export async function planejar(familiaId: string, uid: string, horizonte=12) {
     listarContasDaFamilia({ familiaId }),
     listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: true }),
     listarFaturasPorVencimento({ familiaId, hoje, comPendencias: indexada, inicio: indexada ? inicio : "0001-01-01", fim }),
-    consultas.limites(familiaId),
-    consultas.parcelas(familiaId, periodo(-3)),
+    apenasRitmo?[]:consultas.limites(familiaId),
+    apenasRitmo?[]:consultas.parcelas(familiaId, periodo(-3)),
     lerAssinaturas(familiaId),
   ]);
   const itens=originais.filter(l=>considerar(corte,l));

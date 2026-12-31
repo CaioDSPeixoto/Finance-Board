@@ -1644,6 +1644,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/familias/{familiaId}/ritmo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    familiaId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Fluxo diário sem carregar as compras individuais */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Ritmo"];
+                    };
+                };
+                /** @description Erro */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+                /** @description Erro */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Erro"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/familias/{familiaId}/plano": {
         parameters: {
             query?: never;
@@ -7741,6 +7823,19 @@ export interface components {
                 };
             };
         };
+        Ritmo: {
+            recebimentos: {
+                /** @example 2026-12-31 */
+                data: string;
+                valorCentavos: number;
+            }[];
+            compromissos: {
+                /** @example 2026-12-31 */
+                data: string;
+                valorCentavos: number;
+            }[];
+            despesasAnterioresCentavos: number | null;
+        };
         Plano: {
             sinais?: {
                 nome: string;
@@ -8369,6 +8464,7 @@ export interface components {
             metas: components["schemas"]["Meta"][];
         };
         Meta: {
+            regraMensal?: components["schemas"]["RegraMensal"];
             reservaEmergencia?: boolean;
             id: string;
             nome: string;
@@ -8390,6 +8486,12 @@ export interface components {
             }[];
             plano: components["schemas"]["PlanoDoMes"];
         };
+        RegraMensal: {
+            /** @description Valor em centavos */
+            valorCentavos?: number;
+            pontosBase?: number;
+            fixos?: string[];
+        } | null;
         PlanoDoMes: {
             mes: string;
             recomendadoCentavos: number;
@@ -8407,6 +8509,7 @@ export interface components {
             guardadoNoMesCentavos: number;
         } | null;
         DadosDaMeta: {
+            regraMensal?: components["schemas"]["RegraMensal"];
             reservaEmergencia?: boolean;
             nome: string;
             /** @description Valor em centavos */
@@ -8419,6 +8522,7 @@ export interface components {
         };
         AlteracoesDaMeta: {
             nome?: string;
+            regraMensal?: components["schemas"]["RegraMensal"];
             /** @description Valor em centavos */
             valorAlvoCentavos?: number;
             /** @example 2026-12 */

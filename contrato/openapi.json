@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.10.4"
+    "version": "1.10.8"
   },
   "components": {
     "securitySchemes": {
@@ -1116,6 +1116,58 @@
           "ateHoje",
           "orcamentos",
           "mensal"
+        ]
+      },
+      "Ritmo": {
+        "type": "object",
+        "properties": {
+          "recebimentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "data",
+                "valorCentavos"
+              ]
+            }
+          },
+          "compromissos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "data",
+                "valorCentavos"
+              ]
+            }
+          },
+          "despesasAnterioresCentavos": {
+            "type": "integer",
+            "nullable": true
+          }
+        },
+        "required": [
+          "recebimentos",
+          "compromissos",
+          "despesasAnterioresCentavos"
         ]
       },
       "Plano": {
@@ -3740,6 +3792,9 @@
       "Meta": {
         "type": "object",
         "properties": {
+          "regraMensal": {
+            "$ref": "#/components/schemas/RegraMensal"
+          },
           "reservaEmergencia": {
             "type": "boolean"
           },
@@ -3823,6 +3878,34 @@
           "plano"
         ]
       },
+      "RegraMensal": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "valorCentavos": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "maximum": 10000000000,
+            "description": "Valor em centavos"
+          },
+          "pontosBase": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000
+          },
+          "fixos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "additionalProperties": false
+      },
       "PlanoDoMes": {
         "type": "object",
         "nullable": true,
@@ -3885,6 +3968,9 @@
       "DadosDaMeta": {
         "type": "object",
         "properties": {
+          "regraMensal": {
+            "$ref": "#/components/schemas/RegraMensal"
+          },
           "reservaEmergencia": {
             "type": "boolean"
           },
@@ -3931,6 +4017,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 60
+          },
+          "regraMensal": {
+            "$ref": "#/components/schemas/RegraMensal"
           },
           "valorAlvoCentavos": {
             "type": "integer",
@@ -6136,6 +6225,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Analise"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Erro",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/familias/{familiaId}/ritmo": {
+      "get": {
+        "security": [
+          {
+            "cookieDeSessao": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "familiaId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Fluxo diário sem carregar as compras individuais",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ritmo"
                 }
               }
             }

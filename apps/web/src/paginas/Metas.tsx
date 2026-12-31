@@ -1,3 +1,5 @@
+import { useAporteMensal } from "../componentes/AporteMensal";
+import { celebrarAporte } from "../utilidades/celebrarAporte";
 import { SimularObjetivo } from "../componentes/SimularObjetivo";
 import { Link } from "react-router";
 import { useValoresOcultos } from "../api/usuario";
@@ -71,7 +73,7 @@ export function Reserva({metas}:{metas:Meta[]}) {
   if(meta) return alvo>0 && meta.valorAlvoCentavos!==alvo ? <p className={classes.ajudaDoCampo}>Seis meses de despesas fixas e assinaturas equivalem a <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido>. Você pode editar o alvo da reserva.</p> : null;
   return <section className={classes.cartaoDestaque+" grid gap-3"}>
     <h2 className="font-semibold">{nomeReserva}</h2>
-    <p className="text-sm">Sem prazo. Comece com o que puder e tente guardar pelo menos 10% do salário por mês.</p>
+    <p className="text-sm">Defina o alvo total e escolha quanto pretende guardar por mês.</p>
     {alvo>0?<><p>Alvo sugerido · <ValorProtegido>{formatarCentavos(alvo)}</ValorProtegido><br/>6 meses × <ValorProtegido>{formatarCentavos(mensal)}</ValorProtegido> de gastos fixos e assinaturas ativas</p>
       {pode(familia,"metas") && (iniciar?
         <FormularioDeMeta reserva={alvo} aoTerminar={()=>abrir(false)}/>:
@@ -112,7 +114,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
       </div>
       {!!meta.prazoMes && meta.situacao === "ativa" && <PrevisaoDaMeta meta={meta} />}
       {meta.prazoVencido && <p className={`${classes.etiquetaAviso} self-start`}><ValorProtegido>{textos.metas.prazoVencido(formatarCentavos(meta.faltaCentavos))}</ValorProtegido></p>}
-      {meta.situacao === "ativa" && meta.plano && <PlanoDoMes flexivel={!meta.prazoMes && !meta.reservaEmergencia} livre={!meta.prazoMes ? meta.faltaCentavos : undefined} plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
+      {meta.situacao === "ativa" && meta.plano && <PlanoDoMes faltaTotal={meta.faltaCentavos} regra={meta.regraMensal} flexivel={!meta.prazoMes && !meta.reservaEmergencia && !meta.regraMensal} livre={!meta.prazoMes ? meta.faltaCentavos : undefined} plano={meta.plano} podeEscrever={pode(familia,"pagar")} />}
       {podeEscrever && meta.situacao !== "encerrada" && !editando && (
         <div className="flex gap-2 border-t border-borda pt-3">
           <button type="button" onClick={() => setEditando(true)} className={`${classes.botaoSecundario} flex-1 text-sm`}>
@@ -146,7 +148,7 @@ function CartaoDaMeta({ meta }: { meta: Meta }) {
   );
 }
 
-function PlanoDoMes({ plano, podeEscrever, livre,flexivel }: { flexivel?:boolean;livre?:number; plano: NonNullable<Meta["plano"]>; podeEscrever: boolean }) {
+function PlanoDoMes({ regra, faltaTotal, plano, podeEscrever, livre,flexivel }: { regra?:Meta["regraMensal"];faltaTotal:number;flexivel?:boolean;livre?:number; plano: NonNullable<Meta["plano"]>; podeEscrever: boolean }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const pagar = usePagarLancamento({ familiaId: familia.id });
@@ -164,7 +166,7 @@ function PlanoDoMes({ plano, podeEscrever, livre,flexivel }: { flexivel?:boolean
       {
         onSuccess: () => {
           chaveDoPagamento.current = crypto.randomUUID();
-          mostrarAviso({ reacao: "muda", texto: textos.metas.guardadoComSucesso(formatarCentavos(valorCentavos)), comValor: true });
+          mostrarAviso(celebrarAporte(faltaTotal,valorCentavos,plano.guardadoNoMesCentavos));
           setGuardando(false);
         },
       },
@@ -175,10 +177,10 @@ function PlanoDoMes({ plano, podeEscrever, livre,flexivel }: { flexivel?:boolean
     <div className="flex flex-col gap-3 rounded-xl bg-destaque-fundo p-3">
       {flexivel?<p>Aporte livre. Guarde quanto puder, quando quiser.</p>:<>
       <div className="flex items-baseline justify-between gap-3">
-        <span className="text-sm font-medium">{livre!==undefined ? "Referência · 10% do salário" : "Alvo deste mês"}</span>
-        <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(livre !== undefined ? plano.baseCentavos : plano.sugestaoCentavos)}</ValorProtegido></span>
+        <span className="text-sm font-medium">{regra?regra.pontosBase?(regra.pontosBase/100).toLocaleString("pt-BR")+"% das entradas escolhidas":"Valor mensal":livre!==undefined ? "Referência · 10% do salário" : "Alvo deste mês"}</span>
+        <span className={`${classes.valorMedio}`}><ValorProtegido>{formatarCentavos(plano.sugestaoCentavos)}</ValorProtegido></span>
       </div>
-      <p className={classes.textoPequenoSuave}>{livre!==undefined ? (plano.baseCentavos ? "Tente guardar pelo menos 10% por mês. Pode ser aos poucos, sem compromisso fixo." : "Registre uma entrada na categoria Salário para calcular os 10%. Você já pode guardar qualquer valor.") : textos.metas.motivos[plano.motivo]}</p></>}
+      <p className={classes.textoPequenoSuave}>{regra?"Sugestão opcional. Guarde o que couber hoje.":livre!==undefined ? (plano.baseCentavos ? "Tente guardar pelo menos 10% por mês. Pode ser aos poucos, sem compromisso fixo." : "Registre uma entrada na categoria Salário para calcular os 10%. Você já pode guardar qualquer valor.") : textos.metas.motivos[plano.motivo]}</p></>}
       {livre===undefined && faltaNoMes > 0 && <p className="text-sm">Após as contas pendentes e as metas por prazo, a sugestão adicional é de <ValorProtegido>{formatarCentavos(plano.recomendadoCentavos ?? faltaNoMes)}</ValorProtegido>. Confira o saldo antes de guardar.</p>}
       {plano.guardadoNoMesCentavos > 0 && <p className={`${classes.etiquetaSucesso} self-start`}><ValorProtegido>{textos.metas.jaGuardadoNoMes(formatarCentavos(plano.guardadoNoMesCentavos))}</ValorProtegido></p>}
       {podeEscrever && plano.lancamentoId && (livre??faltaNoMes) > 0 && !guardando && (
@@ -219,6 +221,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
   const contas = useContas({ familiaId: familia.id });
+  const aporte=useAporteMensal(reserva!==undefined);
   const criar = useCriarMeta({ familiaId: familia.id });
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const [nome, setNome] = useState(reserva!==undefined?nomeReserva:"");
@@ -234,7 +237,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
     if(pendente) return;
-    criar.mutate({ separarDoSaldo, reservaEmergencia:reserva!==undefined, nome: nome.trim(), valorAlvoCentavos, prazoMes:reserva===undefined?prazoMes||null:undefined, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
+    criar.mutate({ regraMensal:prazoMes?null:aporte.regra, separarDoSaldo, reservaEmergencia:reserva!==undefined, nome: nome.trim(), valorAlvoCentavos, prazoMes:reserva===undefined?prazoMes||null:undefined, jaGuardadoCentavos, contaOrigemId: contaOrigemId || undefined }, { onSuccess: aoSalvarComSucesso });
   }
 
   return (
@@ -249,8 +252,9 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
         <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
       </label>
       {reserva===undefined && <label className={classes.rotuloDeCampo}>
-        <span><input type="checkbox" checked={!prazoMes} onChange={e=>setPrazoMes(e.target.checked?"":deslocarPrevisao({mes:mesAtual,deslocamento:12}))}/> Sem prazo · aportes livres</span>
+        <span><input type="checkbox" checked={!prazoMes} onChange={e=>setPrazoMes(e.target.checked?"":deslocarPrevisao({mes:mesAtual,deslocamento:12}))}/> Sem prazo · valor ou porcentagem mensal</span>
       </label>}
+      {!prazoMes && aporte.campo}
       {!!prazoMes && reserva===undefined && <label className={classes.rotuloDeCampo}>
         {textos.metas.prazo}
         <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
@@ -270,7 +274,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={pendente || criar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (reserva===undefined && !!prazoMes && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
+          disabled={pendente || criar.isPending || (!prazoMes && !aporte.valido) || !nome.trim() || valorAlvoCentavos <= 0 || (reserva===undefined && !!prazoMes && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {criar.isPending ? textos.geral.salvando : textos.metas.criarMeta}
@@ -286,6 +290,7 @@ export function FormularioDeMeta({ reserva, aoTerminar, aoSalvarComSucesso = aoT
 function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar: () => void }) {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
+  const aporte=useAporteMensal(!!meta.reservaEmergencia,meta.regraMensal);
   const editar = useEditarMeta({ familiaId: familia.id });
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const [nome, setNome] = useState(meta.nome);
@@ -294,7 +299,7 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
 
   function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
-    editar.mutate({ metaId: meta.id, alteracoes: { nome: nome.trim(), valorAlvoCentavos, prazoMes:meta.reservaEmergencia?undefined:prazoMes||null } }, { onSuccess: aoTerminar });
+    editar.mutate({ metaId: meta.id, alteracoes: { regraMensal:prazoMes?null:aporte.regra, nome: nome.trim(), valorAlvoCentavos, prazoMes:meta.reservaEmergencia?undefined:prazoMes||null } }, { onSuccess: aoTerminar });
   }
 
   return (
@@ -308,8 +313,9 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
         <CampoDeValor centavos={valorAlvoCentavos} aoMudar={setValorAlvoCentavos} tamanho="normal" />
       </label>
       {!meta.reservaEmergencia && <label className={classes.rotuloDeCampo}>
-        <span><input type="checkbox" checked={!prazoMes} onChange={e=>setPrazoMes(e.target.checked?"":deslocarPrevisao({mes:mesAtual,deslocamento:12}))}/> Sem prazo · aportes livres</span>
+        <span><input type="checkbox" checked={!prazoMes} onChange={e=>setPrazoMes(e.target.checked?"":deslocarPrevisao({mes:mesAtual,deslocamento:12}))}/> Sem prazo · valor ou porcentagem mensal</span>
       </label>}
+      {!prazoMes && aporte.campo}
       {!!prazoMes && <label className={classes.rotuloDeCampo}>
         {textos.metas.prazo}
         <input type="month" min={mesAtual} value={prazoMes} onChange={(evento) => setPrazoMes(evento.target.value)} className={classes.campo} />
@@ -318,7 +324,7 @@ function FormularioDeEdicaoDaMeta({ meta, aoTerminar }: { meta: Meta; aoTerminar
       <div className="flex gap-2">
         <button
           type="submit"
-          disabled={editar.isPending || !nome.trim() || valorAlvoCentavos <= 0 || (!meta.reservaEmergencia && !!prazoMes && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
+          disabled={editar.isPending || (!prazoMes && !aporte.valido) || !nome.trim() || valorAlvoCentavos <= 0 || (!meta.reservaEmergencia && !!prazoMes && (!PADRAO_DE_MES.test(prazoMes) || prazoMes < mesAtual))}
           className={`${classes.botaoPrimario} flex-1`}
         >
           {editar.isPending ? textos.geral.salvando : textos.metas.salvar}

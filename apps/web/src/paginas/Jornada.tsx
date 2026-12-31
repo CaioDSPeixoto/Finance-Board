@@ -1,3 +1,4 @@
+import { formatarCentavos as moeda } from "../utilidades/dinheiro";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { pode, useAnalise, useLancamentos, useMetas } from "../api/financeiro";
@@ -31,6 +32,7 @@ function Colecao({mes}:{mes:string}) {
   const metas = useMetas({familiaId});
   const registros = useLancamentos({familiaId,mes});
   const dados = useAnalise(familiaId,mes);
+  const [ver,abrir]=useState(false);
   const [filtro,filtrar] = useState<typeof filtros[number]>("Todos");
   const detalhe = useRef<HTMLElement>(null);
   const [foco,escolher] = useState("");
@@ -46,6 +48,10 @@ function Colecao({mes}:{mes:string}) {
     atual.id==="meta" ? pode(familia,"metas") : atual.id==="inicio" ? pode(familia,"lancar") :
     atual.id==="categorias" ? pode(familia,"editar") : pode(familia,"pagar"));
   return <>
+    <details className={classes.cartao} onToggle={e=>abrir(e.currentTarget.open)}>
+      <summary className="cursor-pointer font-bold">Retrospectiva da Caju</summary>
+      {ver && <Retrospectiva familiaId={familiaId} atual={mes}/>}
+    </details>
     <section className={classes.cartao+" grid gap-3 bg-destaque-fundo"}>
       <div className="flex items-center gap-3">
         <ExpressaoDaCaju tipo={ganhos===lista.length?"feliz":"muda"}/>
@@ -105,4 +111,34 @@ function Colecao({mes}:{mes:string}) {
     </section>
     <p className={classes.ajudaDoCampo}>Referência de {formatarNomeDoMes({mes})}. Os selos refletem os registros atuais e podem mudar com estornos, edições ou a virada do mês. Nenhum gasto extra é necessário.</p>
   </>;
+}
+
+function Retrospectiva({familiaId,atual}:{familiaId:string;atual:string}){
+  const [anual,alternar]=useState(false);
+  const [mes,escolher]=useState(atual);
+  const dados=useAnalise(familiaId,mes,anual);
+  const meses=Object.entries(dados.data?.mensal??{}).filter(([m])=>anual?m.startsWith(mes.slice(0,4)) && m<=atual:m===mes);
+  const total=meses.reduce((s,[,m])=>s+m.fluxoRealizadoCentavos,0);
+  const positivos=meses.filter(([,m])=>m.fluxoRealizadoCentavos>0).length;
+  const despesas=meses.reduce((s,[,m])=>s+m.despesasCentavos,0);
+  return <div className="grid gap-3 pt-3">
+    <div className={classes.segmentado}>{["Mês","Ano"].map((nome,i)=><button key={nome}
+      className={classes.opcaoDoSegmentado+(anual===!!i?" bg-destaque-fundo text-destaque-claro":"")}
+      aria-pressed={anual===!!i} onClick={()=>alternar(!!i)}>{nome}</button>)}</div>
+    <div className="flex items-center justify-between">
+      {[-1,0,1].map(i=>i===0?<strong key={i}>{anual?mes.slice(0,4):formatarNomeDoMes({mes})}</strong>:
+        <button key={i} aria-label={i<0?"Período anterior":"Próximo período"} className={classes.botaoDeIcone}
+          disabled={i>0 && (anual?mes.slice(0,4)===atual.slice(0,4):mes>=atual)}
+          onClick={()=>{const m=deslocarMes({mes,deslocamento:i*(anual?12:1)});escolher(m>atual?atual:m)}}>
+          <Icone nome={i<0?"voltar":"seguir"}/></button>)}
+    </div>
+    {dados.error?<button onClick={()=>void dados.refetch()}>Tentar novamente</button>:!dados.data?"Buscando histórico…":!meses.length?"Sem movimentos neste período.":<>
+      <div className="flex items-center gap-3"><ExpressaoDaCaju tipo={total>0?"brilho":"atenta"}/>
+        <div>Fluxo realizado <strong className="block text-xl">{moeda(total)}</strong>
+        <p className="text-sm">Despesas por vencimento · {moeda(despesas)}</p></div></div>
+      {anual && <p>Meses com fluxo positivo · {positivos} de {meses.length}.</p>}
+      <p className="text-sm">{total>0?"Entrou mais do que saiu. Confira as próximas contas antes de guardar parte da diferença.":total<0?"Saiu mais do que entrou. Confira os próximos vencimentos em Planejar.":"O fluxo líquido realizado foi zero. Confira os valores pendentes antes de decidir."}</p>
+      <Link className={classes.linkDeAcao} to={total>0?"/metas":"/planejamento"}>{total>0?"Ver metas":"Planejar"}</Link>
+    </>}
+  </div>
 }

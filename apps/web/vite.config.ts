@@ -17,7 +17,7 @@ export default defineConfig(({ command, mode }) => {
     build: {
       target: ["chrome83", "edge83", "firefox78", "safari14"],
       rolldownOptions: { output: { codeSplitting: { groups: [
-        { name: "bibliotecas", test: /node_modules/ }
+        { name: "bibliotecas", test: /node_modules[\\/](?!pdfjs-dist)/ }
       ] } } }
     },
     plugins: [
@@ -29,13 +29,18 @@ export default defineConfig(({ command, mode }) => {
           name: ptBR.geral.nomeDoApp,
           short_name: ptBR.geral.nomeDoApp,
           lang: ptBR.formato.localidade,
+          shortcuts: [
+            {name:"Lançamentos",url:"/lancamentos"},
+            {name:"Planejar",url:"/planejamento"},
+            {name:"Metas",url:"/metas"},
+          ],
           start_url: "/",
           display: "standalone",
           background_color: CORES_PADRAO.fundo,
           theme_color: CORES_PADRAO.fundo,
           icons: [192, 512].map(n => ({ src: "caju-" + n + ".png", sizes: n + "x" + n, type: "image/png", purpose: "any" })),
         },
-        workbox: { importScripts: ["/push-caju.js"], globPatterns: ["**/*.{js,css,html,png,svg,woff2}"], navigateFallbackDenylist: [/^\/api\//] },
+        workbox: { globIgnores:["**/pdf.worker*.mjs","**/faturaPdf-*.js"], importScripts: ["/push-caju.js"], globPatterns: ["**/*.{js,mjs,css,html,png,svg,woff2}"], navigateFallbackDenylist: [/^\/api\//] },
       }),
     ],
     server: {

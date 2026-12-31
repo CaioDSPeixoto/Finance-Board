@@ -44,6 +44,7 @@ export type PlanoDoMesDto = {
 export type MetaDto = {
   id: string;
   nome: string;
+  regraMensal?:RegraMensal;
   reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
   guardadoCentavos: number;
@@ -58,8 +59,23 @@ export type MetaDto = {
   plano: PlanoDoMesDto | null;
 };
 
+type RegraMensal={valorCentavos?:number;pontosBase?:number;fixos?:string[]}|null;
+
+async function validarRegra(tx:Transaction,familiaId:string,regra:RegraMensal|undefined,prazo?:string|null){
+  if(!regra)return;
+  if(prazo) throw new ErroDeNegocio({codigo:"regra_com_prazo",status:400,mensagem:"Escolha um aporte mensal ou um prazo."});
+  if(!regra.fixos)return;
+  const docs=await tx.getAll(...regra.fixos.map(id=>obterBanco().doc("familias/"+familiaId+"/fixos/"+id)));
+  if(docs.some(d=>{
+    if(!d.exists)return true;
+    const f=lerDocumento(d);
+    return !f || f.tipo!=="entrada" || f.excluidoEm || f.pausado;
+  }))throw new ErroDeNegocio({codigo:"entrada_invalida",status:400,mensagem:"Escolha entradas fixas ativas desta família."});
+}
+
 export type DadosDaMeta = {
   nome: string;
+  regraMensal?:RegraMensal;
   reservaEmergencia?:boolean;
   valorAlvoCentavos: number;
   prazoMes?: string | null;
@@ -69,6 +85,7 @@ export type DadosDaMeta = {
 };
 
 export type AlteracoesDaMeta = {
+  regraMensal?:RegraMensal;
   nome?: string;
   valorAlvoCentavos?: number;
   prazoMes?: string | null;
@@ -76,6 +93,7 @@ export type AlteracoesDaMeta = {
 };
 
 type ContextoDeFolga = {
+  entradas:Map<string,number>;
   salarioCentavos:number;
   caixaLivreCentavos: number;
   folgaDoMesCentavos: number;
@@ -143,6 +161,7 @@ export async function criarMeta({
   const metaRef = banco.collection(`familias/${familiaId}/metas`).doc();
   const contaRef = banco.collection(`familias/${familiaId}/contas`).doc();
   const documento = {
+    regraMensal:dados.regraMensal??null,
     reservaEmergencia:dados.reservaEmergencia===true,
     nome: dados.nome,
     valorAlvoCentavos: dados.valorAlvoCentavos,
@@ -159,6 +178,7 @@ export async function criarMeta({
     pedido: { operacao: "meta", dados },
     acao: async (transacao) => {
       if (contaOrigemId) await exigirContaAtiva({ familiaId, contaId: contaOrigemId, transacao });
+      await validarRegra(transacao,familiaId,dados.regraMensal,dados.prazoMes);
       if (dados.reservaEmergencia) {
         const metas = await transacao.get(metaRef.parent);
         if (metas.docs.some(doc => {
@@ -229,6 +249,7 @@ export async function editarMeta({
       const meta = await transacao.get(metaRef);
       const dados = lerDocumento(meta);
       if (!meta.exists || !dados) throw erroDeMetaNaoEncontrada();
+      await validarRegra(transacao,familiaId,alteracoes.regraMensal===undefined?dados.regraMensal:alteracoes.regraMensal,alteracoes.prazoMes===undefined?dados.prazoMes:alteracoes.prazoMes);
       const reaberta = dados.situacao === SITUACOES_DA_META.concluida && alteracoes.valorAlvoCentavos !== undefined;
       atualizarDocumento(transacao, metaRef, {
         ...alteracoes,
@@ -455,6 +476,12 @@ function planejarMes({
 }): SugestaoDoMes {
   const guardadoAntesDoMes = guardadoCentavos - guardadoNoMesCentavos;
   if (guardadoCentavos >= dados.valorAlvoCentavos) return calcularSugestaoDoMes({ faltaCentavos: 0, mesesRestantes: 1, folgaDoMesCentavos: 0, folgasAnterioresCentavos: [] });
+  const regra:RegraMensal=dados.regraMensal;
+  if(regra && !dados.prazoMes){
+    const baseCentavos=regra.valorCentavos??
+      Number((BigInt(regra.fixos!.reduce((s,id)=>s+(contexto.entradas.get(id)??0),0))*BigInt(regra.pontosBase!)+5000n)/10000n);
+    return {baseCentavos,sugestaoCentavos:Math.min(baseCentavos,dados.valorAlvoCentavos-guardadoAntesDoMes),motivo:MOTIVOS_DO_PLANO_DA_META.mesNormal};
+  }
   if (!dados.prazoMes && !ehReserva(dados)) return {baseCentavos:0,sugestaoCentavos:0,motivo:MOTIVOS_DO_PLANO_DA_META.mesNormal};
   if (ehReserva(dados)) {
     const baseCentavos = Math.ceil(contexto.salarioCentavos / 10);
@@ -509,7 +536,10 @@ async function montarContextoDeFolga({ familiaId, mesAtual, hoje, incluirCaixa =
     - lancamentos.reduce((s,l) => s + (!l.metaId && l.tipo === "despesa" ? l.abertoCentavos : 0),0)
     - faturas.reduce((s,f) => s + Math.max(0,f.abertoCentavos),0) - estimado;
   const salarioCentavos = lancamentos.filter(l=>l.tipo==="entrada" && l.categoriaId==="salario" && l.vencimento.startsWith(mesAtual) && !/^13[º°]/.test(l.titulo??"")).reduce((s,l)=>s+l.valorCentavos,0);
-  return { salarioCentavos, caixaLivreCentavos, aportesPorMeta, folgaDoMesCentavos: (folgaPorMes.get(mesAtual) ?? 0) - estimado, folgasAnterioresCentavos };
+  const entradas=new Map<string,number>();
+  for(const l of lancamentos) if(l.fixoId && l.tipo==="entrada" && l.vencimento.startsWith(mesAtual) && (!corte || l.vencimento>=corte.inicio))
+    entradas.set(l.fixoId,(entradas.get(l.fixoId)??0)+l.valorCentavos);
+  return { entradas,salarioCentavos, caixaLivreCentavos, aportesPorMeta, folgaDoMesCentavos: (folgaPorMes.get(mesAtual) ?? 0) - estimado, folgasAnterioresCentavos };
 }
 
 function paraMetaDto({
@@ -538,6 +568,7 @@ function paraMetaDto({
       : null;
   return {
     id,
+    regraMensal:dados.regraMensal??null,
     nome: dados.nome, reservaEmergencia:ehReserva(dados),
     valorAlvoCentavos: dados.valorAlvoCentavos,
     guardadoCentavos,

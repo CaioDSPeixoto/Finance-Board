@@ -1,6 +1,6 @@
 import { protegerVirada } from "../utilidades/alertasCaju";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
-import { pode, usePainel, useMetas } from "../api/financeiro";
+import { pode, usePainel, useMetas, useRitmo } from "../api/financeiro";
 import { useState } from "react";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
@@ -32,7 +32,7 @@ export function Inicio() {
     onClick={()=>(lancar || mes!==atual) ? abrirRapido(undefined,mes===atual?undefined:mes) : abrirLancamento()}>
     <Icone nome="mais"/> {mes===atual && lancar?"Lançar rápido":"Novo lançamento"}
   </button>;
-  const plano=usePainel(familia.id,"plano",mes===atual && !!resumo.data && !resumo.data.proximaEntradaMes && !ocultos);
+  const plano=useRitmo(familia.id,mes===atual && !!resumo.data && !resumo.data.proximaEntradaMes && !ocultos);
   const uid=useUsuarioAtual().data?.uid;
   const chave="sem-opcionais:"+uid+":"+familia.id;
   const [preferencia,definir]=useState<{chave:string;sem:boolean}>();
@@ -187,7 +187,7 @@ function GastosDoMes({familiaId,mes,categorias}:{familiaId:string;mes:string;cat
 
 function Ritmo({resumo,familiaId,livre,entrada,extras,sem,mudar}:{resumo:Resumo;familiaId:string;livre:number;entrada?:string;extras:number;sem:boolean;mudar:(v:boolean)=>void}){
   const [abrir,alternar]=useState(false);
-  const plano=usePainel(familiaId,"plano",abrir);
+  const plano=useRitmo(familiaId,abrir);
   const fim=entrada??deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01";
   const dias=Math.max(1,(Date.parse(fim)-Date.parse(resumo.hoje))/86400000);
   const diario=Math.floor(Math.max(0,livre)/dias);

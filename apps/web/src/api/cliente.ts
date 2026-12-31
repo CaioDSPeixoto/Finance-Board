@@ -33,6 +33,9 @@ export async function chamarApi<TResposta>({
   if (corpo !== undefined) cabecalhos["Content-Type"] = "application/json";
   if (chaveDeIdempotencia) cabecalhos["Idempotency-Key"] = chaveDeIdempotencia;
 
+  if(!navigator.onLine && metodo!=="GET") throw new ErroDaApi({
+    codigo:CODIGO_SEM_CONEXAO, status:0, mensagem:"Sem conexão. Nada foi enviado. Reconecte e tente novamente."
+  });
   let resposta: Response;
   try {
     if (!navigator.onLine) throw new Error(CODIGO_SEM_CONEXAO);

@@ -23,7 +23,7 @@ export function CampoDeValor({
   const classesDoTamanho = tamanho === "grande" ? "w-full bg-transparent text-right text-4xl font-bold text-texto outline-none" : `${classes.campo} text-right`;
   return (
     <input
-      inputMode="decimal"
+      inputMode="decimal" autoComplete="off" enterKeyHint="done"
       aria-label={rotulo ?? textos.geral.valorEmReais}
       placeholder="0,00"
       value={rascunho ?? (centavos ? formatarCentavosSemSimbolo(centavos) : "")}

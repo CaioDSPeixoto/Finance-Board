@@ -34,4 +34,22 @@ export async function medir({ chamar, banco, familia, mes, data, senha, document
   await chamar(prefixo+"/compras",{data:antigo+"-01",parcelas:1,valorCentavos:3000});
   if ((await chamar("/cartoes")).cartoes[0].usadoCentavos !== 13000 ||
       (await chamar("/resumo")).mes.saldoPrevistoNoFimDoMesCentavos !== -363000) throw Error("Dívida antiga ausente");
+
+  if(process.argv.includes("--parcelas")){
+    for(let i=0;i<84;i++) await chamar(prefixo+"/compras",{titulo:"Lote "+i,data:mes+"-01",primeiroFechamento:mes,parcelas:24,valorCentavos:2400});
+    const inicio=performance.now();
+    const plano=await chamar("/plano?meses=24");
+    if(plano.meses.length!==24 || plano.parcelas.length!==2016 || plano.meses[23].saldo!==-564600)
+      throw Error("Projeção com 2.016 parcelas divergente "+JSON.stringify([plano.parcelas.length,plano.meses.at(-1)]));
+    console.log("PLANO 24",Math.round(performance.now()-inicio),"ms",documentos(),"leituras estimadas");
+    const ritmo=await chamar("/ritmo");
+    console.log("RITMO",documentos(),"leituras estimadas");
+    const normal=await chamar("/plano");
+    if(JSON.stringify(ritmo.compromissos)!==JSON.stringify(normal.compromissos) ||
+      JSON.stringify(ritmo.recebimentos)!==JSON.stringify(normal.recebimentos) ||
+      ritmo.despesasAnterioresCentavos!==normal.despesasAnterioresCentavos)throw Error("Ritmo divergente");
+    const arquivo=await chamar("/exportacao",{senha});
+    if(arquivo.lancamentos.filter(l=>l.parcelaTotal===24).length!==2016)throw Error("Parcelas ausentes na exportação");
+    console.log("EXPORTACAO 2016",Buffer.byteLength(JSON.stringify(arquivo)));
+  }
 }

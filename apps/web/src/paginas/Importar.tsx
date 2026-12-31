@@ -43,6 +43,10 @@ export function Importar({cartao=false}:{cartao?:boolean}) {
 
 function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:string;familiaId:string;hoje:string;cartao:boolean}) {
   const contas = useContas({familiaId,enabled:!cartao});
+  const [referencia,definirReferencia]=useState("");
+  const [mesPdf,fixarMesPdf]=useState("");
+  const senhaPdf=useRef<HTMLInputElement>(null);
+  const [relatorioPdf,relatar]=useState<string[]>([]);
   const [saldoOfx,definirSaldo] = useState<number|null>(null);
   const [csv,editar] = useState("");
   const [arquivo,identificar] = useState("");
@@ -65,6 +69,14 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     return v?{n:s.n+v.n,valor:s.valor+v.valor,futuras:s.futuras+v.futuras}:s;
   },{n:0,valor:0,futuras:0});
   async function ler(f:File) {
+      if(cartao && /.pdf$/i.test(f.name)){
+        if(f.size>8*1024*1024)throw Error("Use um PDF de até 8 MB.");
+        const {lerPdf}=await import("../utilidades/faturaPdf");
+        const resultado=await lerPdf(await f.arrayBuffer(),referencia,senhaPdf.current?.value??"");
+        fixarMesPdf(referencia);
+        relatar(v=>[...v,f.name+" · "+resultado.itens.length+" movimentos reconhecidos · linhas com data ignoradas: "+resultado.ignoradas]);
+        return {arquivo:f.name,linhas:resultado.itens.map(m=>({...m,chave:crypto.randomUUID()})),saldoOfx:null};
+      }
       if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
       const bytes = await f.arrayBuffer();
       let texto:string;
@@ -89,10 +101,12 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     setLote([]);
     atualizar({});
     abrirPainel([]);
-    abrirPainel([]);
+    relatar([]);
+    fixarMesPdf("");
     avisar("");
     registrar([]);
     try {
+      if(resto.length && [f,...resto].some(file=>/\.pdf$/i.test(file.name)) && referencia) throw Error("Com mês de referência, escolha apenas um PDF por vez.");
       if(resto.length>=12) throw Error("Escolha até 12 arquivos de cada vez.");
       const arquivos=[];
       const vistos=new Set<string>();
@@ -111,12 +125,12 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       carregar(dados.linhas);
       mudar(dados.linhas[0]!.data.slice(0,7));
     } catch(e) { avisar((e as Error).message); }
-    finally { bloquear(false); }
+    finally { if(senhaPdf.current)senhaPdf.current.value=""; bloquear(false); }
   }
   return <main className={classes.pagina}>
     {cartao && <Link className={classes.linkDeAcao} to={"/cartoes/"+cartaoId}>← {nome}</Link>}
     <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
-    <HistoricoImportacoes limpar={()=>{setLote([]);carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
+    <HistoricoImportacoes limpar={()=>{relatar([]);setLote([]);carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
       {!cartao && <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
         <option value="">Escolha sua conta</option>
@@ -124,7 +138,14 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       </select></label>}
       {!cartao && contas.error && <button onClick={()=>void contas.refetch()}>Tentar carregar contas novamente</button>}
       {cartao && <p className="text-sm">Até 12 faturas deste cartão. Confira e confirme cada arquivo separadamente.</p>}
-      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" multiple={cartao} accept=".csv,.ofx" disabled={!cartao && !banco}
+      {cartao && <details className="text-sm">
+        <summary className="cursor-pointer">Opções do PDF · senha e datas sem ano</summary>
+        <label>Mês do vencimento para datas sem ano<input className={classes.campo+" w-full"} type="month" value={referencia} onChange={e=>definirReferencia(e.target.value)}/></label>
+        <label>Senha do PDF, se houver<input ref={senhaPdf} className={classes.campo+" w-full"} type="password" autoComplete="off"/></label>
+        <p>Preencha antes de escolher o arquivo. Até 8 MB e 40 páginas com texto. A senha e o PDF ficam no aparelho. Para datas sem ano, selecione uma fatura por vez.</p>
+      </details>}
+      {ocupado && <p role="status">Processando…</p>}
+      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>{cartao?"Escolher PDF, CSV ou OFX":"Escolher CSV ou OFX"}<input className="sr-only" type="file" multiple={cartao} accept={cartao?".csv,.ofx,.pdf":".csv,.ofx"} disabled={!cartao && !banco}
         onChange={e=>{const [arquivo,...outros]=Array.from(e.target.files??[]); e.target.value=""; if(arquivo)void abrir(arquivo,...outros)}}/></label>
       {(cartao || banco) && <details className="text-sm">
         <summary className="cursor-pointer py-1">Colar CSV</summary>
@@ -135,7 +156,7 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       </details>}
       {!!linhas.length && <p className="break-all text-sm">{arquivo} · {linhas.length} {linhas.length===1?"movimento":"movimentos"}</p>}
       <details className="text-sm"><summary>Como preparar o arquivo?</summary>
-        <p>{cartao?"OFX de um cartão em reais ou CSV com Data, Descrição e Valor. Escolha o sinal das compras no CSV.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Também aceita Histórico ou Lançamento e colunas separadas de Débito e Crédito. Até 500 movimentos e 1 MB.</p>
+        <p>{cartao?"PDF com texto em linhas como 10/01/2026 Mercado 32,90 (até 8 MB), OFX em reais ou CSV com Data, Descrição e Valor. Confira o sinal das compras.":"OFX de uma conta ou CSV com Data, Descrição e Valor. Use sinal negativo nas saídas."} Também aceita Histórico ou Lançamento e colunas separadas de Débito e Crédito. Até 500 movimentos. Para CSV e OFX, até 1 MB.</p>
         <pre className="whitespace-pre-wrap">{"Data;Descrição;Valor\n10/01/2026;Mercado;-32,90"}</pre>
         <p>O arquivo fica no aparelho. Enviamos os movimentos confirmados e o nome do arquivo para o histórico familiar.</p>
       </details>
@@ -144,6 +165,11 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       </select></label>}
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
+    {relatorioPdf.length>0 && !erro && <aside className={classes.cartao+" text-sm break-words"} role="status">
+      <strong>Confira o PDF original antes de importar</strong>
+      {relatorioPdf.map((t,i)=><p key={i}>{t}</p>)}
+      <p>A leitura pode ser parcial. Confira datas, sinais, parcelas e total. Marque as compras individualmente para confirmar.</p>
+    </aside>}
     {!!lote.length && <AvisosDoLote arquivos={lote}/>}
     {!!lote.length && <section aria-live="polite" className={classes.cartaoCompacto}>
       <strong>Seleção pendente · {previa.n} {previa.n===1?"compra":"compras"} · {formatarCentavos(previa.valor)}</strong>
@@ -157,7 +183,7 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       <summary className={classes.cartao+" cursor-pointer break-all"}>{a.arquivo} · {a.linhas.length} {a.linhas.length===1?"movimento":"movimentos"}</summary>
       {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura informar={informar} {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     </details>)}
-    {cartao && linhas.length>0 && <ImportarFatura cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
+    {cartao && linhas.length>0 && <ImportarFatura referenciaPdf={mesPdf} cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
     {linhas.length>0 && banco && <Revisao saldo={banco.saldoCentavos} saldoOfx={saldoOfx} key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
       arquivo={arquivo} mes={mes} hoje={hoje} itens={linhas.filter(l=>l.data.startsWith(mes))} feitos={feitos}

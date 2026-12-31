@@ -10,6 +10,7 @@ export const ptBR = {
   caju: {
     frequencia: "Sinais da Caju",
     modos: {
+      diaria: "Destacar no máximo uma dica nova por dia",
       sempre: "Sinalizar dicas e reagir aos registros",
       contexto: "Sinalizar só dicas sobre meus dados",
       manual: "Somente quando eu pedir",

@@ -359,6 +359,16 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     responses: { 200: { description: "Indicadores por período", content: { "application/json": { schema: esquemaAnalise } } }, ...respostasPadrao },
   }), async c => c.json(await analisar(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("query")), 200))
   .openapi(createRoute({
+    method:"get", path:"/api/familias/{familiaId}/ritmo", security:seguranca,
+    request:{params:esquemaParametrosDaFamilia},
+    responses:{200:{description:"Fluxo diário sem carregar as compras individuais",content:{"application/json":{
+      schema:esquemaPlano.pick({recebimentos:true,compromissos:true,despesasAnterioresCentavos:true}).openapi("Ritmo")
+    }}},...respostasPadrao},
+  }),async c=>{
+    const {recebimentos,compromissos,despesasAnterioresCentavos}=await planejar(c.req.valid("param").familiaId,c.get("usuario").uid,12,true);
+    return c.json({recebimentos,compromissos,despesasAnterioresCentavos},200);
+  })
+  .openapi(createRoute({
     method: "get", path: "/api/familias/{familiaId}/plano", security: seguranca,
     request: { params: esquemaParametrosDaFamilia, query:z.object({meses:z.enum(["12","24"]).optional()}) },
     responses: { 200: { description: "Projeção de 12 ou 24 meses", content: { "application/json": { schema: esquemaPlano } } }, ...respostasPadrao },

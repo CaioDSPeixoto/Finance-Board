@@ -22,7 +22,9 @@ function aoFalhar(erro: Error) {
 
 const clienteDeConsultas = new QueryClient({
   queryCache: new QueryCache({ onError: aoFalhar }),
-  mutationCache: new MutationCache({ onError: aoFalhar }),
+  mutationCache: new MutationCache({ onError: aoFalhar, onSuccess:()=>{
+    if(navigator.userActivation?.isActive && !matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate?.(18);
+  } }),
   defaultOptions: {
     // Não enfileirar alterações financeiras para outra sessão após reconectar.
     mutations: { networkMode: "always", retry: false },
@@ -31,6 +33,18 @@ const clienteDeConsultas = new QueryClient({
     },
   },
 });
+
+// Teclados flutuantes podem reduzir apenas o viewport visual.
+function ajustarTeclado(){
+  const v=window.visualViewport;
+  const campo=document.activeElement;
+  const aberto=v && v.scale===1 && innerHeight-v.height>110 && campo instanceof HTMLElement && campo.matches("input,textarea,select");
+  document.documentElement.style.setProperty("--teclado",aberto?(innerHeight-v.height-v.offsetTop)+"px":"0px");
+  if(aberto) requestAnimationFrame(()=>campo.scrollIntoView({block:"nearest"}));
+}
+window.visualViewport?.addEventListener("resize",ajustarTeclado);
+document.addEventListener("focusin",ajustarTeclado);
+document.addEventListener("focusout",()=>requestAnimationFrame(ajustarTeclado));
 
 const preferenciasGuardadas = lerPreferenciasGuardadas();
 if (preferenciasGuardadas) aplicarPreferencias({ preferencias: preferenciasGuardadas });

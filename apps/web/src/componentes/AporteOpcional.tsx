@@ -1,3 +1,4 @@
+import { celebrarAporte } from "../utilidades/celebrarAporte";
 import { useRef, useState } from "react";
 import { pode, usePagarLancamento, type Meta } from "../api/financeiro";
 import { useValoresOcultos } from "../api/usuario";
@@ -22,7 +23,7 @@ export function AporteOpcional({meta,valor,alterar,hoje,restante}:{meta:Meta;res
         chave.current=crypto.randomUUID();
         alterar(null);
         abrir(false);
-        mostrarAviso({texto:"Aporte registrado na meta.",reacao:"muda"});
+        mostrarAviso(celebrarAporte(meta.faltaCentavos,valor,meta.plano?.guardadoNoMesCentavos??0));
       }
     });
   }
@@ -31,7 +32,7 @@ export function AporteOpcional({meta,valor,alterar,hoje,restante}:{meta:Meta;res
       <strong className="break-words"><ValorProtegido>{meta.nome}</ValorProtegido></strong>
       <ValorProtegido>{restante>0?formatarCentavos(restante):"Valor livre"}</ValorProtegido>
     </div>
-    <p className={classes.ajudaDoCampo}>Meta opcional · {meta.reservaEmergencia && meta.plano?.baseCentavos?"Referência de 10% do salário, descontando o que já guardou.":"Sem valor fixo. Não entra na soma."}</p>
+    <p className={classes.ajudaDoCampo}>Meta opcional · {meta.regraMensal?"Sugestão mensal menos os aportes já feitos.":meta.reservaEmergencia && meta.plano?.baseCentavos?"Referência de 10% do salário, descontando o que já guardou.":"Sem valor fixo. Não entra na soma."}</p>
     {id && pode(familia,"pagar") && !privado && (aberto?<fieldset disabled={pagamento.isPending} className="grid gap-2">
       <label>Quanto guardar agora?
         <CampoDeValor rotulo="Quanto guardar" centavos={valor} tamanho="normal" aoMudar={n=>{alterar(n);chave.current=crypto.randomUUID()}}/></label>

@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Familia, Lancamento } from "../api/financeiro";
 
-export type Aviso = { reacao?: "recibo" | "selo" | "muda"; texto: string; comValor?: boolean; aoDesfazer?: () => Promise<void> };
+export type Aviso = { reacao?: "brilho" | "recibo" | "selo" | "muda"; texto: string; comValor?: boolean; aoDesfazer?: () => Promise<void> };
 
 type ContextoDaFamilia = {
   familia: Familia;
