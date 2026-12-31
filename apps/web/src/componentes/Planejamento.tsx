@@ -1,3 +1,4 @@
+import { CenariosDoPlano } from "./CenariosDoPlano";
 import { CarregamentoCaju } from "./CarregamentoCaju";
 import { Link } from "react-router";
 import { DicaDaCaju } from "./Caju";
@@ -39,6 +40,9 @@ function Projecao() {
   const escala = Math.max(1, ...meses.flatMap(m => [m.entradas, m.despesas]));
   const indice = meses.findIndex(m => m.mes === selecionado);
   const m = meses[indice];
+  const menor=meses.reduce((a,b)=>a.saldo<=b.saldo?a:b);
+  const finais=plano.data.parcelas.filter(p=>p.vencimento.startsWith(m?.mes??"!") && p.numero===p.total);
+  const liberacao=plano.data.liberacoes.filter(p=>p.vencimento.startsWith(m?.mes??"!")).reduce((s,p)=>s+p.valorCentavos,0);
   return <div className="grid min-w-0 gap-4">
     <DicaDaCaju plano={plano.data} />
     <section className="rounded-3xl border border-borda bg-linear-to-br from-destaque-fundo to-superficie px-4 pt-4">
@@ -65,6 +69,7 @@ function Projecao() {
       }}>
       <Icone nome="alerta" tamanho={18} />{t.risco} · {formatarNomeDoMes({ mes: risco.mes })} · {dinheiro(risco.saldo)}
     </button>}
+    {!ocultos && <CenariosDoPlano meses={meses}/>}
     <section className="calendario-plano min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-bold"><Icone nome="calendario" tamanho={20} />{t.saldo}</h2>
@@ -93,6 +98,7 @@ function Projecao() {
               <span aria-hidden="true" className="text-sm font-bold capitalize">{nome.slice(0,3)} <span className="text-xs font-normal text-texto-suave">{item.mes.slice(0,4)}</span></span>
               <span className={ativo ? "-rotate-90" : "rotate-90"}><Icone nome="seguir" tamanho={14} /></span>
             </span>
+            {!ocultos && menor===item && meses.some(outro=>outro.saldo>menor.saldo) && <span className="block text-xs font-bold text-destaque-claro">Menor saldo</span>}
             <strong className={"my-1 block text-sm tabular-nums tracking-tight [overflow-wrap:anywhere] " + (negativo ? classes.valorDeFalta : "")}>{dinheiro(item.saldo)}</strong>
             {!ocultos && <span aria-hidden="true" className="mt-2 grid gap-1">
               <span className="h-1 rounded-full bg-borda"><span className="block h-full rounded-full bg-sucesso" style={{width: 100 * item.entradas / escala + "%"}} /></span>
@@ -110,8 +116,16 @@ function Projecao() {
               <Icone nome="fechar" tamanho={16} />
             </button>
           </div>
+          <div className="mt-3 grid grid-cols-3 gap-1 text-xs [overflow-wrap:anywhere]">
+            <span/><b>Previsto</b><b>Realizado</b>
+            <span>Entradas</span><span className="break-words">{dinheiro(m.entradas)}</span><span className="break-words">{dinheiro(m.recebido)}</span>
+            <span>Saídas</span><span className="break-words">{dinheiro(m.despesas)}</span><span className="break-words">{dinheiro(m.pago)}</span>
+          </div>
+          <p className={classes.textoPequenoSuave}>Por mês de vencimento, incluindo baixas parciais.</p>
+          {finais.length>0 && <p className="mt-3 text-sm">Últimas parcelas · {finais.length} · {dinheiro(finais.reduce((s,p)=>s+p.valorCentavos,0))}</p>}
+          {liberacao>0 && <p className="text-sm">Limite a liberar ao quitar as faturas · {dinheiro(liberacao)}</p>}
           <dl className="grid gap-2 pt-3 text-sm">
-            {([[t.entradas,m.entradas],[t.despesas,m.despesas],["↳ Faturas já incluídas",m.faturas],["↳ Assinaturas previstas já incluídas",m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
+            {([["↳ Faturas já incluídas",m.faturas],["↳ Assinaturas previstas já incluídas",m.assinaturas ?? 0],[t.metas,m.metas],[t.variacao,m.variacao],[t.saldo,m.saldo]] as const)
               .map(([nome,valor]) => <div className="flex justify-between gap-2" key={nome}><dt>{nome}</dt><dd>{dinheiro(valor)}</dd></div>)}
             <div className="flex justify-between gap-2"><dt>{t.comprometido}</dt><dd>{m.comprometimento === null ? t.semRenda : <ValorProtegido>{m.comprometimento}%</ValorProtegido>}</dd></div>
           </dl>

@@ -48,9 +48,16 @@ export function useCategoriasImportadas(familiaId:string,linhas:Linha[],cartao:b
       <label><input type="checkbox" checked={lembrar} onChange={e=>ativar(e.target.checked)}/> Lembrar categorias que eu corrigir neste navegador</label>
       {falha && <p role="status">Memória local indisponível.</p>}
     </div>,
-    campo:(m:Linha)=><label className="grid gap-1 text-sm">{escolhas[m.chave]!==undefined?"Categoria":memoria[chave(m)]?"Categoria lembrada":categoria(m)?"Categoria sugerida":"Categoria"}
+    campo:(m:Linha)=>{
+      const outras=escolhas[m.chave] && estabelecimento(m.titulo) ? linhas.filter(l=>chave(l)===chave(m) && escolhas[l.chave]===undefined && categoria(l)!==categoria(m)) : [];
+      return <><label className="grid gap-1 text-sm">{escolhas[m.chave]!==undefined?"Categoria":memoria[chave(m)]?"Categoria lembrada":categoria(m)?"Categoria sugerida":"Categoria"}
       <select className={classes.selecao+" w-full"} value={categoria(m)??""} onChange={e=>{escolher({...escolhas,[m.chave]:e.target.value});alterou()}}>
         <option value="">Sem sugestão</option>
         {opcoes(m).map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
-      </select></label>};
+      </select></label>
+      {!!outras.length && <button type="button" className={classes.linkDeAcao} onClick={()=>{
+        escolher({...escolhas,...Object.fromEntries(outras.map(l=>[l.chave,escolhas[m.chave]!]))});
+        alterou();
+      }}>Aplicar a mais {outras.length} do mesmo estabelecimento neste arquivo</button>}</>;
+    }};
 }

@@ -1,3 +1,4 @@
+import { CalendarioCartoes } from "../componentes/CalendarioCartoes";
 import { TetoDoCartao } from "../componentes/Planejamento";
 import { DicaDaCaju } from "../componentes/Caju";
 import { pode, useOperar } from "../api/financeiro";
@@ -15,7 +16,7 @@ import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import type { Bandeira, Emissor } from "../tema/marcasDeCartao";
 import { useTextos } from "../textos";
-import { formatarDataCurta } from "../utilidades/datas";
+import { formatarDataCurta, obterHojeNoFuso } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { ValorProtegido } from "../componentes/ValorProtegido";
 
@@ -52,6 +53,7 @@ export function Cartoes() {
               <dd className="font-bold tabular-nums"><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></dd></div>)}
         </dl>
       </section>}
+      {!formularioAberto && !!ativos?.length && <CalendarioCartoes cartoes={ativos} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>}
       <DicaDaCaju cartoes={ativos} />
       {!formularioAberto && <TetoDoCartao id={null}/>}
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}

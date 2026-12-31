@@ -117,7 +117,7 @@ function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,fa
     <h2 className={classes.tituloDaSecao}>{nome} · {mes.split("-").reverse().join("/")}</h2>
     <Link to={"/cartoes/"+id+"?mes="+mes} className={classes.linkDeAcao}>Conferir fatura · {moeda(fatura.abertoCentavos)} em aberto</Link>
     {fechado && <p role="alert">Esta fatura tem pagamento, crédito excedente ou saldo transferido. Importação bloqueada.</p>}
-    {feitas.length>0 && <p role="status">{feitas.length} compras importadas</p>}
+    {feitas.length>0 && <p role="status">{feitas.length} {feitas.length===1?"compra importada":"compras importadas"}</p>}
     <DivergenciasImportacao cartao ofx={saldoOfx} previsto={fatura.abertoCentavos+total}
       avisos={revisao.flatMap(({m,valor,motivo,parecida})=>{
         if(ehPagamento(m)) return detalhe.pagamentos.some(p=>!p.estornado && p.data===m.data && p.valorCentavos===valor)

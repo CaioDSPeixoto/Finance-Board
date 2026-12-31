@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.8.10"
+    "version": "1.9.3"
   },
   "components": {
     "securitySchemes": {
@@ -1118,6 +1118,25 @@
       "Plano": {
         "type": "object",
         "properties": {
+          "recebimentos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "data": {
+                  "type": "string",
+                  "example": "2026-12-31"
+                },
+                "valorCentavos": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "data",
+                "valorCentavos"
+              ]
+            }
+          },
           "compromissos": {
             "type": "array",
             "items": {
@@ -1345,6 +1364,12 @@
                   "type": "string",
                   "example": "2026-12"
                 },
+                "recebido": {
+                  "type": "integer"
+                },
+                "pago": {
+                  "type": "integer"
+                },
                 "comprometidoCentavos": {
                   "type": "integer"
                 },
@@ -1376,6 +1401,8 @@
               },
               "required": [
                 "mes",
+                "recebido",
+                "pago",
                 "comprometidoCentavos",
                 "assinaturas",
                 "entradas",
@@ -1445,6 +1472,7 @@
           }
         },
         "required": [
+          "recebimentos",
           "compromissos",
           "despesasAnterioresCentavos",
           "livreCentavos",

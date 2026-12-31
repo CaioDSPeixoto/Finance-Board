@@ -1,5 +1,22 @@
 # Histórico de versões
 
+## v1.9.3 · 2026-12-30 — Planeje antes de comprar
+
+### Novidades
+
+- Veja quanto pode gastar por dia e compare o mês com o anterior no Início.
+- Simule férias, mudanças no salário e despesas no Planejar.
+- Confira as datas dos cartões e revise várias faturas de uma vez.
+- Compare descontos e parcelas com o saldo previsto na data da compra.
+
+### Melhorias
+
+- A Caju destaca pagamentos urgentes, possíveis assinaturas e movimentos repetidos entre faturas.
+
+### Correções
+
+- O simulador considera vencimentos antes do próximo recebimento, mesmo quando o mês termina positivo.
+
 ## v1.8.10 · 2026-12-30 — Seu mês, com mais clareza
 
 ### Novidades

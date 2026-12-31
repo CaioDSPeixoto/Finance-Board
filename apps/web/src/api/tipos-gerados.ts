@@ -7738,6 +7738,11 @@ export interface components {
             };
         };
         Plano: {
+            recebimentos: {
+                /** @example 2026-12-31 */
+                data: string;
+                valorCentavos: number;
+            }[];
             compromissos: {
                 /** @example 2026-12-31 */
                 data: string;
@@ -7800,6 +7805,8 @@ export interface components {
             meses: {
                 /** @example 2026-12 */
                 mes: string;
+                recebido: number;
+                pago: number;
                 comprometidoCentavos: number;
                 assinaturas: number;
                 entradas: number;

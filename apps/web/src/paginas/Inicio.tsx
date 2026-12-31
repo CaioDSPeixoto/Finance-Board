@@ -67,10 +67,11 @@ export function Inicio() {
                 <ValorProtegido>{formatarCentavos(Math.max(0,resumo.data.mes.livreCentavos))}</ValorProtegido>
               </strong>
             </Link>
+            <Ritmo resumo={resumo.data} familiaId={familia.id}/>
             <div className={classes.textoPequenoSuave}>
               {resumo.data.mes.livreCentavos<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-resumo.data.mes.livreCentavos)}</ValorProtegido> para cobrir os compromissos.</p>}
               Saldo em contas · <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
-              <p>Descontamos contas, faturas e aportes pendentes até o fim do mês. Sem contar receitas futuras ou limite de crédito.</p>
+              <p>Já descontamos compromissos e metas. Entradas futuras e crédito ficam de fora.</p>
             </div>
             <div className="grid grid-cols-2 gap-3 border-t border-borda pt-3 text-sm">
               <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
@@ -163,6 +164,28 @@ function GastosDoMes({familiaId,mes,categorias}:{familiaId:string;mes:string;cat
   </section>;
 }
 
+function Ritmo({resumo,familiaId}:{resumo:Resumo;familiaId:string}){
+  const [abrir,alternar]=useState(false);
+  const plano=usePainel(familiaId,"plano",abrir);
+  const dias=(Date.parse(deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01")-Date.parse(resumo.hoje))/86400000;
+  const diario=Math.floor(Math.max(0,resumo.mes.livreCentavos)/dias);
+  const anterior=plano.data?.despesasAnterioresCentavos;
+  const delta=resumo.mes.saidasCentavos-(anterior??0);
+  return <div className="grid gap-2 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <strong><ValorProtegido>{formatarCentavos(diario)}</ValorProtegido> por dia · {dias===1?"só hoje":dias+" dias"}</strong>
+      <button className={classes.linkDeAcao} aria-expanded={abrir} onClick={()=>alternar(!abrir)}>{abrir?"Fechar comparação":"Comparar meses"}</button>
+    </div>
+    {abrir && <div className={classes.cartaoCompacto} role="status">
+      {plano.error?<button onClick={()=>void plano.refetch()}>Tentar novamente</button>:!plano.data?"Calculando…":anterior==null?"Sem histórico do mês anterior.":<>
+        <p>Despesas por vencimento</p>
+        <ValorProtegido>{formatarCentavos(anterior)} no mês anterior · {formatarCentavos(resumo.mes.saidasCentavos)} neste mês</ValorProtegido>
+        <p className="font-bold"><ValorProtegido>{delta===0?"Mesmo total":formatarCentavos(Math.abs(delta))+(delta>0?" a mais":" a menos")}</ValorProtegido></p>
+      </>}
+    </div>}
+  </div>;
+}
+
 function Agenda({ resumo, categorias }: { resumo: Resumo; categorias: Categoria[] }) {
   const itens = [
     ...[...(resumo.despesasVencidas ?? []), ...resumo.proximosVencimentos].map(l=>({
@@ -178,12 +201,18 @@ function Agenda({ resumo, categorias }: { resumo: Resumo; categorias: Categoria[
   const hoje = itens.filter(i=>i.data===resumo.hoje);
   const depois = itens.filter(i=>i.data>resumo.hoje);
   const pagarHoje = hoje.reduce((s,i)=>s+i.pagar,0);
+  const prioridade = atrasos.length ? "Resolva primeiro os pagamentos em atraso." :
+    pagarHoje>resumo.saldoDisponivelCentavos && pagarHoje>0 ? "O saldo em conta não cobre os pagamentos de hoje." :
+    resumo.mes.livreCentavos<0 ? "Adie gastos opcionais até cobrir as contas do mês." :
+    pagarHoje>0 ? "Confira as contas que vencem hoje antes de gastar." :
+    resumo.aPagarNosProximosDiasCentavos>0 ? "Confira o que vence nos próximos sete dias." : "";
   const lista = (grupo:typeof itens) => <ul className="mt-2 grid gap-2">{grupo.map(i=>i.linha)}</ul>;
   return <section id="vencimentos" className="grid scroll-mt-20 gap-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="text-lg font-extrabold">Hoje · {formatarDataCurta({data:resumo.hoje})}</h2>
       <Link to="/lancamentos" className={classes.linkDeAcao}>Ver lançamentos <Icone nome="seguir" tamanho={16}/></Link>
     </div>
+    {prioridade && <p className="flex items-center gap-2 text-sm font-semibold"><img src="/caju-64.png" alt="Caju" width={32} height={32}/>{prioridade}</p>}
     {atrasos.length>0 && <details className="rounded-2xl border border-perigo/40 bg-perigo-fundo p-3">
       <summary className="cursor-pointer font-bold text-perigo">Em atraso ({atrasos.length}) · <ValorProtegido>{formatarCentavos(resumo.vencidos.totalCentavos)}</ValorProtegido></summary>
       {lista(atrasos)}

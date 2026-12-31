@@ -99,6 +99,8 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
   for (const l of itens) if (l.tipo !== "entrada") comprometer(l.vencimento,l.abertoCentavos);
   for (const f of faturas) comprometer(f.vencimento,f.abertoCentavos);
   for (const a of previsoes) comprometer(a.vencimento,a.valorCentavos);
+  const recebimentos=itens.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.slice(0,7)<=periodo(11))
+    .map(l=>({data:String(l.vencimento),valorCentavos:Number(l.abertoCentavos)}));
   const meses = Array.from({ length: 12 }, (_,i) => {
     const m = periodo(i);
     const inclui = (data: string) => data.startsWith(m) || (i === 0 && data < m);
@@ -142,7 +144,11 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
     saldo += receber - pagar - metas;
     const cartoes = totalFaturas(m);
     const despesas = custos(m) + cartoes + estimado;
-    return { mes: m, assinaturas: estimado, entradas, despesas, faturas: cartoes, metas, saldo, comprometidoCentavos: pagar + metas,
+    const doMes=itens.filter(l=>!l.metaId && l.vencimento>=corte && l.vencimento.startsWith(m));
+    const recebido=doMes.reduce((s,l)=>s+(l.tipo==="entrada"?(l.pagoCentavos??0):0),0);
+    const pago=doMes.reduce((s,l)=>s+(l.tipo==="despesa"?(l.pagoCentavos??0)-(l.noCreditoCentavos??0):0),0)
+      +faturas.reduce((s,f)=>s+(f.vencimento>=corte && f.vencimento.startsWith(m)?f.pagoCentavos:0),0);
+    return { mes: m, recebido, pago, assinaturas: estimado, entradas, despesas, faturas: cartoes, metas, saldo, comprometidoCentavos: pagar + metas,
       variacao: despesas - custos(periodo(i-1)) - totalFaturas(periodo(i-1)) - previsto(periodo(i-1)),
       comprometimento: entradas ? Math.round(100 * despesas / entradas) : null };
   });
@@ -178,5 +184,5 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
   const anterior = periodo(-1);
   const despesasAnterioresCentavos = itens.some(l=>!l.metaId && l.vencimento.startsWith(anterior)) ||
     faturas.some(f=>f.vencimento.startsWith(anterior)) ? custos(anterior) + totalFaturas(anterior) : null;
-  return { compromissos, despesasAnterioresCentavos, liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
+  return { recebimentos, compromissos, despesasAnterioresCentavos, liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
 }

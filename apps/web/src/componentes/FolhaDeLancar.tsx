@@ -258,13 +258,14 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
             ))}
           </div>
           {!simples && tipo==="entrada" && pode(familia,"lancar") && <div className="flex flex-wrap gap-2">
-            {["13º salário","13º · 1ª parcela","13º · 2ª parcela","PPR"].map(nome=>
+            {["13º salário","13º · 1ª parcela","13º · 2ª parcela","PPR","Férias"].map(nome=>
               <button type="button" key={nome} aria-pressed={titulo===nome}
                 className={"rounded-full border border-borda px-3 py-2 text-sm "+(titulo===nome?"bg-destaque-fundo text-destaque-claro":"")}
                 onClick={()=>{
-                  setTitulo(nome); setCategoriaId(nome==="PPR"?"extras":"salario");
+                  setTitulo(nome); setCategoriaId(nome==="PPR" || nome==="Férias"?"extras":"salario");
                   setRepeteTodoMes(false); setValorEstimado(false); setJaPago(false); definirRecebimento("");
                 }}>{nome}</button>)}
+            {titulo==="Férias" && <small>Informe apenas o adicional líquido se o salário já estiver previsto.</small>}
             {titulo==="PPR" && <small className="w-full">Participação nos lucros e resultados</small>}
           </div>}
           <div className={`${classes.cartao} flex items-baseline gap-2`}>

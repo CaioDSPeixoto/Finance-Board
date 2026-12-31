@@ -1,8 +1,9 @@
+import { estabelecimento } from "../utilidades/sugestoesImportacao";
 import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
 import { HistoricoImportacoes } from "../componentes/HistoricoImportacoes";
 import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
 import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
-import { saldoOfxCartao } from "../utilidades/conciliarFatura";
+import { saldoOfxCartao,ehPagamento,lerParcela } from "../utilidades/conciliarFatura";
 import { ImportarFatura } from "../componentes/ImportarFatura";
 import { conciliar } from "../utilidades/conciliacao";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +14,7 @@ import { chamarApi } from "../api/cliente";
 import { useValoresOcultos } from "../api/usuario";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
-import { obterHojeNoFuso } from "../utilidades/datas";
+import { obterHojeNoFuso,deslocarMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { lerExtrato, dadosMovimento, type Movimento } from "../utilidades/importarExtrato";
 
@@ -50,46 +51,66 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
   const [feitos,registrar] = useState<string[]>([]);
   const meses = [...new Set(linhas.map(l=>l.data.slice(0,7)))].sort();
   const banco = contas.data?.find(c=>c.id===conta);
-  async function abrir(f:File) {
-    bloquear(true);
-    carregar([]);
-    avisar("");
-    registrar([]);
-    try {
+  const [lote,setLote]=useState<Awaited<ReturnType<typeof ler>>[]>([]);
+  async function ler(f:File) {
       if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
       const bytes = await f.arrayBuffer();
       let texto:string;
       try { texto = new TextDecoder("utf-8",{fatal:true}).decode(bytes); }
       catch { texto = new TextDecoder("windows-1252").decode(bytes); }
       const itens = lerExtrato(texto,/\.ofx$/i.test(f.name)?"ofx":"csv",cartao);
-      definirSaldo( /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null);
-      identificar(f.name);
-      editar("");
+      const saldoOfx= /\.ofx$/i.test(f.name) ? saldoOfxCartao(texto) : null;
       // Somente o resumo do identificador bancário sai do navegador.
-      carregar(await Promise.all(itens.map(async m=>{
+      const linhas=await Promise.all(itens.map(async m=>{
         if(cartao && m.referencia) {
           const bytes=new TextEncoder().encode(familiaId+"|"+m.referencia);
           const hash=await crypto.subtle.digest("SHA-256",bytes);
           m.referencia=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
         }
         return {...m,chave:crypto.randomUUID()};
-      })));
-      mudar(itens[0]!.data.slice(0,7));
+      }));
+      return {arquivo:f.name,linhas,saldoOfx};
+  }
+  async function abrir(f:File,...resto:File[]) {
+    bloquear(true);
+    carregar([]);
+    setLote([]);
+    avisar("");
+    registrar([]);
+    try {
+      if(resto.length>=12) throw Error("Escolha até 12 arquivos de cada vez.");
+      const arquivos=[];
+      const vistos=new Set<string>();
+      for(const file of [f,...resto]){
+        const dados=await ler(file);
+        const marca=JSON.stringify(dados.linhas.map(m=>[m.data,m.titulo,m.valor,m.referencia]));
+        if(vistos.has(marca)) throw Error("Há arquivos com movimentos idênticos. Selecione apenas uma cópia de cada fatura.");
+        vistos.add(marca);
+        arquivos.push(dados);
+      }
+      editar("");
+      if(resto.length) return setLote(arquivos);
+      const dados=arquivos[0]!;
+      identificar(dados.arquivo);
+      definirSaldo(dados.saldoOfx);
+      carregar(dados.linhas);
+      mudar(dados.linhas[0]!.data.slice(0,7));
     } catch(e) { avisar((e as Error).message); }
     finally { bloquear(false); }
   }
   return <main className={classes.pagina}>
     {cartao && <Link className={classes.linkDeAcao} to={"/cartoes/"+cartaoId}>← {nome}</Link>}
     <h1 className={classes.tituloDaPagina}>Importar {cartao?"fatura":"extrato"}</h1>
-    <HistoricoImportacoes limpar={()=>{carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
+    <HistoricoImportacoes limpar={()=>{setLote([]);carregar([]);registrar([]);identificar("");definirSaldo(null)}} ocupado={ocupado} bloquear={bloquear}/>
     <fieldset disabled={ocupado} className={classes.cartao+" grid min-w-0 gap-3"}>
       {!cartao && <label className="grid gap-1 min-w-0">Conta de destino<select className={classes.selecao+" w-full min-w-0"} value={conta} disabled={!!feitos.length} onChange={e=>escolher(e.target.value)}>
         <option value="">Escolha sua conta</option>
         {contas.data?.filter(c=>c.tipo!=="reserva").map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}
       </select></label>}
       {!cartao && contas.error && <button onClick={()=>void contas.refetch()}>Tentar carregar contas novamente</button>}
-      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" accept=".csv,.ofx" disabled={!cartao && !banco}
-        onChange={e=>{const arquivo=e.target.files?.[0]; e.target.value=""; if(arquivo)void abrir(arquivo)}}/></label>
+      {cartao && <p className="text-sm">Até 12 faturas deste cartão. Confira e confirme cada arquivo separadamente.</p>}
+      <label className={classes.botaoSecundario+" cursor-pointer focus-within:ring-2"}>Escolher CSV ou OFX<input className="sr-only" type="file" multiple={cartao} accept=".csv,.ofx" disabled={!cartao && !banco}
+        onChange={e=>{const [arquivo,...outros]=Array.from(e.target.files??[]); e.target.value=""; if(arquivo)void abrir(arquivo,...outros)}}/></label>
       {(cartao || banco) && <details className="text-sm">
         <summary className="cursor-pointer py-1">Colar CSV</summary>
         <label>Dados com cabeçalho<textarea className={classes.campo+" min-h-28"} value={csv}
@@ -108,6 +129,11 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
       </select></label>}
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
+    {!!lote.length && <AvisosDoLote arquivos={lote}/>}
+    {lote.map(a=><details key={a.linhas[0]!.chave} className="grid gap-2 min-w-0">
+      <summary className={classes.cartao+" cursor-pointer break-all"}>{a.arquivo} · {a.linhas.length} {a.linhas.length===1?"movimento":"movimentos"}</summary>
+      <ImportarFatura {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>
+    </details>)}
     {cartao && linhas.length>0 && <ImportarFatura cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
     {linhas.length>0 && banco && <Revisao saldo={banco.saldoCentavos} saldoOfx={saldoOfx} key={conta+mes+linhas[0]!.chave} familiaId={familiaId} contaId={conta} nome={banco.nome}
@@ -221,4 +247,28 @@ function Revisao({saldo,saldoOfx,arquivo,familiaId,contaId,nome,mes,hoje,itens,f
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
   </section>;
+}
+
+function AvisosDoLote({arquivos}:{arquivos:{linhas:Linha[]}[]}) {
+  const dias=new Map<string,number>();
+  const meses=new Map<string,Set<string>>();
+  const repetidas=new Set<string>(), mensais=new Set<string>();
+  arquivos.forEach(({linhas},i)=>linhas.forEach(m=>{
+    if(ehPagamento(m)) return;
+    const nome=estabelecimento(m.titulo);
+    if(!nome) return;
+    const chave=nome+"|"+m.valor;
+    const dia=chave+"|"+m.data;
+    if(dias.has(dia) && dias.get(dia)!==i) repetidas.add(m.titulo);
+    dias.set(dia,i);
+    if(lerParcela(m.titulo)) return;
+    const mes=m.data.slice(0,7);
+    const vistos=meses.get(chave)??new Set<string>();
+    if([-1,1].some(deslocamento=>vistos.has(deslocarMes({mes,deslocamento})))) mensais.add(m.titulo);
+    meses.set(chave,vistos.add(mes));
+  }));
+  return <div className="text-sm break-words" role="status">
+    {!!repetidas.size && <p>Confira possíveis duplicatas entre arquivos antes de importar — {[...repetidas].join(", ")}.</p>}
+    {!!mensais.size && <p>Mesmo valor em meses seguidos. Pode ser assinatura — {[...mensais].join(", ")}. Nenhuma recorrência foi criada.</p>}
+  </div>;
 }

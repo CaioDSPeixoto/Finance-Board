@@ -1,5 +1,26 @@
 [
   {
+    "versao": "1.9.3",
+    "data": "2026-12-30",
+    "titulo": "Planeje antes de comprar",
+    "novidades": [
+      "Veja quanto pode gastar por dia e compare o mês com o anterior no Início.",
+      "Simule férias, mudanças no salário e despesas no Planejar.",
+      "Confira as datas dos cartões e revise várias faturas de uma vez.",
+      "Compare descontos e parcelas com o saldo previsto na data da compra."
+    ],
+    "melhorias": [
+      "A Caju destaca pagamentos urgentes, possíveis assinaturas e movimentos repetidos entre faturas."
+    ],
+    "correcoes": [
+      "O simulador considera vencimentos antes do próximo recebimento, mesmo quando o mês termina positivo."
+    ],
+    "acao": {
+      "texto": "Abrir planejamento",
+      "rota": "/planejamento"
+    }
+  },
+  {
     "versao": "1.8.10",
     "data": "2026-12-30",
     "titulo": "Seu mês, com mais clareza",
