@@ -1,3 +1,4 @@
+import { formatarCentavos as moedaLote } from "../utilidades/dinheiro";
 import { estabelecimento } from "../utilidades/sugestoesImportacao";
 import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
 import { HistoricoImportacoes } from "../componentes/HistoricoImportacoes";
@@ -51,6 +52,7 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
   const [feitos,registrar] = useState<string[]>([]);
   const meses = [...new Set(linhas.map(l=>l.data.slice(0,7)))].sort();
   const banco = contas.data?.find(c=>c.id===conta);
+  const [abertos,abrirPainel]=useState<string[]>([]);
   const [lote,setLote]=useState<Awaited<ReturnType<typeof ler>>[]>([]);
   async function ler(f:File) {
       if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
@@ -75,6 +77,7 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     bloquear(true);
     carregar([]);
     setLote([]);
+    abrirPainel([]);
     avisar("");
     registrar([]);
     try {
@@ -130,9 +133,12 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
     {!!lote.length && <AvisosDoLote arquivos={lote}/>}
-    {lote.map(a=><details key={a.linhas[0]!.chave} className="grid gap-2 min-w-0">
+    {lote.map(a=><details onToggle={e=>{
+      const id=a.linhas[0]!.chave;
+      if(e.currentTarget.open && !abertos.includes(id)) abrirPainel(lista=>[...lista,id]);
+    }} key={a.linhas[0]!.chave} className="grid gap-2 min-w-0">
       <summary className={classes.cartao+" cursor-pointer break-all"}>{a.arquivo} · {a.linhas.length} {a.linhas.length===1?"movimento":"movimentos"}</summary>
-      <ImportarFatura {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>
+      {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     </details>)}
     {cartao && linhas.length>0 && <ImportarFatura cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
@@ -251,24 +257,45 @@ function Revisao({saldo,saldoOfx,arquivo,familiaId,contaId,nome,mes,hoje,itens,f
 
 function AvisosDoLote({arquivos}:{arquivos:{linhas:Linha[]}[]}) {
   const dias=new Map<string,number>();
-  const meses=new Map<string,Set<string>>();
-  const repetidas=new Set<string>(), mensais=new Set<string>();
+  const historico=new Map<string,Map<string,number[]>>();
+  const avisos=new Set<string>();
+  const parcelas=new Set<string>();
   arquivos.forEach(({linhas},i)=>linhas.forEach(m=>{
-    if(ehPagamento(m)) return;
+    if(ehPagamento(m) || /^(estorno|cr[eé]dito|saldo anterior|total da fatura)/i.test(m.titulo)) return;
     const nome=estabelecimento(m.titulo);
     if(!nome) return;
-    const chave=nome+"|"+m.valor;
-    const dia=chave+"|"+m.data;
-    if(dias.has(dia) && dias.get(dia)!==i) repetidas.add(m.titulo);
+    const parcela=lerParcela(m.titulo);
+    const dia=m.titulo.trim().toLowerCase()+"|"+m.valor+"|"+m.data;
+    if(dias.has(dia) && dias.get(dia)!==i) avisos.add("Possível duplicata entre arquivos · "+m.titulo);
     dias.set(dia,i);
-    if(lerParcela(m.titulo)) return;
+    if(parcela) {
+      parcelas.add(parcela.base+" · "+parcela.numero+" de "+parcela.total);
+      return;
+    }
+    const chave=nome+"|"+Math.sign(m.valor);
+    const meses=historico.get(chave)??new Map<string,number[]>();
     const mes=m.data.slice(0,7);
-    const vistos=meses.get(chave)??new Set<string>();
-    if([-1,1].some(deslocamento=>vistos.has(deslocarMes({mes,deslocamento})))) mensais.add(m.titulo);
-    meses.set(chave,vistos.add(mes));
+    const lista=meses.get(mes)??[];
+    lista.push(Math.abs(m.valor));
+    meses.set(mes,lista);
+    historico.set(chave,meses);
   }));
-  return <div className="text-sm break-words" role="status">
-    {!!repetidas.size && <p>Confira possíveis duplicatas entre arquivos antes de importar — {[...repetidas].join(", ")}.</p>}
-    {!!mensais.size && <p>Mesmo valor em meses seguidos. Pode ser assinatura — {[...mensais].join(", ")}. Nenhuma recorrência foi criada.</p>}
-  </div>;
+  for(const [chave,meses] of historico){
+    const nome=chave.split("|")[0]!;
+    for(const [mes,valores] of meses){
+      const antes=meses.get(deslocarMes({mes,deslocamento:-1}));
+      if(!antes || antes.length!==1 || valores.length!==1) continue;
+      const valor=valores[0]!, anterior=antes[0]!;
+      const mudanca=valor===anterior?"Possível assinatura":valor>=anterior*2?"Valor fora do padrão":valor>anterior?"Possível reajuste":"Valor menor";
+      avisos.add(mudanca+" · "+nome+" · "+moedaLote(anterior)+" → "+moedaLote(valor)+" em "+mes.split("-").reverse().join("/"));
+    }
+  }
+  return <section className={classes.cartao+" text-sm break-words"} aria-label="Resumo dos arquivos">
+    <strong>{arquivos.length} faturas · {arquivos.reduce((n,a)=>n+a.linhas.length,0)} movimentos</strong>
+    {!!avisos.size && <details open><summary>Conferir cobranças ({avisos.size})</summary>
+      {[...avisos].map(a=><p key={a} className="py-1">{a}</p>)}</details>}
+    {!!parcelas.size && <details><summary>Parcelas identificadas ({parcelas.size})</summary>
+      {[...parcelas].map(a=><p key={a}>{a}</p>)}</details>}
+    <p>Revise por arquivo. Nenhuma assinatura será criada automaticamente.</p>
+  </section>;
 }

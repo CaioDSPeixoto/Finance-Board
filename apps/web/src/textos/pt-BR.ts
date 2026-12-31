@@ -14,7 +14,7 @@ export const ptBR = {
       contexto: "Sinalizar só dicas sobre meus dados",
       manual: "Somente quando eu pedir",
     },
-    local: "Um sinal por tela ao dia neste navegador. Toque na Caju quando quiser consultar a dica.",
+    local: "A lâmpada aparece quando a dica muda neste navegador. Toque na Caju quando quiser consultar a dica.",
     ajuda: "Entender esta tela",
     explicacoes: {
       "": "O saldo disponível exclui as reservas. A previsão soma o que falta receber e desconta os compromissos pendentes. Toque no olho para ocultar valores.",

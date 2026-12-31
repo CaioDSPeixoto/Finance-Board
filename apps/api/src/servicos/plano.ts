@@ -178,7 +178,17 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
     .map(p => ({ aberta: aberta(p.faturaId), fechamento: String(p.faturaId).slice(-7), cartaoId: p.cartaoId as string, compraId: p.compraId as string, titulo: ehPacoteLegado(p.titulo) ? null : p.titulo ?? null,
       vencimento: p.vencimento as string, numero: Number(p.parcelaNumero), total: Number(p.parcelaTotal), valorCentavos: Number(p.valorCentavos) }))
     .sort((a,b) => a.vencimento.localeCompare(b.vencimento));
-  const parcelasFuturasCentavos = parcelas.reduce((s,p) => s + (p.aberta !== false && p.vencimento.slice(0,7) > mes ? p.valorCentavos : 0),0);
+  // Sem vínculo entre pagamento e item, o aberto da fatura é o máximo atribuível às parcelas.
+  const parcelado=new Map<string,number>();
+  for(const p of compras){
+    if(p.excluidoEm || !(p.parcelaTotal>1) || p.vencimento<corte || p.vencimento.slice(0,7)<=mes) continue;
+    parcelado.set(p.faturaId,(parcelado.get(p.faturaId)??0)+Number(p.valorCentavos));
+  }
+  let parcelasFuturasCentavos=0;
+  for(const [id,total] of parcelado){
+    const fatura=porId.get(id);
+    parcelasFuturasCentavos+=fatura?Math.min(total,Math.max(0,fatura.abertoCentavos)):total;
+  }
   const compromissos = Array.from(porDia, ([data, valorCentavos])=>({data, valorCentavos}))
     .sort((a,b)=>a.data.localeCompare(b.data));
   const anterior = periodo(-1);

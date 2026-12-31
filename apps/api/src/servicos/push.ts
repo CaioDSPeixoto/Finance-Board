@@ -1,3 +1,4 @@
+import { comemoracao } from "../dominio/comemoracoes.ts";
 import webpush from 'web-push';
 import { exigirDentroDoLimitePorConta } from "./limiteDeTentativas.ts";
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
@@ -12,7 +13,7 @@ import { exigirPapel } from "./permissoes.ts";
 const hash = (s:string)=>createHash("sha256").update(s).digest("hex");
 const chaves=z.object({p256dh:z.string().regex(/^[A-Za-z0-9_-]{87}$/),auth:z.string().regex(/^[A-Za-z0-9_-]{22}$/)});
 const canais = z.object({
-  movimentos:z.boolean().optional(), suporte:z.boolean().optional(),
+  comemoracoes:z.boolean().optional(), movimentos:z.boolean().optional(), suporte:z.boolean().optional(),
   silencioInicio:z.number().int().min(0).max(23).optional(), silencioFim:z.number().int().min(0).max(23).optional(),
   contas:z.boolean(), faturas:z.boolean(), antecedencia:z.union([z.literal(0),z.literal(1),z.literal(3)]),
 }).strict();
@@ -86,21 +87,22 @@ export async function dispositivo(familiaId:string,uid:string,pedido?:z.infer<ty
     if (acao==="consultar") return {...estado,preferencias:proprio && anterior?.expira>Date.now()?canais.parse(anterior.preferencias):null};
     if (anterior?.uid!==uid && (await tx.get(db.collection("dispositivosPush").where("uid","==",uid).limit(5))).size>=5)
       throw new ErroDeNegocio({status:429,codigo:"push_limite",mensagem:"Limite de cinco aparelhos atingido."});
-    if (!preferencias || !(preferencias.contas || preferencias.faturas || preferencias.movimentos || preferencias.suporte))
+    if (!preferencias || !(preferencias.contas || preferencias.faturas || preferencias.comemoracoes || preferencias.movimentos || preferencias.suporte))
       throw new ErroDeNegocio({status:400,codigo:"push_vazio",mensagem:"Selecione ao menos um aviso."});
     if((preferencias.silencioInicio??20)===(preferencias.silencioFim??8)) throw new ErroDeNegocio({codigo:"horario",status:400,mensagem:"Escolha horários diferentes."});
     tx.set(ref,{...(pedido.chaves?{chaves:cifrarValor({chave:config.chave,valor:pedido.chaves,contexto:ref.path+"/keys"})}:{}),
       ultimoSuporte:proprio?anterior?.ultimoSuporte??0:0,ultimoMovimento:proprio?anterior?.ultimoMovimento??0:0,uid,familiaId,preferencias,expira:Date.now()+90*86400000,
       destino:cifrarValor({chave:config.chave,valor:endpoint,contexto:ref.path}),
+      ultimaFesta:proprio?anterior?.ultimaFesta??"":"",
       ultimo:proprio?anterior?.ultimo??"":"",grupo:proprio?anterior?.grupo??"":"",proxima:Date.now()});
     return {...estado,preferencias};
   });
 }
 
 // Inscrições antigas recebem apenas um sinal até a renovação.
-async function enviar(endpoint:string, config:Config,tipo:string,keys?:z.infer<typeof chaves>,chamado?:string) {
+async function enviar(endpoint:string, config:Config,tipo:string,keys?:z.infer<typeof chaves>,chamado?:string,saudacao?:string) {
   const url = validarDestino(endpoint,config);
-  const corpo=keys?webpush.encrypt(keys.p256dh,keys.auth,JSON.stringify({tipo,chamado}),"aes128gcm").cipherText:undefined;
+  const corpo=keys?webpush.encrypt(keys.p256dh,keys.auth,JSON.stringify({tipo,chamado,saudacao}),"aes128gcm").cipherText:undefined;
   if (!config.real) return url.pathname==="/expirado"?410:201;
   const codificar = (valor:object)=>Buffer.from(JSON.stringify(valor)).toString("base64url");
   const token = codificar({typ:"JWT",alg:"ES256"})+"."+codificar({
@@ -158,17 +160,19 @@ export async function despacharPush() {
     const fuso = f.get("fuso");
     const hoje = obterHojeNoFuso({fuso});
     const prefs = canais.parse(d.preferencias);
-    if ((!prefs.contas && !prefs.faturas) || silencioso(fuso,prefs,agora)) {
+    const festa=prefs.comemoracoes!==false && d.ultimaFesta!==hoje && d.chaves ? comemoracao(hoje) : undefined;
+    if ((!prefs.contas && !prefs.faturas && !festa) || silencioso(fuso,prefs,agora)) {
       await doc.ref.update({proxima:agora+3600000},{lastUpdateTime:doc.updateTime});
       return;
     }
-    if (!cache.has(familia.id)) cache.set(familia.id,pendencias(familia,hoje));
+    if ((prefs.contas || prefs.faturas) && !cache.has(familia.id)) cache.set(familia.id,pendencias(familia,hoje));
     const fim = somarDias({data:hoje,dias:prefs.antecedencia});
-    const alertas = (await cache.get(familia.id)!).filter(a=>prefs[a.tipo] && a.data<=fim && (!f.get("inicioAcompanhamento") || f.get("inicioAcompanhamento")>hoje || a.data>=f.get("inicioAcompanhamento") || f.get("pendenciasMantidas")?.includes((a.tipo==="contas"?"l:":"f:")+a.id)))
+    const alertas = (await cache.get(familia.id) ?? []).filter(a=>prefs[a.tipo] && a.data<=fim && (!f.get("inicioAcompanhamento") || f.get("inicioAcompanhamento")>hoje || a.data>=f.get("inicioAcompanhamento") || f.get("pendenciasMantidas")?.includes((a.tipo==="contas"?"l:":"f:")+a.id)))
       .map(a=>[a.tipo,a.id,a.data,a.data<hoje?"atrasado":a.data===hoje?"hoje":"proximo"].join(":")).sort();
     const grupo = hash(alertas.join("|"));
     const proxima = agora+12*3600000;
-    if (!alertas.length || d.ultimo===hoje || (grupo===d.grupo && d.ultimo>somarDias({data:hoje,dias:-3}))) {
+    const diario=alertas.length>0 && d.ultimo!==hoje && !(grupo===d.grupo && d.ultimo>somarDias({data:hoje,dias:-3}));
+    if (!diario && !festa) {
       await doc.ref.update({proxima,...(!alertas.length?{grupo:""}:{})},{lastUpdateTime:doc.updateTime});
       return;
     }
@@ -177,11 +181,11 @@ export async function despacharPush() {
       const [atual,acesso,raiz] = await tx.getAll(doc.ref,membro,familia);
       if (!atual?.updateTime?.isEqual(doc.updateTime) || !acesso?.updateTime?.isEqual(m.updateTime!) ||
           !raiz?.updateTime?.isEqual(f.updateTime!)) return false;
-      tx.update(doc.ref,{ultimo:hoje,grupo,proxima});
+      tx.update(doc.ref,{...(diario?{ultimo:hoje,grupo}:{}),...(festa?{ultimaFesta:hoje}:{}),proxima});
       return true;
     });
     if (!reserva) return;
-    const status = await entregar(doc,config,"diario");
+    const status = await entregar(doc,config,"diario",undefined,festa ? festa+(diario?" Confira também os lembretes de hoje.":"") : undefined);
     if (status===404 || status===410) {
       await db.runTransaction(async tx=>{
         if ((await tx.get(doc.ref)).get("destino")===d.destino) tx.delete(doc.ref);
@@ -248,10 +252,10 @@ export async function avisarEvento(evento:Evento) {
   if(falhas) console.warn("Falhas de entrega push",falhas);
 }
 
-function entregar(doc:FirebaseFirestore.DocumentSnapshot,config:Config,tipo:string,chamado?:string){
+function entregar(doc:FirebaseFirestore.DocumentSnapshot,config:Config,tipo:string,chamado?:string,saudacao?:string){
   const contexto=doc.ref.path,chave=config.chave;
   const endpoint=String(decifrarValor({chave,valor:doc.get("destino"),contexto}));
   const valor=doc.get("chaves");
   const keys=valor ? chaves.parse(decifrarValor({chave,valor,contexto:contexto+"/keys"})) : undefined;
-  return enviar(endpoint,config,tipo,keys,chamado);
+  return enviar(endpoint,config,tipo,keys,chamado,saudacao);
 }

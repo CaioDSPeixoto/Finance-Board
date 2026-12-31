@@ -37,7 +37,7 @@ export function Metas() {
   return (
     <main className={classes.pagina}>
       <CabecalhoDeSubpagina titulo={textos.metas.titulo} acao={!formularioAberto && botaoDeAdicionar} />
-      {!formularioAberto && <DicaDaCaju metas={metas.data} />}
+      {!formularioAberto && metas.data && <DicaDaCaju metas={metas.data} />}
       {!ocultos && !formularioAberto && <Link to="/conquistas" className={classes.linkDeAcao+" inline-flex items-center gap-2"}><Icone nome="trofeu" tamanho={18}/>Conquistas da Caju</Link>}
       {metas.data && !formularioAberto && <Conquistas key={familia.id} metas={metas.data} />}
       {formularioAberto && <FormularioDeMeta aoTerminar={() => setFormularioAberto(false)} />}

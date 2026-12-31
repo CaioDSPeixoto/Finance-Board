@@ -77,6 +77,10 @@ export async function operar(familiaId: string, uid: string, chaveDeIdempotencia
         switch (op.tarefa) {
           case "alterar":
             if (!op.valorCentavos) conflito("Informe o novo valor mensal.");
+            if(a.valorCentavos!==op.valorCentavos){
+              mudancas.anteriorCentavos=a.valorCentavos;
+              mudancas.alteracaoEm=data;
+            }
             mudancas.valorCentavos = op.valorCentavos;
             break;
           case "pausar":

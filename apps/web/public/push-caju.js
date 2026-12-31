@@ -10,7 +10,7 @@ self.addEventListener("push", evento => {
   const tipo = destinos.has(dados.tipo) ? dados.tipo : "diario";
   const [body, destino] = destinos.get(tipo) ?? ["Você tem lembretes para conferir. Toque para abrir.", "/?avisos=1"];
   evento.waitUntil(self.registration.showNotification("Caju", {
-    body, icon: "/caju-192.png", tag: "caju-"+tipo, renotify: true,
+    body: tipo==="diario" && typeof dados.saudacao==="string" ? dados.saudacao : body, icon: "/caju-192.png", tag: "caju-"+tipo, renotify: true,
     data: { origem: "caju", destino }
   }));
 });

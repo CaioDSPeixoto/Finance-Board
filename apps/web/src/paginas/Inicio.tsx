@@ -1,3 +1,4 @@
+import { protegerVirada } from "../utilidades/alertasCaju";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
 import { pode, usePainel } from "../api/financeiro";
 import { useState } from "react";
@@ -31,6 +32,7 @@ export function Inicio() {
     onClick={()=>(lancar || mes!==atual) ? abrirRapido(undefined,mes===atual?undefined:mes) : abrirLancamento()}>
     <Icone nome="mais"/> {mes===atual && lancar?"Lançar rápido":"Novo lançamento"}
   </button>;
+  const virada=resumo.data?protegerVirada(resumo.data):0;
   const categorias = useCategorias({ familiaId: familia.id });
 
   return (
@@ -64,12 +66,13 @@ export function Inicio() {
                 <span className="flex items-center text-destaque-claro">{textos.inicio.verContas}<Icone nome="seguir" tamanho={16}/></span>
               </span>
               <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(resumo.data.mes.livreCentavos<0?classes.valorDeFalta:"")}>
-                <ValorProtegido>{formatarCentavos(Math.max(0,resumo.data.mes.livreCentavos))}</ValorProtegido>
+                <ValorProtegido>{formatarCentavos(Math.max(0,resumo.data.mes.livreCentavos-virada))}</ValorProtegido>
               </strong>
             </Link>
             <Ritmo resumo={resumo.data} familiaId={familia.id}/>
             <div className={classes.textoPequenoSuave}>
               {resumo.data.mes.livreCentavos<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-resumo.data.mes.livreCentavos)}</ValorProtegido> para cobrir os compromissos.</p>}
+              {virada>0 && <p className="mb-2"><ValorProtegido>Livre neste mês · {formatarCentavos(resumo.data.mes.livreCentavos)}. A sugestão também desconta {formatarCentavos(virada)} de contas do mês seguinte nos próximos 7 dias, antes de novas entradas.</ValorProtegido></p>}
               Saldo em contas · <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
               <p>Já descontamos compromissos e metas. Entradas futuras e crédito ficam de fora.</p>
             </div>
@@ -168,7 +171,7 @@ function Ritmo({resumo,familiaId}:{resumo:Resumo;familiaId:string}){
   const [abrir,alternar]=useState(false);
   const plano=usePainel(familiaId,"plano",abrir);
   const dias=(Date.parse(deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01")-Date.parse(resumo.hoje))/86400000;
-  const diario=Math.floor(Math.max(0,resumo.mes.livreCentavos)/dias);
+  const diario=Math.floor(Math.max(0,resumo.mes.livreCentavos-protegerVirada(resumo))/dias);
   const anterior=plano.data?.despesasAnterioresCentavos;
   const delta=resumo.mes.saidasCentavos-(anterior??0);
   return <div className="grid gap-2 text-sm">

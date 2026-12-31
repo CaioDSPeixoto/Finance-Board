@@ -25,17 +25,22 @@ type Props = {
 export function ImportarFatura(props:Props) {
   const cartoes = useCartoes({familiaId:props.familiaId});
   const id=props.cartaoId;
-  const [vencimento, definir] = useState("");
-  const [sinal, mudar] = useState(props.ofx ? "-" : "");
+
+
   const [iniciado, fixar] = useState(false);
   const cartao = cartoes.data?.find(c=>c.id===id);
   const dataArquivo=props.arquivo.match(/20\d{2}-(?:0[1-9]|1[0-2])-[0-3]\d/)?.[0];
   const sugerido=cartao && dataArquivo?mesDoFechamento(dataArquivo.slice(0,7),cartao):"";
+  const confere=cartao && sugerido && datasDaFatura(sugerido,cartao).vencimento===dataArquivo;
+  const [vencimento, definir] = useState(confere?dataArquivo!.slice(0,7):"");
+  const compras=props.linhas.filter(l=>!ehPagamento(l) && !/^(estorno|crédito|credito|saldo anterior|total da fatura)/i.test(l.titulo));
+  const [sinal,mudar]=useState(props.ofx?"-":compras.length && compras.every(l=>l.valor>0)?"+":"");
   const mes=cartao && vencimento?mesDoFechamento(vencimento,cartao):"";
   const exemplos=props.linhas.filter(l=>!ehPagamento(l));
   const amostra=sinal?[...exemplos.filter(l=>(l.valor<0)===(sinal==="-")).slice(0,2),...exemplos.filter(l=>(l.valor<0)!==(sinal==="-")).slice(0,1)]:exemplos.slice(0,3);
   return <>
     <fieldset disabled={props.ocupado || iniciado} className={classes.cartao+" grid min-w-0 gap-3"}>
+      {confere && vencimento===dataArquivo?.slice(0,7) && <p className="text-sm">Vencimento sugerido pelo nome do arquivo. Confira antes de importar.</p>}
       {cartao && dataArquivo && sugerido && !mes && datasDaFatura(sugerido,cartao).vencimento===dataArquivo &&
         <button type="button" className={classes.botaoSecundario} onClick={()=>definir(dataArquivo.slice(0,7))}>Usar sugestão · {datasDaFatura(sugerido,cartao).rotulo}</button>}
       <label>Mês do vencimento<input type="month" className={classes.campo+" min-w-0"} value={vencimento}
@@ -117,7 +122,7 @@ function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,fa
     <h2 className={classes.tituloDaSecao}>{nome} · {mes.split("-").reverse().join("/")}</h2>
     <Link to={"/cartoes/"+id+"?mes="+mes} className={classes.linkDeAcao}>Conferir fatura · {moeda(fatura.abertoCentavos)} em aberto</Link>
     {fechado && <p role="alert">Esta fatura tem pagamento, crédito excedente ou saldo transferido. Importação bloqueada.</p>}
-    {feitas.length>0 && <p role="status">{feitas.length} {feitas.length===1?"compra importada":"compras importadas"}</p>}
+    {feitas.length>0 && <p role="status">{feitas.length} {feitas.length===1?"compra importada":"compras importadas"}. <a className={classes.linkDeAcao} href="#historico-importacao" onClick={()=>document.getElementById("historico-importacao")?.setAttribute("open","")}>Ver histórico e opções de reversão</a></p>}
     <DivergenciasImportacao cartao ofx={saldoOfx} previsto={fatura.abertoCentavos+total}
       avisos={revisao.flatMap(({m,valor,motivo,parecida})=>{
         if(ehPagamento(m)) return detalhe.pagamentos.some(p=>!p.estornado && p.data===m.data && p.valorCentavos===valor)
@@ -163,6 +168,12 @@ function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,fa
         <p>Redução do limite livre · {moeda(vincular?0:total+futuras)}</p>
       </>}
       {lote.length>0 && categorias.preferencia}
+      {lote.length>0 && <div className="rounded-xl border border-borda p-3 text-sm">
+        <b>Resumo antes de confirmar · {nome}</b>
+        <p className="break-all">{arquivo} · fechamento {mes.split("-").reverse().join("/")}</p>
+        <p>{lote.length} de {linhas.length} linhas selecionadas · {lote.filter(r=>r.parcela).length} com parcelamento</p>
+        <p>Compromisso total com parcelas futuras · {moeda(total+futuras)}</p>
+      </div>}
       <strong>{lote.length} {lote.length===1?"compra":"compras"} · {moeda(total)}</strong>
       <p>Em aberto após importar · {moeda(fatura.abertoCentavos+total)}</p>
       <p className={classes.ajudaDoCampo}>Pagamentos e créditos ficam fora das compras. Confira os pagamentos separadamente abaixo.</p>

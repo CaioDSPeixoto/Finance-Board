@@ -6,7 +6,7 @@ import {classes} from "../tema/classes";
 
 type Estado = components["schemas"]["EstadoPush"];
 type Preferencias = NonNullable<Estado["preferencias"]>;
-const iniciais:Preferencias = {contas:true,faturas:true,antecedencia:1};
+const iniciais:Preferencias = {comemoracoes:true,contas:true,faturas:true,antecedencia:1};
 
 export function AvisosPush() {
   const {familia} = useFamiliaAtual();
@@ -101,6 +101,7 @@ function PreferenciasPush({familiaId,nome}:{familiaId:string;nome:string}) {
             </select>
           </label>
           <label><input type="checkbox" checked={!!prefs.movimentos} onChange={e=>mudar({...prefs,movimentos:e.target.checked})}/> Compras, lançamentos e pagamentos de outros membros</label>
+          <label><input type="checkbox" checked={prefs.comemoracoes!==false} onChange={e=>mudar({...prefs,comemoracoes:e.target.checked})}/> Datas comemorativas da Caju</label>
           <label><input type="checkbox" checked={!!prefs.suporte} onChange={e=>mudar({...prefs,suporte:e.target.checked})}/> Respostas da equipe aos meus chamados</label>
           <p>Silêncio no horário da família. Eventos nesse intervalo não serão reenviados. O resumo diário depende do horário do servidor.</p>
           <div className="grid grid-cols-2 gap-2">{(["silencioInicio","silencioFim"] as const).map((k,i)=>
@@ -111,7 +112,7 @@ function PreferenciasPush({familiaId,nome}:{familiaId:string;nome:string}) {
             </label>)}</div>
           {(prefs.silencioInicio??20)===(prefs.silencioFim??8) && <p role="alert">Escolha horários diferentes.</p>}
           <p>Se o atraso continuar sem mudanças, a Caju aguarda três dias para repetir.</p>
-          <button className={classes.botaoPrimario} disabled={(!prefs.contas && !prefs.faturas && !prefs.movimentos && !prefs.suporte) || (prefs.silencioInicio??20)===(prefs.silencioFim??8)} onClick={()=>void configurar("ativar")}>{estado.preferencias?"Salvar e renovar":"Ativar avisos"}</button>
+          <button className={classes.botaoPrimario} disabled={(!prefs.contas && !prefs.faturas && !prefs.movimentos && !prefs.suporte && prefs.comemoracoes===false) || (prefs.silencioInicio??20)===(prefs.silencioFim??8)} onClick={()=>void configurar("ativar")}>{estado.preferencias?"Salvar e renovar":"Ativar avisos"}</button>
           {estado.preferencias && <button className={classes.botaoSecundario} onClick={()=>void configurar("testar")}>Testar notificação agora</button>}
           {estado.preferencias && <button className={classes.botaoSecundario} onClick={()=>void configurar("desativar")}>Desativar neste aparelho</button>}
         </fieldset>}

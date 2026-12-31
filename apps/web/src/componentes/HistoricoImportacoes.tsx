@@ -27,9 +27,10 @@ export function HistoricoImportacoes({ocupado,bloquear,limpar}:{limpar:()=>void;
     onSuccess:async()=>{limpar();selecionar("");await cache.invalidateQueries({queryKey:["familia",familia.id]})},
     onSettled:()=>bloquear(false),
   });
-  return <details onToggle={e=>abrir(e.currentTarget.open)} className={classes.cartao+" text-sm"}>
+  return <details id="historico-importacao" onToggle={e=>abrir(e.currentTarget.open)} className={classes.cartao+" text-sm"}>
     <summary className="cursor-pointer py-2 font-semibold">Histórico de importações</summary>
     {aberto && <fieldset disabled={ocupado || reversao.isPending} className="grid gap-3 min-w-0">
+      {!dono && <p>Apenas o responsável pela família pode desfazer um lote.</p>}
       {lista.error?<button onClick={()=>void lista.refetch()}>Falha ao carregar. Tentar novamente</button>:
         !lista.data?<p>Carregando…</p>:!lista.data.length?<p>Sem importações nesta página.</p>:null}
       {lista.data?.map(r=><div className="border-t border-borda pt-3 grid gap-1 min-w-0" key={r.id}>
@@ -40,7 +41,7 @@ export function HistoricoImportacoes({ocupado,bloquear,limpar}:{limpar:()=>void;
           <button className={classes.linkDeAcao} onClick={()=>{reversao.reset();selecionar(r.id)}}>Desfazer lote</button>:
           <div className="grid gap-2">
             <p>Remover os lançamentos e parcelas deste lote e estornar as baixas bancárias? Ações separadas, como assinaturas e pagamentos de cartão, não serão desfeitas.</p>
-            <button className={classes.botaoPerigoSuave} onClick={()=>{bloquear(true);reversao.mutate(r)}}>Confirmar reversão</button>
+            <button className={classes.botaoPerigoSuave} onClick={()=>{bloquear(true);reversao.mutate(r)}}>{reversao.isPending?"Desfazendo…":"Confirmar reversão"}</button>
             <button className={classes.botaoSecundario} onClick={()=>selecionar("")}>Cancelar</button>
             {reversao.error && <p role="alert">{reversao.error.message}</p>}
           </div>)}

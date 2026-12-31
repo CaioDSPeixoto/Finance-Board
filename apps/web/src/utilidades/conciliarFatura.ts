@@ -10,7 +10,7 @@ export function ehPagamento(m:Movimento) {
 }
 
 export function lerParcela(titulo:string) {
-  const trecho = /\bparcela\s+(\d{1,3})\s*\/\s*(\d{1,3})\s*$/i.exec(titulo);
+  const trecho = /(?:\bparc(?:ela)?\.?\s*|\s+[-\u2013\u2014]\s*)(\d{1,3})\s*(?:\/|de)\s*(\d{1,3})\s*$/i.exec(titulo);
   if (!trecho) return null;
   const numero = Number(trecho[1]), total = Number(trecho[2]);
   if (numero<1 || total<2 || numero>total || total>120) return null;
@@ -51,7 +51,7 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
     }
     const motivo = feitas.includes(m.chave)?"Importada":ignorar?"Crédito, pagamento ou resumo":
       m.data>hoje || m.data>fatura.fechamento?"Data posterior a hoje ou ao fechamento":
-      !parcela && /\bparcela\s+\d+\s*\//i.test(titulo)?"Numeração de parcela inválida":
+      !parcela && /\bparcela\s+\d+\s*\//i.test(m.titulo)?"Numeração de parcela inválida":
       prevista && prevista.valorCentavos!==valor?"Parcela prevista com valor diferente. Confira no cartão":
       prevista || existe?"Já consta nesta fatura":repetido?"Repetida no arquivo":"";
     return {m,valor,parcela,motivo,parecida:!motivo && candidatos.length>0};

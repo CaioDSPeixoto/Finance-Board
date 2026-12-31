@@ -1,9 +1,10 @@
+import { alertasCaju, avisoInicio } from "../utilidades/alertasCaju";
 import { createPortal } from "react-dom";
 import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
 import { useFamiliaAtual } from "../contexto/familia";
 import { pode } from "../api/financeiro";
 import type { components } from "../api/tipos-gerados";
-import { obterHojeNoFuso, formatarNomeDoMes } from "../utilidades/datas";
+import { formatarNomeDoMes } from "../utilidades/datas";
 import { formatarCentavos } from "../utilidades/dinheiro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
@@ -43,6 +44,8 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     function revisar(mes: string, texto: string, tipo: Expressao = "pensando") {
       dicas.push({ tipo, titulo: t.revisarPlano, texto, acao: { nome: t.revisarMes, destino: "plano-" + mes } });
     }
+    const avisos=alertasCaju(plano);
+    for(const a of avisos) if(a.risco) revisar(a.mes,a.texto,"preocupada");
     const risco = plano.meses.find(m => m.saldo < 0);
     if (risco) revisar(risco.mes, t.deficit(formatarNomeDoMes(risco), formatarCentavos(-risco.saldo)), "preocupada");
     if (plano.livreCentavos < 0 && atual.saldo >= 0)
@@ -50,6 +53,7 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     if (plano.tetos.some(l => l.valorCentavos > 0 && l.usado * 100 >= l.valorCentavos * l.alerta))
       dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.tetoAtingido, acao: { nome: t.revisarTetos, destino: "/cartoes" } });
     if (atual.entradas > 0 && atual.despesas >= atual.entradas) revisar(atual.mes, t.ritmo);
+    for(const a of avisos) if(!a.risco) revisar(a.mes,a.texto,"pensando");
     const aumento = plano.aumentos.reduce((total, item) => total + item.aumento, 0);
     if (aumento > 0) dicas.push({ tipo: "pensando", titulo: t.revisarPlano, texto: t.fixas(formatarCentavos(aumento)) });
     if (atual.variacao > 0 && atual.despesas > atual.variacao)
@@ -64,6 +68,8 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     const planejamento = { nome: t.planejamento, destino: "/planejamento" };
     const progresso = { nome: t.verMetas, destino: "/metas" };
     if (resumo.vencidos.quantidade > 0) dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.vencidas });
+    const aviso=avisoInicio(resumo);
+    if(aviso) dicas.push({tipo:"preocupada",titulo:t.alerta,texto:aviso,acao:planejamento});
     if (resumo.mes.saldoPrevistoNoFimDoMesCentavos < 0)
       dicas.push({ tipo: "pensando", titulo: t.analise, texto: t.falta, acao: planejamento });
     if (resumo.aPagarNosProximosDiasCentavos > 0)
@@ -132,32 +138,27 @@ function irPara(id: string) {
   alvo.scrollIntoView({ block: "start" });
 }
 
-// Apenas uma sinalização por tela na sessão, sem armazenar o conteúdo financeiro.
+// Assinatura da dica por conta e família. Sem texto financeiro no armazenamento.
 const sinalizadas = new Map<string, string>();
 
 export function DicaDaCaju(contexto: Contexto) {
-  const [dica] = useDicas(contexto);
+  const [dica,...outras] = useDicas(contexto);
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
   const uid = useUsuarioAtual().data?.uid;
   const guiando = useGuiaAtivo();
   if (guiando || !dica) return null;
-  // Guardamos apenas a data, nunca o teor da dica ou o identificador do cartão.
-  const tela = "caju-sinal:"+uid+":"+familia.id+":"+(pathname.split("/")[1] || "inicio");
-  const hoje = obterHojeNoFuso({fuso:familia.fuso});
+  const tela = "caju-dica-v2:"+uid+":"+familia.id+":"+(pathname.split("/")[1] || "inicio");
   const sinal = !uid || modo === "manual" || (modo === "contexto" && dica.tipo === "oi")
-    ? "" : hoje;
-  return <DicaNoCabecalho key={tela + sinal} tela={tela} sinal={sinal} dica={dica} />;
+    ? "" : JSON.stringify([dica,...outras]);
+  return <DicaNoCabecalho key={tela + sinal} tela={tela} sinal={sinal} dica={dica} outras={outras} />;
 }
 
-function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; dica: Dica }) {
+function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: string; sinal: string; dica: Dica }) {
   const t = useTextos().caju;
   const [aberta, mudar] = useState(false);
-  const [brilho, destacar] = useState(() => {
-    if (!sinal || sinalizadas.get(tela)===sinal) return false;
-    try { return localStorage.getItem(tela)!==sinal } catch { return true }
-  });
+  const [brilho, destacar] = useState(false);
   const [alvos, posicionar] = useState<{ icone: HTMLElement; painel: HTMLElement } | null>(null);
   const botao = useRef<HTMLButtonElement>(null);
   const rota = useLocation().pathname.split("/")[1] ?? "";
@@ -171,13 +172,21 @@ function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; d
   }, []);
 
   useEffect(() => {
-    if (!brilho) return;
-    if (sinalizadas.size >= 80) sinalizadas.clear();
-    sinalizadas.set(tela, sinal);
-    try { localStorage.setItem(tela,sinal) } catch { /* Só nesta sessão */ }
-    const timer = window.setTimeout(() => destacar(false), 1800);
-    return () => window.clearTimeout(timer);
-  }, [sinal, tela, brilho]);
+    if (!sinal || !alvos || !crypto.subtle) return;
+    let ativo=true;
+    let timer:number|undefined;
+    void crypto.subtle.digest("SHA-256",new TextEncoder().encode(tela+sinal)).then(bytes=>{
+      if(!ativo) return;
+      const id=Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
+      if(sinalizadas.get(tela)===id) return;
+      try { if(localStorage.getItem(tela)===id) return; } catch { /* sessão local */ }
+      sinalizadas.set(tela,id);
+      try { localStorage.setItem(tela,id); } catch { /* sessão local */ }
+      destacar(true);
+      timer=window.setTimeout(()=>destacar(false),1800);
+    }).catch(()=>destacar(false));
+    return ()=>{ativo=false;window.clearTimeout(timer)};
+  }, [sinal,tela,alvos]);
 
   function fechar() {
     mudar(false);
@@ -207,7 +216,7 @@ function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; d
           mudar(true);
         }}>
         <img src="/caju-64.png" alt="" className="h-9 w-9" />
-        <Icone nome="ideia" tamanho={18} />
+        {brilho && <Icone nome="ideia" tamanho={18} />}
       </button>, alvos.icone)}
     {aberta && createPortal(
       <aside id="dica-caju" aria-label={t.nome}
@@ -219,6 +228,15 @@ function DicaNoCabecalho({ tela, sinal, dica }: { tela: string; sinal: string; d
             <Link className={classes.linkDeAcao} to={acao.destino}>{acao.nome}</Link> :
             <button type="button" className={classes.linkDeAcao}
               onClick={() => { mudar(false); requestAnimationFrame(() => irPara(acao.destino)); }}>{acao.nome}</button>)}
+          {outras.length>0 && <details>
+            <summary className="cursor-pointer py-2 font-semibold">Outros avisos ({outras.length})</summary>
+            {outras.map((item,i)=><div key={i} className="border-t border-borda py-2">
+              <p>{item.texto}</p>
+              {item.acao && (item.acao.destino.startsWith("/") ?
+                <Link className={classes.linkDeAcao} to={item.acao.destino}>{item.acao.nome}</Link> :
+                <button type="button" className={classes.linkDeAcao} onClick={()=>{mudar(false);requestAnimationFrame(()=>irPara(item.acao!.destino))}}>{item.acao.nome}</button>)}
+            </div>)}
+          </details>}
           {ajuda && ajuda !== dica.texto && <details>
             <summary className="cursor-pointer py-3 font-semibold text-destaque-claro">{t.ajuda}</summary>
             <p>{ajuda}</p>

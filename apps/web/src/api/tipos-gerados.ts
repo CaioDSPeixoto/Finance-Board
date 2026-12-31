@@ -937,6 +937,7 @@ export interface paths {
                             auth: string;
                         };
                         preferencias?: {
+                            comemoracoes?: boolean;
                             movimentos?: boolean;
                             suporte?: boolean;
                             silencioInicio?: number;
@@ -7593,6 +7594,7 @@ export interface components {
             chave: string;
             permitido: boolean;
             preferencias: {
+                comemoracoes?: boolean;
                 movimentos?: boolean;
                 suporte?: boolean;
                 silencioInicio?: number;
@@ -7772,6 +7774,7 @@ export interface components {
                 valorCentavos: number;
             }[];
             assinaturas: {
+                anteriorCentavos?: number;
                 pausada: boolean;
                 id: string;
                 cartaoId: string;
@@ -7992,7 +7995,7 @@ export interface components {
             /** @description Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho */
             id: string;
             /** @enum {string} */
-            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "tetoMensal" | "lancamentoAdiado" | "lancamentoExcluido";
+            tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "comemoracao" | "tetoMensal" | "lancamentoAdiado" | "lancamentoExcluido";
             titulo: string;
             valorCentavos: number;
             data: string;

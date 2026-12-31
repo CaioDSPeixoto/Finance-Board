@@ -27,6 +27,17 @@ export function useCategoriasImportadas(familiaId:string,linhas:Linha[],cartao:b
       .then(itens=>{if(ativo)guardar(Object.fromEntries(itens))}).catch(()=>avisar(true));
     return ()=>{ativo=false};
   },[nomes,prefixo]);
+  useEffect(()=>{
+    function atualizar(event:Event){
+      const {origem,nome,valor}=(event as CustomEvent).detail;
+      if(origem===prefixo && (JSON.parse(nomes) as string[]).includes(nome)){
+        guardar(antes=>({...antes,[nome]:valor}));
+        alterou();
+      }
+    }
+    window.addEventListener("caju-categoria",atualizar);
+    return ()=>window.removeEventListener("caju-categoria",atualizar);
+  },[prefixo,nomes,alterou]);
   function opcoes(m:Linha) {
     return categorias.filter(c=>c.tipo===(!cartao && m.valor>0?"entrada":"despesa"));
   }
@@ -41,6 +52,7 @@ export function useCategoriasImportadas(familiaId:string,linhas:Linha[],cartao:b
       const valor = categoria(m);
       if (valor) localStorage.setItem(k,valor);
       else localStorage.removeItem(k);
+      window.dispatchEvent(new CustomEvent("caju-categoria",{detail:{origem:prefixo,nome:chave(m),valor:valor??""}}));
     } catch { avisar(true); }
   }
   return {categoria,salvar,

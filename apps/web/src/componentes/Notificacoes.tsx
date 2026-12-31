@@ -26,6 +26,7 @@ function lerAvisos(chave:string){
 type TipoDeNotificacao = Notificacao["tipo"];
 
 const VISUAL_DO_TIPO: Record<TipoDeNotificacao, { icone: NomeDoIcone; tom: TomVisual }> = {
+  comemoracao: { icone:"calendario", tom:"neutro" },
   contaAtrasada: { icone: "alerta", tom: "perigo" },
   faturaAtrasada: { icone: "cartoes", tom: "perigo" },
   tetoMensal: { icone: "grafico", tom: "aviso" },
@@ -185,14 +186,14 @@ function ItemDeNotificacao({ notificacao, aoAbrir }: { notificacao: Notificacao;
   const visual = VISUAL_DO_TIPO[notificacao.tipo];
   const data = formatarDataCurta({ data: notificacao.data });
   const valor = formatarCentavos(notificacao.valorCentavos);
-  const destino = notificacao.tipo === "tetoMensal" && !notificacao.cartaoId ? "/cartoes" : notificacao.cartaoId
+  const destino = notificacao.tipo==="comemoracao" ? "/" : notificacao.tipo === "tetoMensal" && !notificacao.cartaoId ? "/cartoes" : notificacao.cartaoId
     ? `/cartoes/${notificacao.cartaoId}${notificacao.mes ? `?mes=${notificacao.mes}` : ""}`
     : `/lancamentos?mes=${obterMesDaData({ data: notificacao.data })}`;
   const { titulo, detalhe } = montarTexto({ notificacao, textos, hoje, data, valor });
   return (
     <li>
       <Link to={destino} onClick={aoAbrir} className={classes.linhaClicavel}>
-        <IconeEmCirculo icone={visual.icone} tom={visual.tom} tamanho="pequeno" />
+        {notificacao.tipo==="comemoracao"?<img src="/caju-64.png" width="40" alt=""/>:<IconeEmCirculo icone={visual.icone} tom={visual.tom} tamanho="pequeno" />}
         <span className="min-w-0 flex-1">
           <span className="block font-medium"><ValorProtegido>{titulo}</ValorProtegido></span>
           <span className={`block ${classes.textoPequenoSuave}`}><ValorProtegido>{detalhe}</ValorProtegido></span>
@@ -220,6 +221,7 @@ function montarTexto({
 }): { titulo: string; detalhe: string } {
   const venceHoje = notificacao.data === hoje;
   switch (notificacao.tipo) {
+    case "comemoracao": return {titulo:"Uma mensagem da Caju",detalhe:notificacao.titulo};
     case "lancamentoAdiado":
       return { titulo: textos.notificacoes.lancamentoAdiado({ conta: notificacao.titulo }), detalhe: textos.notificacoes.adiadoPara({ data, valor }) };
     case "lancamentoExcluido":

@@ -37,7 +37,9 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
   const modoCaju = useFrequenciaDaCaju();
   const privado = useValoresOcultos();
   const clienteDeConsultas = useQueryClient();
-  const { pathname, state } = useLocation();
+  const { pathname, state, search } = useLocation();
+  // O sino consome o parâmetro logo após montar. Preserve a prioridade do push.
+  const [veioPorAviso]=useState(()=>new URLSearchParams(search).get("avisos")==="1");
   useLayoutEffect(() => {
     window.scrollTo({top:0,left:0,behavior:"instant"});
   }, [pathname]);
@@ -176,7 +178,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
           )}
           <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
             {["/", "/menu", "/novidades"].includes(pathname) && !folhaAberta && <Atualizacao />}
-            {!["/comecar","/novidades"].includes(pathname) && !folhaAberta && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} aoFechar={()=>atualizarMarcador(true)} />}
+            {!veioPorAviso && !["/comecar","/novidades"].includes(pathname) && !folhaAberta && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} aoFechar={()=>atualizarMarcador(true)} />}
             {pathname !== "/novidades" && pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             {state?.resumoInicial && <Link className={classes.botaoSecundario} to="/comecar">← Voltar ao resumo</Link>}
             <Outlet />

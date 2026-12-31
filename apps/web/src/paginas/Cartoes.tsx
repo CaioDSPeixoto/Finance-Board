@@ -54,7 +54,7 @@ export function Cartoes() {
         </dl>
       </section>}
       {!formularioAberto && !!ativos?.length && <CalendarioCartoes cartoes={ativos} hoje={obterHojeNoFuso({fuso:familia.fuso})}/>}
-      <DicaDaCaju cartoes={ativos} />
+      {ativos && <DicaDaCaju cartoes={ativos} />}
       {!formularioAberto && <TetoDoCartao id={null}/>}
       {formularioAberto && <FormularioDeCartao aoTerminar={() => setFormularioAberto(false)} />}
       {cartoes.isPending && <EsqueletoDeLista linhas={2} />}

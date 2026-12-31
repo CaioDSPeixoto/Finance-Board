@@ -90,6 +90,7 @@ export const TIPOS_DE_NOTIFICACAO = {
   faturaVencendo: "faturaVencendo",
   faturaAtrasada: "faturaAtrasada",
   limiteAlto: "limiteAlto",
+  comemoracao: "comemoracao",
   tetoMensal: "tetoMensal",
   lancamentoAdiado: "lancamentoAdiado",
   lancamentoExcluido: "lancamentoExcluido",

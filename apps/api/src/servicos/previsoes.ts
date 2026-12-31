@@ -10,6 +10,7 @@ export async function lerAssinaturas(familiaId: string) {
 export function projetarAssinaturas(mes: string, recorrencias: Registro[], inicio="") {
   const periodo = (meses: number) => somarMeses({ mes, meses });
   const assinaturas = recorrencias.filter(a => a.ativa).map(a => ({
+    anteriorCentavos:a.alteracaoEm?.startsWith(mes)?a.anteriorCentavos as number:undefined,
     pausada: a.pausada === true, id: a.id as string, cartaoId: a.cartaoId as string, titulo: a.titulo as string,
     proxima: a.proxima as string, valorCentavos: Number(a.valorCentavos), categoriaId: a.categoriaId as string,
     dia: Number(a.inicio.slice(8)), diaDeFechamento: Number(a.diaDeFechamento), diaDeVencimento: Number(a.diaDeVencimento),

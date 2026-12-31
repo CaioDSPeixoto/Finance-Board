@@ -1,5 +1,24 @@
 # Histórico de versões
 
+## v1.9.6 · 2026-12-30 — A Caju avisa quando algo muda
+
+### Novidades
+
+- A lâmpada sinaliza dicas novas ou alteradas. Toque na Caju para reler.
+- Receba mensagens da Caju em datas comemorativas no sino e nos aparelhos com avisos ativados.
+- No Planejar, toque na Caju para conferir riscos antes da próxima entrada, reajustes e parcelas que estão terminando.
+
+### Melhorias
+
+- A importação sugere vencimentos, reconhece mais formatos de parcelas e compara cobranças de vários meses.
+- Confira o impacto no limite e o total das parcelas antes de confirmar. O responsável pela família pode desfazer um lote pelo histórico.
+
+### Correções
+
+- Na virada do mês, a sugestão de gasto reserva contas dos próximos sete dias que vencem antes da próxima entrada.
+- O total de parcelas futuras considera antecipações na fatura.
+- O sino consulta somente as categorias necessárias para os avisos.
+
 ## v1.9.3 · 2026-12-30 — Planeje antes de comprar
 
 ### Novidades

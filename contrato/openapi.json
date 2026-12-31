@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.9.3"
+    "version": "1.9.6"
   },
   "components": {
     "securitySchemes": {
@@ -439,6 +439,9 @@
             "type": "object",
             "nullable": true,
             "properties": {
+              "comemoracoes": {
+                "type": "boolean"
+              },
               "movimentos": {
                 "type": "boolean"
               },
@@ -1243,6 +1246,9 @@
             "items": {
               "type": "object",
               "properties": {
+                "anteriorCentavos": {
+                  "type": "integer"
+                },
                 "pausada": {
                   "type": "boolean"
                 },
@@ -2144,6 +2150,7 @@
               "faturaVencendo",
               "faturaAtrasada",
               "limiteAlto",
+              "comemoracao",
               "tetoMensal",
               "lancamentoAdiado",
               "lancamentoExcluido"
@@ -5263,6 +5270,9 @@
                   "preferencias": {
                     "type": "object",
                     "properties": {
+                      "comemoracoes": {
+                        "type": "boolean"
+                      },
                       "movimentos": {
                         "type": "boolean"
                       },

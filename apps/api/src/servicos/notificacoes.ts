@@ -1,3 +1,4 @@
+import { comemoracao } from "../dominio/comemoracoes.ts";
 import { considerar } from "./acompanhamento.ts";
 import { vigente } from "../repositorios/firestore/acompanhamento.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
@@ -43,23 +44,27 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
   const hoje = obterHojeNoFuso({ fuso: lerDocumento(familia)?.fuso });
   const limiteDoAviso = somarDias({ data: hoje, dias: DIAS_DE_ANTECEDENCIA_DO_AVISO });
   const corte=vigente(lerDocumento(familia)!);
-  const [originais, painel, categorias, tetos] = await Promise.all([
+  const [originais, painel, tetos] = await Promise.all([
     listarLancamentosPorVencimento({ familiaId, inicio: hoje, fim: limiteDoAviso, incluirAtrasados: true, somenteAbertos: true }),
     lerCartoesComFaturas({ familiaId, hoje, indexada: familia.get("indiceFaturas") === 1 }),
-    obterBanco().collection(`familias/${familiaId}/categorias`).get(),
     obterBanco().collection("familias/" + familiaId + "/tetos").get(),
   ]);
   const lancamentos=originais.filter(l=>considerar(corte,l));
   const cartoes=painel.cartoes, faturas=painel.faturas.filter(f=>considerar(corte,f,"f"));
-  const nomesDasCategorias = new Map(categorias.docs.map(categoria => {
-    const { nome } = lerDocumento(categoria);
-    return [categoria.id, ehPacoteLegado(nome) ? "Categoria indisponível" : nome as string] as const;
+  const notificacoesDeAcoes = (await listarNotificacoesDeAcoes({ familiaId })).filter(a=>!corte || a.data>=corte.inicio || corte.manter.includes("l:"+a.lancamentoId));
+  const contas=lancamentos.filter((lancamento) => lancamento.tipo === "despesa" && !lancamento.quitado && lancamento.metaId === null);
+  const faltantes=new Set([
+    ...contas.filter(l=>!l.titulo || ehPacoteLegado(l.titulo)).map(l=>l.categoriaId),
+    ...notificacoesDeAcoes.filter(a=>!a.titulo).map(a=>a.categoriaId)
+  ].filter((id):id is string=>typeof id==="string" && !!id && !id.includes("/")));
+  const refs=[...faltantes].map(id=>obterBanco().collection("familias/"+familiaId+"/categorias").doc(id));
+  const categorias=refs.length ? await obterBanco().getAll(...refs) : [];
+  const nomesDasCategorias=new Map(categorias.map(doc=>{
+    const nome=doc.exists?lerDocumento(doc)?.nome:"";
+    return [doc.id,ehPacoteLegado(nome)?"Categoria indisponível":nome] as const;
   }));
-  const notificacoesDeAcoes = (await listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias })).filter(a=>!corte || a.data>=corte.inicio || corte.manter.includes("l:"+a.lancamentoId));
-
-  const notificacoesDeContas = lancamentos
-    .filter((lancamento) => lancamento.tipo === "despesa" && !lancamento.quitado && lancamento.metaId === null)
-    .map(
+  const acoes=notificacoesDeAcoes.map(({categoriaId,...a})=>({...a,titulo:a.titulo||nomesDasCategorias.get(categoriaId)||"Lançamento"}));
+  const notificacoesDeContas = contas.map(
       (lancamento): NotificacaoDto => ({
         id: `${lancamento.vencimento < hoje ? TIPOS_DE_NOTIFICACAO.contaAtrasada : TIPOS_DE_NOTIFICACAO.contaVencendo}:${lancamento.id}:${lancamento.vencimento}`,
         tipo: lancamento.vencimento < hoje ? TIPOS_DE_NOTIFICACAO.contaAtrasada : TIPOS_DE_NOTIFICACAO.contaVencendo,
@@ -117,6 +122,7 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
       data: hoje, lancamentoId: null, cartaoId: d.cartaoId, mes: null, percentualDoLimite: Math.round(100 * usado / d.valorCentavos) }];
   });
   const prioridade: Record<TipoDeNotificacao, number> = {
+    comemoracao: 2,
     [TIPOS_DE_NOTIFICACAO.contaAtrasada]: 0,
     [TIPOS_DE_NOTIFICACAO.faturaAtrasada]: 0,
     [TIPOS_DE_NOTIFICACAO.tetoMensal]: 1,
@@ -126,21 +132,24 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
     [TIPOS_DE_NOTIFICACAO.lancamentoAdiado]: 3,
     [TIPOS_DE_NOTIFICACAO.lancamentoExcluido]: 3,
   };
-  return [...alertas, ...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...notificacoesDeAcoes].sort(
+  const festa=comemoracao(hoje);
+  const saudacoes:NotificacaoDto[]=festa?[{id:"comemoracao:"+hoje,tipo:"comemoracao",titulo:festa,data:hoje,
+    valorCentavos:0,lancamentoId:null,cartaoId:null,mes:null,percentualDoLimite:null}]:[];
+  return [...saudacoes,...alertas, ...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...acoes].sort(
     (a, b) => prioridade[a.tipo] - prioridade[b.tipo] || a.data.localeCompare(b.data),
   );
 }
 
-async function listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias }: { familiaId: string; nomesDasCategorias: Map<string, string> }): Promise<NotificacaoDto[]> {
+async function listarNotificacoesDeAcoes({ familiaId }: { familiaId: string }) {
   const banco = obterBanco();
   const desde = Timestamp.fromMillis(Date.now() - DIAS_QUE_O_AVISO_DE_ACAO_FICA * MILISSEGUNDOS_POR_DIA);
   const recentes = banco.collection(`familias/${familiaId}/historico`).where("em", ">=", desde);
   const historico = await consultarComIndice("avisos", recentes.where("acao", "in", Object.keys(ACOES_QUE_AVISAM)), recentes);
   const acoes = historico.docs.filter((registro) => registro.get("entidade") === ENTIDADES_DO_HISTORICO.lancamento && Object.hasOwn(ACOES_QUE_AVISAM, registro.get("acao")));
   if (acoes.length === 0) return [];
-  const lancamentos = await banco.getAll(...acoes.map((registro) => banco.doc(`familias/${familiaId}/lancamentos/${lerDocumento(registro).entidadeId}`)));
+  const lancamentos = await banco.getAll(...[...new Set(acoes.map(r=>lerDocumento(r).entidadeId))].map(id=>banco.doc(`familias/${familiaId}/lancamentos/${id}`)));
   const lancamentoPorId = new Map(lancamentos.map((lancamento) => [lancamento.id, lerDocumento(lancamento)]));
-  return acoes.flatMap((registro): NotificacaoDto[] => {
+  return acoes.flatMap((registro): (NotificacaoDto & {categoriaId:string})[] => {
     const dadosDoRegistro = lerDocumento(registro);
     const lancamento: DocumentData | undefined = lancamentoPorId.get(dadosDoRegistro.entidadeId);
     const tipo = ACOES_QUE_AVISAM[dadosDoRegistro.acao];
@@ -149,7 +158,8 @@ async function listarNotificacoesDeAcoes({ familiaId, nomesDasCategorias }: { fa
       {
         id: `${tipo}:${registro.id}`,
         tipo,
-        titulo: lancamento.titulo ?? nomesDasCategorias.get(lancamento.categoriaId) ?? "",
+        categoriaId:lancamento.categoriaId,
+        titulo: ehPacoteLegado(lancamento.titulo)?"":lancamento.titulo??"",
         valorCentavos: lancamento.valorCentavos,
         data: tipo === TIPOS_DE_NOTIFICACAO.lancamentoAdiado ? dadosDoRegistro.depois.vencimento : lancamento.vencimento,
         lancamentoId: lerDocumento(registro).entidadeId,

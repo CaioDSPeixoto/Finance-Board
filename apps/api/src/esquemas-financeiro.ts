@@ -573,7 +573,7 @@ export const esquemaPlano = z.object({
   livreCentavos: z.number().int(), parcelasFuturasCentavos: z.number().int(),
   estimativas: z.array(z.object({ origem: z.string(), referencia: z.string(), titulo: z.string(), tipo: z.string(), vencimento: esquemaData, valorCentavos: z.number().int() })),
   previsoes: z.array(z.object({ fechamento: esquemaMes, assinaturaId: z.string(), cartaoId: z.string(), data: esquemaData, vencimento: esquemaData, valorCentavos: z.number().int() })),
-  assinaturas: z.array(z.object({ pausada: z.boolean(), id: z.string(), cartaoId: z.string(), titulo: z.string(), categoriaId: z.string(), valorCentavos: z.number().int(), proxima: esquemaData })),
+  assinaturas: z.array(z.object({ anteriorCentavos:z.number().int().optional(), pausada: z.boolean(), id: z.string(), cartaoId: z.string(), titulo: z.string(), categoriaId: z.string(), valorCentavos: z.number().int(), proxima: esquemaData })),
   liberacoes: z.array(z.object({ cartaoId: z.string(), fechamento: esquemaMes, vencimento: esquemaData, valorCentavos: z.number().int() })),
   parcelas: z.array(z.object({ aberta: z.boolean().nullable(), fechamento: esquemaMes, cartaoId: z.string(), compraId: z.string(), titulo: z.string().nullable(), vencimento: esquemaData, numero: z.number(), total: z.number(), valorCentavos: z.number() })),
   meses: z.array(z.object({ mes: esquemaMes, recebido:z.number().int(), pago:z.number().int(), comprometidoCentavos: z.number().int(), assinaturas: z.number().int(), entradas: z.number().int(), despesas: z.number().int(), faturas: z.number().int(), metas: z.number().int(), saldo: z.number().int(), variacao: z.number().int(), comprometimento: z.number().nullable() })),
