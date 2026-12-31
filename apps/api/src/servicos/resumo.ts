@@ -26,6 +26,8 @@ export type ResumoDoMesDto = {
 };
 
 export type ResumoDto = {
+  proximaEntradaMes:string|null;
+  avulsosHojeCentavos:number;
   hoje: string;
   saldoReservadoCentavos: number;
   saldoDisponivelCentavos: number;
@@ -99,6 +101,10 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   }
   return {
     hoje,
+    proximaEntradaMes:emAberto.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.startsWith(mesAtual))
+      .map(l=>l.vencimento).sort()[0]??null,
+    avulsosHojeCentavos:lancamentos.reduce((s,l)=>s+(l.tipo==="despesa" && !l.fixoId && l.vencimento===hoje?
+      Math.max(0,l.pagoCentavos-l.noCreditoCentavos):0),0),
     saldoTotalCentavos, saldoReservadoCentavos, saldoDisponivelCentavos,
     contas,
     vencidos: {

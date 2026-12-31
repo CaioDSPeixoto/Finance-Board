@@ -5,7 +5,7 @@ import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
 import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
 import { deslocarMes } from "../utilidades/datas";
 import { PagamentosImportados } from "./PagamentosImportados";
-import { ehPagamento, conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
+import { ehEstorno, ehPagamento, conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -17,6 +17,7 @@ import type { Movimento } from "../utilidades/importarExtrato";
 
 type Linha = Movimento & {chave:string};
 type Props = {
+  informar?:(id:string,valor:number,futuras:number,n:number)=>void;
   cartaoId:string;
   arquivo:string; linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
   ocupado:boolean; bloquear:(valor:boolean)=>void;
@@ -33,7 +34,7 @@ export function ImportarFatura(props:Props) {
   const sugerido=cartao && dataArquivo?mesDoFechamento(dataArquivo.slice(0,7),cartao):"";
   const confere=cartao && sugerido && datasDaFatura(sugerido,cartao).vencimento===dataArquivo;
   const [vencimento, definir] = useState(confere?dataArquivo!.slice(0,7):"");
-  const compras=props.linhas.filter(l=>!ehPagamento(l) && !/^(estorno|crédito|credito|saldo anterior|total da fatura)/i.test(l.titulo));
+  const compras=props.linhas.filter(l=>!ehPagamento(l) && !ehEstorno(l) && !/^(estorno|crédito|credito|saldo anterior|total da fatura)/i.test(l.titulo));
   const [sinal,mudar]=useState(props.ofx?"-":compras.length && compras.every(l=>l.valor>0)?"+":"");
   const mes=cartao && vencimento?mesDoFechamento(vencimento,cartao):"";
   const exemplos=props.linhas.filter(l=>!ehPagamento(l));
@@ -50,7 +51,7 @@ export function ImportarFatura(props:Props) {
         <select className={classes.selecao+" w-full"} value={sinal} onChange={e=>mudar(e.target.value)}>
           <option value="">Escolha o sinal</option><option value="+">Positivas (32,90)</option><option value="-">Negativas (-32,90)</option>
         </select></label>}
-      {!props.ofx && amostra.map(l=><p key={l.chave} className="break-words text-sm">{l.titulo} · {moeda(l.valor)} {sinal?((l.valor<0)===(sinal==="-")?"· compra":"· crédito"):""}</p>)}
+      {!props.ofx && amostra.map(l=><p key={l.chave} className="break-words text-sm">{l.titulo} · {moeda(l.valor)} {sinal?(ehEstorno(l)?"· verificar crédito":(l.valor<0)===(sinal==="-")?"· compra":"· crédito"):""}</p>)}
       <p className={classes.ajudaDoCampo}>Use uma fatura por arquivo. Cada linha selecionada entra uma vez nesse fechamento. Para parcelas identificadas, confira se deseja incluir também os próximos meses.</p>
     </fieldset>
     {cartao && /^\d{4}-(0[1-9]|1[012])$/.test(mes) && sinal &&
@@ -58,7 +59,7 @@ export function ImportarFatura(props:Props) {
   </>;
 }
 
-function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
+function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
   anterior:number;id:string;mes:string;nome:string;negativo:boolean;iniciar:()=>void;
 }) {
   const {familia}=useFamiliaAtual();
@@ -74,13 +75,19 @@ function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,fa
   const ativo = useRef(true);
   useEffect(()=>{ativo.current=true;return ()=>{ativo.current=false}},[]);
   const detalhe = consulta.data;
+  const revisao = detalhe?conciliarFatura(linhas,negativo,detalhe,hoje,feitas):[];
+  const lote = revisao.filter(r=>!r.motivo && selecionadas.includes(r.m.chave));
+  const total = lote.reduce((s,r)=>s+r.valor,0);
+  const projetado=lote.reduce((s,r)=>s+(projetadas.includes(r.m.chave)?(r.parcela?.futuras??0)*r.valor:0),0);
+  const chave=linhas[0]!.chave;
+  useEffect(()=>{
+    informar?.(chave,total,projetado,lote.length);
+    return ()=>informar?.(chave,0,0,0);
+  },[informar,chave,total,projetado,lote.length]);
   if (consulta.error) return <button onClick={()=>void consulta.refetch()}>Falha ao consultar fatura. Tentar novamente</button>;
   if (!detalhe) return <p>Consultando fatura…</p>;
   const {fatura} = detalhe;
   const fechado = fatura.pagoCentavos>0 || fatura.roladoCentavos>0 || fatura.abertoCentavos<0;
-  const revisao = conciliarFatura(linhas,negativo,detalhe,hoje,feitas);
-  const lote = revisao.filter(r=>!r.motivo && selecionadas.includes(r.m.chave));
-  const total = lote.reduce((s,r)=>s+r.valor,0);
   const previsao = new Map<string,number>();
   for (const {m,parcela,valor} of lote) {
     if (!parcela || !projetadas.includes(m.chave)) continue;
@@ -181,7 +188,7 @@ function Conferir({anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,fa
       {excedeu && <p role="alert">Selecione até 100 compras e 180 parcelas por lote.</p>}
       <button className={classes.botaoPrimario} disabled={!liberado} onClick={()=>void salvar()}>{ocupado?"Importando…":"Importar compras"}</button>
     </fieldset>
-    <RecorrenciasImportadas familiaId={familiaId} mes={mes} hoje={hoje} id={id} cartao linhas={linhas.filter(m=>(m.valor<0)===negativo)}/>
+    <RecorrenciasImportadas familiaId={familiaId} mes={mes} hoje={hoje} id={id} cartao linhas={linhas.filter(m=>!ehEstorno(m) && (m.valor<0)===negativo)}/>
     <PagamentosImportados linhas={linhas} negativo={negativo} id={id} mes={mes} hoje={hoje} detalhe={detalhe} ocupado={ocupado} bloquear={bloquear} iniciar={iniciar} saldoOfx={saldoOfx} selecionadas={lote.length}/>
     {erro && <p role="alert">{erro}</p>}
   </section>;

@@ -527,6 +527,8 @@ export const esquemaResumoDoMes = z
 export const esquemaResumo = z
   .object({
     hoje: z.string(),
+    proximaEntradaMes: esquemaData.nullable().optional(),
+    avulsosHojeCentavos: z.number().int().optional(),
     saldoDisponivelCentavos: z.number().int(),
     saldoReservadoCentavos: z.number().int(),
     saldoTotalCentavos: z.number().int(),
@@ -567,6 +569,7 @@ export const esquemaExtrato = z.array(z.object({ id: z.string(), data: z.string(
 export const esquemaLixeira = z.array(z.object({ id: z.string(), titulo: z.string(), vencimento: esquemaData, valorCentavos: z.number().int() })).openapi("Lixeira");
 
 export const esquemaPlano = z.object({
+  sinais: z.array(z.object({nome:z.string(), motivo:z.string(), valor:z.number().int(), categoria:z.string().optional()})).optional(),
   recebimentos: z.array(z.object({ data: esquemaData, valorCentavos: z.number().int() })),
   compromissos: z.array(z.object({ data: esquemaData, valorCentavos: z.number().int() })),
   despesasAnterioresCentavos: z.number().int().nullable(),

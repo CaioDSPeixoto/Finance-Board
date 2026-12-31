@@ -557,7 +557,7 @@ export function useOperar(familiaId: string) {
   });
 }
 export function usePainel<T extends "plano" | "lixeira" | "extrato">(familiaId: string, tipo: T, enabled: boolean, contaId = "", mes = "") {
-  const caminho = tipo === "extrato" ? "contas/" + contaId + "/extrato?mes=" + mes : tipo;
+  const caminho = tipo==="plano" && mes==="24"?"plano?meses=24":tipo === "extrato" ? "contas/" + contaId + "/extrato?mes=" + mes : tipo;
   return useQuery({ queryKey: ["familia", familiaId, tipo, contaId, mes], enabled, staleTime: 60000,
     queryFn: () => chamarApi<components["schemas"][Capitalize<T>]>({ caminho: "/api/familias/" + familiaId + "/" + caminho, metodo: "GET" }) });
 }

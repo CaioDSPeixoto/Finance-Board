@@ -1,12 +1,12 @@
 import { protegerVirada } from "../utilidades/alertasCaju";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
-import { pode, usePainel } from "../api/financeiro";
+import { pode, usePainel, useMetas } from "../api/financeiro";
 import { useState } from "react";
 import { PrimeirosPassos } from "../componentes/PrimeirosPassos";
 import { DicaDaCaju } from "../componentes/Caju";
 import { Link } from "react-router";
 import { useAnalise, useCategorias, useResumo, type Resumo, type Categoria } from "../api/financeiro";
-import { useValoresOcultos, usePreferencias, useSalvarPreferencias } from "../api/usuario";
+import { useUsuarioAtual, useValoresOcultos, usePreferencias, useSalvarPreferencias } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
@@ -32,7 +32,25 @@ export function Inicio() {
     onClick={()=>(lancar || mes!==atual) ? abrirRapido(undefined,mes===atual?undefined:mes) : abrirLancamento()}>
     <Icone nome="mais"/> {mes===atual && lancar?"Lançar rápido":"Novo lançamento"}
   </button>;
-  const virada=resumo.data?protegerVirada(resumo.data):0;
+  const plano=usePainel(familia.id,"plano",mes===atual && !!resumo.data && !resumo.data.proximaEntradaMes && !ocultos);
+  const uid=useUsuarioAtual().data?.uid;
+  const chave="sem-opcionais:"+uid+":"+familia.id;
+  const [preferencia,definir]=useState<{chave:string;sem:boolean}>();
+  const sem=preferencia?.chave===chave?preferencia.sem:(()=>{
+    try{return localStorage.getItem(chave)==="1"}catch{return false}
+  })();
+  function alterar(sem:boolean){
+    definir({chave,sem});
+    try{localStorage.setItem(chave,sem?"1":"0")}catch{/* somente nesta sessão */}
+  }
+  const metas=useMetas({familiaId:familia.id,enabled:mes===atual && !!resumo.data && !sem && !ocultos});
+  const extras=sem?0:(metas.data??[]).reduce((s,m)=>s+(!m.prazoMes && m.situacao==="ativa" && m.plano?.mes===mes?
+    Math.min(m.faltaCentavos,Math.max(0,m.plano.sugestaoCentavos-m.plano.guardadoNoMesCentavos)):0),0);
+  const r=resumo.data;
+  const entrada=r?.proximaEntradaMes??plano.data?.recebimentos.map(e=>e.data).filter(d=>r && d>=r.hoje).sort()[0];
+  const virada=r?.proximaEntradaMes?0:entrada?plano.data!.compromissos.reduce((s,c)=>s+(c.data.slice(0,7)>atual && c.data<=entrada?c.valorCentavos:0),0):r?protegerVirada(r):0;
+  const calculando=!ocultos && ((!r?.proximaEntradaMes && plano.isPending) || (!sem && metas.isPending));
+  const livre=(r?.mes.livreCentavos??0)-virada-extras;
   const categorias = useCategorias({ familiaId: familia.id });
 
   return (
@@ -62,19 +80,19 @@ export function Inicio() {
           <section className={classes.cartaoDestaque+" grid gap-4 [overflow-wrap:anywhere]"}>
             <Link data-guia="saldo" to="/contas" className="grid gap-1">
               <span className="flex items-center justify-between gap-2 text-sm font-bold">
-                Quanto posso gastar até o fim do mês?
+                Quanto posso gastar?
                 <span className="flex items-center text-destaque-claro">{textos.inicio.verContas}<Icone nome="seguir" tamanho={16}/></span>
               </span>
-              <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(resumo.data.mes.livreCentavos<0?classes.valorDeFalta:"")}>
-                <ValorProtegido>{formatarCentavos(Math.max(0,resumo.data.mes.livreCentavos-virada))}</ValorProtegido>
+              <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(livre<0?classes.valorDeFalta:"")}>
+                <ValorProtegido>{calculando?"Calculando…":formatarCentavos(Math.max(0,livre))}</ValorProtegido>
               </strong>
             </Link>
-            <Ritmo resumo={resumo.data} familiaId={familia.id}/>
+            {!calculando && <Ritmo resumo={resumo.data} familiaId={familia.id} livre={livre} entrada={entrada} extras={extras} sem={sem} mudar={alterar}/>}
+            {!ocultos && (plano.error || (!sem && metas.error)) && <p role="alert">Estimativa parcial. Confira o plano e as metas.</p>}
             <div className={classes.textoPequenoSuave}>
-              {resumo.data.mes.livreCentavos<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-resumo.data.mes.livreCentavos)}</ValorProtegido> para cobrir os compromissos.</p>}
-              {virada>0 && <p className="mb-2"><ValorProtegido>Livre neste mês · {formatarCentavos(resumo.data.mes.livreCentavos)}. A sugestão também desconta {formatarCentavos(virada)} de contas do mês seguinte nos próximos 7 dias, antes de novas entradas.</ValorProtegido></p>}
+              {!calculando && livre<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-livre)}</ValorProtegido> para cobrir o plano selecionado.</p>}
               Saldo em contas · <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
-              <p>Já descontamos compromissos e metas. Entradas futuras e crédito ficam de fora.</p>
+              <p>Descontamos as contas do mês e as metas incluídas. Entradas futuras e crédito ficam de fora.</p>
             </div>
             <div className="grid grid-cols-2 gap-3 border-t border-borda pt-3 text-sm">
               <Link to="/metas"><span className={"block "+classes.textoPequenoSuave}>Reservado em metas</span>
@@ -167,19 +185,29 @@ function GastosDoMes({familiaId,mes,categorias}:{familiaId:string;mes:string;cat
   </section>;
 }
 
-function Ritmo({resumo,familiaId}:{resumo:Resumo;familiaId:string}){
+function Ritmo({resumo,familiaId,livre,entrada,extras,sem,mudar}:{resumo:Resumo;familiaId:string;livre:number;entrada?:string;extras:number;sem:boolean;mudar:(v:boolean)=>void}){
   const [abrir,alternar]=useState(false);
   const plano=usePainel(familiaId,"plano",abrir);
-  const dias=(Date.parse(deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01")-Date.parse(resumo.hoje))/86400000;
-  const diario=Math.floor(Math.max(0,resumo.mes.livreCentavos-protegerVirada(resumo))/dias);
+  const fim=entrada??deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01";
+  const dias=Math.max(1,(Date.parse(fim)-Date.parse(resumo.hoje))/86400000);
+  const diario=Math.floor(Math.max(0,livre)/dias);
+  const semana=Math.min(7,dias);
+  const ocultos=useValoresOcultos();
+  const hoje=resumo.avulsosHojeCentavos??0;
+  if(ocultos) return null;
   const anterior=plano.data?.despesasAnterioresCentavos;
   const delta=resumo.mes.saidasCentavos-(anterior??0);
   return <div className="grid gap-2 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong><ValorProtegido>{formatarCentavos(diario)}</ValorProtegido> por dia · {dias===1?"só hoje":dias+" dias"}</strong>
-      <button className={classes.linkDeAcao} aria-expanded={abrir} onClick={()=>alternar(!abrir)}>{abrir?"Fechar comparação":"Comparar meses"}</button>
+      <button className={classes.linkDeAcao} aria-expanded={abrir} onClick={()=>alternar(!abrir)}>{abrir?"Fechar detalhes":"Ver cálculo"}</button>
     </div>
-    {abrir && <div className={classes.cartaoCompacto} role="status">
+    <p>{semana>1 && formatarCentavos(Math.floor(Math.max(0,livre)*semana/dias))+" em "+semana+" dias · "}{entrada?"Próxima entrada em "+formatarDataCurta({data:entrada}):"Até o fim do mês"}</p>
+    {hoje>Math.max(0,livre+hoje)/dias && <p>Os gastos avulsos pagos com vencimento hoje passaram do ritmo diário.</p>}
+    {abrir && <div className={classes.cartaoCompacto+" grid gap-2"} role="status">
+      <p>Saldo {formatarCentavos(resumo.saldoDisponivelCentavos)} menos {formatarCentavos(resumo.saldoDisponivelCentavos-livre-extras)} em contas, faturas e metas com prazo. Protegemos o mês inteiro e vencimentos posteriores até a próxima entrada prevista.</p>
+      <label><input type="checkbox" checked={!sem} onChange={e=>mudar(!e.target.checked)}/> Incluir metas opcionais · {formatarCentavos(extras)}</label>
+      <p>Dividimos o restante por {dias} {dias===1?"dia":"dias"}, sem antecipar receitas.</p>
       {plano.error?<button onClick={()=>void plano.refetch()}>Tentar novamente</button>:!plano.data?"Calculando…":anterior==null?"Sem histórico do mês anterior.":<>
         <p>Despesas por vencimento</p>
         <ValorProtegido>{formatarCentavos(anterior)} no mês anterior · {formatarCentavos(resumo.mes.saidasCentavos)} neste mês</ValorProtegido>

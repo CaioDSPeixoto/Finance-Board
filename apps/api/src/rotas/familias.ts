@@ -360,9 +360,9 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
   }), async c => c.json(await analisar(c.req.valid("param").familiaId, c.get("usuario").uid, c.req.valid("query")), 200))
   .openapi(createRoute({
     method: "get", path: "/api/familias/{familiaId}/plano", security: seguranca,
-    request: { params: esquemaParametrosDaFamilia },
-    responses: { 200: { description: "Projeção de doze meses", content: { "application/json": { schema: esquemaPlano } } }, ...respostasPadrao },
-  }), async c => c.json(await planejar(c.req.valid("param").familiaId, c.get("usuario").uid), 200))
+    request: { params: esquemaParametrosDaFamilia, query:z.object({meses:z.enum(["12","24"]).optional()}) },
+    responses: { 200: { description: "Projeção de 12 ou 24 meses", content: { "application/json": { schema: esquemaPlano } } }, ...respostasPadrao },
+  }), async c => c.json(await planejar(c.req.valid("param").familiaId, c.get("usuario").uid,c.req.valid("query").meses==="24"?24:12), 200))
   .openapi(createRoute({
     method: "post", path: "/api/familias/{familiaId}/transferencias", security: seguranca,
     request: { params: esquemaParametrosDaFamilia, headers: esquemaCabecalhoDeIdempotencia.required(),

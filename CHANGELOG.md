@@ -1,5 +1,21 @@
 # Histórico de versões
 
+## v1.10.3 · 2026-12-31 — Seu ritmo de gastos e os próximos 24 meses
+
+### Novidades
+
+- Veja quanto pode gastar por dia e por semana até a próxima entrada.
+- Em Planejar, confira padrões de gastos e compare cenários de renda, compras e antecipação de parcelas.
+
+### Melhorias
+
+- Projete até 24 meses quando precisar.
+- Confira a seleção de várias faturas, possíveis reembolsos e parcelas em sequência.
+
+### Correções
+
+- Reembolsos identificados pelo título ficam fora das compras.
+
 ## v1.9.9 · 2026-12-31 — Planeje seus objetivos no seu ritmo
 
 ### Novidades

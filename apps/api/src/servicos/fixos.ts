@@ -366,14 +366,14 @@ function separarMudancas({ dados, alteracoes }: { dados: DocumentData; alteracoe
   return Object.fromEntries(Object.entries(alteracoes).filter(([campo, valor]) => valor !== undefined && valor !== (dados[campo] ?? null)));
 }
 
-export function calcularMesesQueFaltam({ fixo, mesAtual }: { fixo: DocumentData; mesAtual: string }): string[] {
+export function calcularMesesQueFaltam({ fixo, mesAtual,horizonte }: { fixo: DocumentData; mesAtual: string; horizonte?:number }): string[] {
   const aPartirDe = fixo.geradoAte ? somarMeses({ mes: fixo.geradoAte, meses: 1 }) : fixo.primeiroMes;
-  return calcularMesesDaJanela({ fixo, mesAtual, aPartirDe });
+  return calcularMesesDaJanela({ fixo, mesAtual, aPartirDe,horizonte });
 }
 
-function calcularMesesDaJanela({ fixo, mesAtual, aPartirDe }: { fixo: DocumentData; mesAtual: string; aPartirDe: string }): string[] {
+function calcularMesesDaJanela({ fixo, mesAtual, aPartirDe,horizonte=MESES_GERADOS_A_FRENTE }: { horizonte?:number; fixo: DocumentData; mesAtual: string; aPartirDe: string }): string[] {
   if (fixo.pausado === true) return [];
-  const ultimoDaJanela = somarMeses({ mes: mesAtual, meses: MESES_GERADOS_A_FRENTE - 1 });
+  const ultimoDaJanela = somarMeses({ mes: mesAtual, meses: horizonte - 1 });
   const primeiro = [aPartirDe, fixo.primeiroMes, mesAtual].sort().at(-1) as string;
   const ultimo = fixo.ultimoMes && fixo.ultimoMes < ultimoDaJanela ? fixo.ultimoMes : ultimoDaJanela;
   if (primeiro > ultimo) return [];

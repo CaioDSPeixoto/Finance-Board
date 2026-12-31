@@ -1,3 +1,5 @@
+import { useCallback } from "react";
+import { ehEstorno } from "../utilidades/conciliarFatura";
 import { formatarCentavos as moedaLote } from "../utilidades/dinheiro";
 import { estabelecimento } from "../utilidades/sugestoesImportacao";
 import { DivergenciasImportacao } from "../componentes/DivergenciasImportacao";
@@ -52,8 +54,16 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
   const [feitos,registrar] = useState<string[]>([]);
   const meses = [...new Set(linhas.map(l=>l.data.slice(0,7)))].sort();
   const banco = contas.data?.find(c=>c.id===conta);
+  const [parciais,atualizar]=useState<Record<string,{valor:number;futuras:number;n:number}>>({});
+  const informar=useCallback((id:string,valor:number,futuras:number,n:number)=>{
+    atualizar(antes=>({...antes,[id]:{valor,futuras,n}}));
+  },[]);
   const [abertos,abrirPainel]=useState<string[]>([]);
   const [lote,setLote]=useState<Awaited<ReturnType<typeof ler>>[]>([]);
+  const previa=lote.reduce((s,a)=>{
+    const v=parciais[a.linhas[0]!.chave];
+    return v?{n:s.n+v.n,valor:s.valor+v.valor,futuras:s.futuras+v.futuras}:s;
+  },{n:0,valor:0,futuras:0});
   async function ler(f:File) {
       if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
       const bytes = await f.arrayBuffer();
@@ -77,6 +87,8 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     bloquear(true);
     carregar([]);
     setLote([]);
+    atualizar({});
+    abrirPainel([]);
     abrirPainel([]);
     avisar("");
     registrar([]);
@@ -133,12 +145,17 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     </fieldset>
     {erro && <p role="alert">{erro}</p>}
     {!!lote.length && <AvisosDoLote arquivos={lote}/>}
+    {!!lote.length && <section aria-live="polite" className={classes.cartaoCompacto}>
+      <strong>Seleção pendente · {previa.n} {previa.n===1?"compra":"compras"} · {formatarCentavos(previa.valor)}</strong>
+      <p>Parcelas futuras selecionadas · {formatarCentavos(previa.futuras)}</p>
+      <p className={classes.ajudaDoCampo}>Confira uma fatura por vez, da mais antiga à mais recente. Evite projetar parcelas já selecionadas em outro arquivo.</p>
+    </section>}
     {lote.map(a=><details onToggle={e=>{
       const id=a.linhas[0]!.chave;
       if(e.currentTarget.open && !abertos.includes(id)) abrirPainel(lista=>[...lista,id]);
     }} key={a.linhas[0]!.chave} className="grid gap-2 min-w-0">
       <summary className={classes.cartao+" cursor-pointer break-all"}>{a.arquivo} · {a.linhas.length} {a.linhas.length===1?"movimento":"movimentos"}</summary>
-      {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
+      {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura informar={informar} {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     </details>)}
     {cartao && linhas.length>0 && <ImportarFatura cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}
@@ -260,7 +277,9 @@ function AvisosDoLote({arquivos}:{arquivos:{linhas:Linha[]}[]}) {
   const historico=new Map<string,Map<string,number[]>>();
   const avisos=new Set<string>();
   const parcelas=new Set<string>();
+  const sequencias=new Map<string,Set<number>>();
   arquivos.forEach(({linhas},i)=>linhas.forEach(m=>{
+    if(ehEstorno(m)){avisos.add("Possível crédito · "+m.titulo+" · "+moedaLote(Math.abs(m.valor)));return}
     if(ehPagamento(m) || /^(estorno|cr[eé]dito|saldo anterior|total da fatura)/i.test(m.titulo)) return;
     const nome=estabelecimento(m.titulo);
     if(!nome) return;
@@ -269,6 +288,10 @@ function AvisosDoLote({arquivos}:{arquivos:{linhas:Linha[]}[]}) {
     if(dias.has(dia) && dias.get(dia)!==i) avisos.add("Possível duplicata entre arquivos · "+m.titulo);
     dias.set(dia,i);
     if(parcela) {
+      const serie=nome+" · "+parcela.total+" parcelas de "+moedaLote(Math.abs(m.valor));
+      const numeros=sequencias.get(serie)??new Set<number>();
+      numeros.add(parcela.numero);
+      sequencias.set(serie,numeros);
       parcelas.add(parcela.base+" · "+parcela.numero+" de "+parcela.total);
       return;
     }
@@ -280,6 +303,8 @@ function AvisosDoLote({arquivos}:{arquivos:{linhas:Linha[]}[]}) {
     meses.set(mes,lista);
     historico.set(chave,meses);
   }));
+  for(const [serie,numeros] of sequencias) if(numeros.size>1)
+    avisos.add(serie+" · identificadas "+[...numeros].sort((a,b)=>a-b).join(", "));
   for(const [chave,meses] of historico){
     const nome=chave.split("|")[0]!;
     for(const [mes,valores] of meses){

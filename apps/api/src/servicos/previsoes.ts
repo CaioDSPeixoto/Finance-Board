@@ -7,7 +7,7 @@ export async function lerAssinaturas(familiaId: string) {
   return consultas.assinaturas(familiaId);
 }
 
-export function projetarAssinaturas(mes: string, recorrencias: Registro[], inicio="") {
+export function projetarAssinaturas(mes: string, recorrencias: Registro[], inicio="",horizonte=12) {
   const periodo = (meses: number) => somarMeses({ mes, meses });
   const assinaturas = recorrencias.filter(a => a.ativa).map(a => ({
     anteriorCentavos:a.alteracaoEm?.startsWith(mes)?a.anteriorCentavos as number:undefined,
@@ -19,12 +19,12 @@ export function projetarAssinaturas(mes: string, recorrencias: Registro[], inici
     if (a.pausada) return [];
     const primeiro = a.proxima.slice(0,7);
     const datas = [];
-    for (let i = -2; i < 12; i++) {
+    for (let i = -2; i < horizonte; i++) {
       const competencia = periodo(i);
       if (competencia < primeiro) continue;
       const data = montarDataNoMes({ mes: competencia, dia: a.dia });
       const { vencimento, mes: fechamento } = calcularCicloDaCompra({ ...a, data });
-      if (vencimento>=inicio && vencimento.slice(0,7) >= mes && vencimento.slice(0,7) <= periodo(11))
+      if (vencimento>=inicio && vencimento.slice(0,7) >= mes && vencimento.slice(0,7) <= periodo(horizonte-1))
         datas.push({ fechamento, assinaturaId: a.id, cartaoId: a.cartaoId, data, vencimento, valorCentavos: a.valorCentavos });
     }
     return datas;

@@ -41,9 +41,9 @@ function normalizar(s:string) {
 
 function csv(texto:string) {
   const linhas = texto.split(/\r?\n/).filter(l=>l.trim());
-  const datas=["data","date","data lancamento","data de lancamento","release date","data da compra"];
-  const titulos=["descricao","historico","description","title","lancamento","movimentacao","detalhes"];
-  const valores=["valor","amount","valor (r$)","valor em r$","valor r$","transaction amount","valor da transacao"];
+  const datas=["data","date","data lancamento","data de lancamento","release date","data da compra","data compra","data da transacao","data transacao","data do lancamento","transaction date","purchase date","posted date"];
+  const titulos=["descricao","historico","description","title","lancamento","movimentacao","detalhes","estabelecimento","nome do estabelecimento","descricao da compra","descricao do lancamento","merchant","merchant name","memo"];
+  const valores=["valor","amount","valor (r$)","valor em r$","valor r$","transaction amount","valor da transacao","valor da compra","valor em reais","valor brl","valor (brl)","valor em real","amount (brl)"];
   for (const [i,linha] of linhas.slice(0,15).entries()) {
     for (const sep of [";",",","\t"]) {
       if (!linha.includes(sep)) continue;

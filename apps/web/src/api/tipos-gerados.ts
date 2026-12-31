@@ -1653,7 +1653,9 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    meses?: "12" | "24";
+                };
                 header?: never;
                 path: {
                     familiaId: string;
@@ -1662,7 +1664,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Projeção de doze meses */
+                /** @description Projeção de 12 ou 24 meses */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -7740,6 +7742,12 @@ export interface components {
             };
         };
         Plano: {
+            sinais?: {
+                nome: string;
+                motivo: string;
+                valor: number;
+                categoria?: string;
+            }[];
             recebimentos: {
                 /** @example 2026-12-31 */
                 data: string;
@@ -7867,6 +7875,9 @@ export interface components {
         };
         Resumo: {
             hoje: string;
+            /** @example 2026-12-31 */
+            proximaEntradaMes?: string | null;
+            avulsosHojeCentavos?: number;
             saldoDisponivelCentavos: number;
             saldoReservadoCentavos: number;
             saldoTotalCentavos: number;

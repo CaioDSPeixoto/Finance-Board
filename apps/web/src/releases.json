@@ -1,5 +1,25 @@
 [
   {
+    "versao": "1.10.3",
+    "data": "2026-12-31",
+    "titulo": "Seu ritmo de gastos e os próximos 24 meses",
+    "novidades": [
+      "Veja quanto pode gastar por dia e por semana até a próxima entrada.",
+      "Em Planejar, confira padrões de gastos e compare cenários de renda, compras e antecipação de parcelas."
+    ],
+    "melhorias": [
+      "Projete até 24 meses quando precisar.",
+      "Confira a seleção de várias faturas, possíveis reembolsos e parcelas em sequência."
+    ],
+    "correcoes": [
+      "Reembolsos identificados pelo título ficam fora das compras."
+    ],
+    "acao": {
+      "texto": "Abrir planejamento",
+      "rota": "/planejamento"
+    }
+  },
+  {
     "versao": "1.9.9",
     "data": "2026-12-31",
     "titulo": "Planeje seus objetivos no seu ritmo",

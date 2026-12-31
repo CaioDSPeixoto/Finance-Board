@@ -5,6 +5,10 @@ function normalizar(t:string) {
   return t.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
 
+export function ehEstorno(m:Movimento) {
+  return /^(estorno|reembolso|devolucao|refund|chargeback|credito de estorno)\b/.test(normalizar(m.titulo));
+}
+
 export function ehPagamento(m:Movimento) {
   return /^(pagamento|pagto|pgto)\b/.test(normalizar(m.titulo));
 }
@@ -44,12 +48,12 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
         normalizar(anterior?.base??i.titulo??"")===normalizar(parcela.base);
     });
     const existe = (m.referencia && itens.some(i=>i.referenciaOfx===m.referencia)) || candidatos.some(i=>normalizar(i.titulo??"")===titulo && (i.competencia===m.data || !!parcela));
-    const ignorar = (m.valor<0)!==negativo || /^(pagamento|pagto|pgto|estorno|credito|saldo anterior|total da fatura)\b/.test(titulo);
+    const ignorar = ehEstorno(m) || (m.valor<0)!==negativo || /^(pagamento|pagto|pgto|estorno|credito|saldo anterior|total da fatura)\b/.test(titulo);
     if (!ignorar) {
       vistos.add(chave);
       if (m.referencia) vistos.add("ofx:"+m.referencia);
     }
-    const motivo = feitas.includes(m.chave)?"Importada":ignorar?"Crédito, pagamento ou resumo":
+    const motivo = feitas.includes(m.chave)?"Importada":ehEstorno(m)?"Estorno ou reembolso · confira o crédito":ignorar?"Crédito, pagamento ou resumo":
       m.data>hoje || m.data>fatura.fechamento?"Data posterior a hoje ou ao fechamento":
       !parcela && /\bparcela\s+\d+\s*\//i.test(m.titulo)?"Numeração de parcela inválida":
       prevista && prevista.valorCentavos!==valor?"Parcela prevista com valor diferente. Confira no cartão":

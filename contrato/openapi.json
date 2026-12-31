@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.9.9"
+    "version": "1.10.3"
   },
   "components": {
     "securitySchemes": {
@@ -1121,6 +1121,31 @@
       "Plano": {
         "type": "object",
         "properties": {
+          "sinais": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "nome": {
+                  "type": "string"
+                },
+                "motivo": {
+                  "type": "string"
+                },
+                "valor": {
+                  "type": "integer"
+                },
+                "categoria": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "nome",
+                "motivo",
+                "valor"
+              ]
+            }
+          },
           "recebimentos": {
             "type": "array",
             "items": {
@@ -1634,6 +1659,14 @@
         "properties": {
           "hoje": {
             "type": "string"
+          },
+          "proximaEntradaMes": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-31"
+          },
+          "avulsosHojeCentavos": {
+            "type": "integer"
           },
           "saldoDisponivelCentavos": {
             "type": "integer"
@@ -6176,11 +6209,23 @@
             "required": true,
             "name": "familiaId",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "12",
+                "24"
+              ]
+            },
+            "required": false,
+            "name": "meses",
+            "in": "query"
           }
         ],
         "responses": {
           "200": {
-            "description": "Projeção de doze meses",
+            "description": "Projeção de 12 ou 24 meses",
             "content": {
               "application/json": {
                 "schema": {

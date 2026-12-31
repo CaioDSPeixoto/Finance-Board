@@ -1,3 +1,4 @@
+import { detectarPadroes } from "./padroes.ts";
 import { ehReserva } from "./metas.ts";
 import { considerar } from "./acompanhamento.ts";
 import { consultas } from "../repositorios/index.ts";
@@ -13,25 +14,25 @@ import { listarContasDaFamilia } from "./contas.ts";
 import { listarLancamentosPorVencimento } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
-export async function planejar(familiaId: string, uid: string) {
+export async function planejar(familiaId: string, uid: string, horizonte=12) {
   await exigirPapel({ familiaId, uid, papeisPermitidos: PAPEIS_QUE_LEEM });
   const { indexada, fuso, corte } = await consultas.familia(familiaId);
   const hoje = obterHojeNoFuso({ fuso });
   const mes = hoje.slice(0,7);
   const periodo = (meses: number) => somarMeses({ mes, meses });
   const inicio = periodo(-3) + "-01";
-  const fim = obterIntervaloDoMes({ mes: periodo(11) }).fim;
+  const fim = obterIntervaloDoMes({ mes: periodo(horizonte-1) }).fim;
   const [contas, originais, cobrancas, limites, parcelas, recorrencias] = await Promise.all([
     listarContasDaFamilia({ familiaId }),
     listarLancamentosPorVencimento({ familiaId, inicio, fim, incluirAtrasados: true }),
     listarFaturasPorVencimento({ familiaId, hoje, comPendencias: indexada, inicio: indexada ? inicio : "0001-01-01", fim }),
     consultas.limites(familiaId),
-    consultas.parcelas(familiaId, mes),
+    consultas.parcelas(familiaId, periodo(-3)),
     lerAssinaturas(familiaId),
   ]);
   const itens=originais.filter(l=>considerar(corte,l));
   const faturas=cobrancas.filter(f=>considerar(corte,f,"f"));
-  return montarPlano({ corte:corte?.inicio, hoje, contas, itens, faturas, limites,
+  return montarPlano({ horizonte, corte:corte?.inicio, hoje, contas, itens, faturas, limites,
     compras: parcelas, recorrencias,
     ...await carregarRecorrencias(familiaId, mes, itens) });
 }
@@ -41,6 +42,7 @@ export async function carregarRecorrencias(familiaId: string, mes: string, itens
 }
 
 type DadosDoPlano = {
+  horizonte?:number;
   corte?:string;
   hoje: string;
   contas: Registro[];
@@ -55,14 +57,14 @@ type DadosDoPlano = {
 };
 
 // As previsões virtuais nunca gravam na conta nem alteram o limite.
-export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas, limites, compras, recorrencias,
+export function montarPlano({ horizonte=12,corte="",hoje, contas, itens: existentes, faturas, limites, compras, recorrencias,
   fixos, objetivos, excluidos }: DadosDoPlano) {
   const mes=hoje.slice(0,7);
   const itens = existentes.filter(l => !l.metaId || l.vencimento >= mes);
   const estimativas: { origem: string; referencia: string; titulo: string; tipo: string; vencimento: string; valorCentavos: number }[] = [];
   for (const fixo of fixos) {
     if (fixo.excluidoEm) continue;
-    for (const m of calcularMesesQueFaltam({ fixo, mesAtual: mes })) {
+    for (const m of calcularMesesQueFaltam({ fixo, mesAtual: mes,horizonte })) {
       const id = "fixo_" + fixo.id + "_" + m;
       if (excluidos.has(id) || itens.some(l => l.id === id)) continue;
       const vencimento = montarDataNoMes({ mes: m, dia: fixo.diaDoVencimento });
@@ -74,7 +76,7 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
     }
   }
   const periodo = (meses: number) => somarMeses({ mes, meses });
-  const { assinaturas, previsoes, previsto } = projetarAssinaturas(mes, recorrencias,corte);
+  const { assinaturas, previsoes, previsto } = projetarAssinaturas(mes, recorrencias,corte,horizonte);
   let saldo = contas.reduce((s,c) => s + (c.tipo === "reserva" ? 0 : c.saldoCentavos), 0);
   let livreCentavos = saldo;
   const custos = (m: string) => itens.reduce((s,l) => s + (l.tipo === "despesa" && !l.metaId && l.vencimento>=corte && l.vencimento.startsWith(m) ? l.valorCentavos - l.noCreditoCentavos : 0),0);
@@ -99,9 +101,9 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
   for (const l of itens) if (l.tipo !== "entrada") comprometer(l.vencimento,l.abertoCentavos);
   for (const f of faturas) comprometer(f.vencimento,f.abertoCentavos);
   for (const a of previsoes) comprometer(a.vencimento,a.valorCentavos);
-  const recebimentos=itens.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.slice(0,7)<=periodo(11))
+  const recebimentos=itens.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.slice(0,7)<=periodo(horizonte-1))
     .map(l=>({data:String(l.vencimento),valorCentavos:Number(l.abertoCentavos)}));
-  const meses = Array.from({ length: 12 }, (_,i) => {
+  const meses = Array.from({ length: horizonte }, (_,i) => {
     const m = periodo(i);
     const inclui = (data: string) => data.startsWith(m) || (i === 0 && data < m);
     let entradas = 0, receber = 0, pagar = 0, metas = 0;
@@ -165,7 +167,7 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
       + previsoes.reduce((s,p)=>s+(p.vencimento.startsWith(m) && (!d.cartaoId || d.cartaoId===p.cartaoId)?p.valorCentavos:0),0));
     return { usoPorMes, nome: faturas.find(f => f.cartaoId === d.cartaoId)?.cartaoNome ?? "", cartaoId: d.cartaoId as string | null, valorCentavos: Number(d.valorCentavos), alerta: Number(d.alerta), usado };
   });
-  const liberacoes = faturas.filter(f => f.abertoCentavos > 0 && f.vencimento.slice(0,7) <= periodo(11))
+  const liberacoes = faturas.filter(f => f.abertoCentavos > 0 && f.vencimento.slice(0,7) <= periodo(horizonte-1))
     .map(f => ({ cartaoId: String(f.cartaoId), fechamento: String(f.mes), vencimento: String(f.vencimento), valorCentavos: Number(f.abertoCentavos) }))
     .sort((a,b) => a.vencimento.localeCompare(b.vencimento));
   const porId = new Map(faturas.map(f => [f.id, f]));
@@ -194,5 +196,6 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
   const anterior = periodo(-1);
   const despesasAnterioresCentavos = itens.some(l=>!l.metaId && l.vencimento.startsWith(anterior)) ||
     faturas.some(f=>f.vencimento.startsWith(anterior)) ? custos(anterior) + totalFaturas(anterior) : null;
-  return { recebimentos, compromissos, despesasAnterioresCentavos, liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
+  const sinais=detectarPadroes([...existentes,...compras].filter(p=>p.vencimento>=corte && p.vencimento>=periodo(-3)),mes,anterior);
+  return { sinais, recebimentos, compromissos, despesasAnterioresCentavos, liberacoes, estimativas, meses, aumentos, tetos, livreCentavos, parcelasFuturasCentavos, assinaturas, parcelas, previsoes };
 }

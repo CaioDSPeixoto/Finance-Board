@@ -5,7 +5,7 @@ import { DicaDaCaju } from "./Caju";
 import { Icone } from "./Icone";
 import { useValoresOcultos } from "../api/usuario";
 import { useState, type CSSProperties } from "react";
-import { usePainel } from "../api/financeiro";
+import { useCategorias, usePainel } from "../api/financeiro";
 import { useFamiliaAtual } from "../contexto/familia";
 import { classes } from "../tema/classes";
 import { useTextos } from "../textos";
@@ -28,10 +28,12 @@ function Projecao() {
   const { familia } = useFamiliaAtual();
   const textos = useTextos();
   const t = textos.gestao;
-  const plano = usePainel(familia.id,"plano",true);
+  const categorias=useCategorias({familiaId:familia.id});
+  const [longo,expandir]=useState(false);
+  const plano = usePainel(familia.id,"plano",true,"",longo?"24":"");
   const [selecionado, selecionar] = useState<string | null>(null);
   const ocultos = useValoresOcultos();
-  if (plano.error) return <p role="alert">{plano.error.message}</p>;
+  if (plano.error) return <div role="alert">{plano.error.message}<button className={classes.botaoSecundario} onClick={()=>longo?expandir(false):void plano.refetch()}>{longo?"Voltar a 12 meses":"Tentar novamente"}</button></div>;
   if (!plano.data) return <CarregamentoCaju modo="plano" />;
   const { meses, aumentos, livreCentavos, parcelasFuturasCentavos } = plano.data;
   const assinaturas = new Map(plano.data.assinaturas?.map(a => [a.id, a.titulo]));
@@ -68,7 +70,15 @@ function Projecao() {
       }}>
       <Icone nome="alerta" tamanho={18} />{t.risco} · {formatarNomeDoMes({ mes: risco.mes })} · {dinheiro(risco.saldo)}
     </button>}
-    {!ocultos && <CenariosDoPlano meses={meses}/>}
+    {!ocultos && <details className={classes.cartao}>
+      <summary className="cursor-pointer font-semibold">Padrões de gastos · {plano.data.sinais?.length??0} pistas</summary>
+      <p className="my-2 text-sm">Assinaturas ativas em 12 meses · {dinheiro(plano.data.assinaturas.reduce((s,a)=>s+(a.pausada?0:a.valorCentavos*12),0))}</p>
+      <p className={classes.ajudaDoCampo}>Comparação com até três meses anteriores. Confira antes de alterar um lançamento.</p>
+      {plano.data.sinais?.map((s,i)=><p key={i} className="border-t border-borda py-2 text-sm break-words">{s.nome} · {s.motivo} {s.categoria?categorias.data?.find(c=>c.id===s.categoria)?.nome:dinheiro(s.valor)}</p>)}
+      {plano.data.assinaturas.filter(a=>!a.pausada && a.anteriorCentavos && a.anteriorCentavos<a.valorCentavos).map(a=><p key={a.id}>{a.titulo} aumentou {dinheiro(a.valorCentavos-a.anteriorCentavos!)}</p>)}
+    </details>}
+    {!ocultos && <CenariosDoPlano meses={meses} parcelas={plano.data.parcelas}/>}
+    <button className={classes.linkDeAcao} onClick={()=>{selecionar(null);expandir(!longo)}}>{longo?"Voltar a 12 meses":"Projetar 24 meses"}</button>
     <section className="calendario-plano min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 font-bold"><Icone nome="calendario" tamanho={20} />{t.saldo}</h2>
@@ -81,6 +91,7 @@ function Projecao() {
         {meses.map((item, i) => {
           const ativo = selecionado === item.mes;
           const nome = formatarNomeDoMes({ mes: item.mes });
+          const terminam=plano.data!.parcelas.filter(p=>p.numero===p.total && p.vencimento.startsWith(item.mes)).reduce((s,p)=>s+p.valorCentavos,0);
           const negativo = !ocultos && item.saldo < 0;
           return <button key={item.mes} type="button" id={"plano-" + item.mes}
             style={{ order: i * 2 }} aria-expanded={ativo} aria-controls={ativo ? "detalhe-plano" : undefined}
@@ -97,6 +108,7 @@ function Projecao() {
               <span aria-hidden="true" className="text-sm font-bold capitalize">{nome.slice(0,3)} <span className="text-xs font-normal text-texto-suave">{item.mes.slice(0,4)}</span></span>
               <span className={ativo ? "-rotate-90" : "rotate-90"}><Icone nome="seguir" tamanho={14} /></span>
             </span>
+            {!ocultos && terminam>0 && <span className="block text-xs [overflow-wrap:anywhere]">Parcelas que terminam · {dinheiro(terminam)}</span>}
             {!ocultos && menor===item && meses.some(outro=>outro.saldo>menor.saldo) && <span className="block text-xs font-bold text-destaque-claro">Menor saldo</span>}
             <strong className={"my-1 block text-sm tabular-nums tracking-tight [overflow-wrap:anywhere] " + (negativo ? classes.valorDeFalta : "")}>{dinheiro(item.saldo)}</strong>
             {!ocultos && <span aria-hidden="true" className="mt-2 grid gap-1">
