@@ -2,8 +2,8 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import { CORES_PADRAO } from "./src/tema/cores";
-import { ptBR } from "./src/textos/pt-BR";
+import { CORES_PADRAO } from "./src/tema/cores.ts";
+import { ptBR } from "./src/textos/pt-BR.ts";
 
 export default defineConfig(({ command, mode }) => {
   const variaveis = loadEnv(mode, ".", "");
@@ -14,7 +14,12 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     // WebView de contingência do emulador Android 11. TWA exige navegador atualizado.
-    build: { target: ["chrome83", "edge83", "firefox78", "safari14"] },
+    build: {
+      target: ["chrome83", "edge83", "firefox78", "safari14"],
+      rolldownOptions: { output: { codeSplitting: { groups: [
+        { name: "bibliotecas", test: /node_modules/ }
+      ] } } }
+    },
     plugins: [
       react(),
       tailwindcss(),

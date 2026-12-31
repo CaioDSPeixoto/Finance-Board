@@ -1,4 +1,4 @@
-import { comemoracao } from "../dominio/comemoracoes.ts";
+import { comemoracao, humorFinanceiro } from "../dominio/comemoracoes.ts";
 import { considerar } from "./acompanhamento.ts";
 import { vigente } from "../repositorios/firestore/acompanhamento.ts";
 import { ehPacoteLegado } from "../cifra/criptografia.ts";
@@ -14,6 +14,7 @@ import { listarLancamentosPorVencimento } from "./lancamentos.ts";
 import { exigirPapel } from "./permissoes.ts";
 
 export type NotificacaoDto = {
+  humor?:string;
   id: string;
   tipo: TipoDeNotificacao;
   titulo: string;
@@ -135,9 +136,12 @@ export async function listarNotificacoes({ familiaId, uid }: { familiaId: string
   const festa=comemoracao(hoje);
   const saudacoes:NotificacaoDto[]=festa?[{id:"comemoracao:"+hoje,tipo:"comemoracao",titulo:festa,data:hoje,
     valorCentavos:0,lancamentoId:null,cartaoId:null,mes:null,percentualDoLimite:null}]:[];
-  return [...saudacoes,...alertas, ...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...acoes].sort(
+  const lista=[...saudacoes,...alertas, ...notificacoesDeContas, ...notificacoesDeFaturas, ...notificacoesDeLimite, ...acoes].sort(
     (a, b) => prioridade[a.tipo] - prioridade[b.tipo] || a.data.localeCompare(b.data),
   );
+  const lembrete=lista.find(n=>n.tipo==="contaVencendo" || n.tipo==="faturaVencendo");
+  if(!festa && lembrete && !lista.some(n=>prioridade[n.tipo]===0)) lembrete.humor=humorFinanceiro(hoje);
+  return lista;
 }
 
 async function listarNotificacoesDeAcoes({ familiaId }: { familiaId: string }) {

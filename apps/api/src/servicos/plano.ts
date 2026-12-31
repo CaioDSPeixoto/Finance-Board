@@ -121,7 +121,7 @@ export function montarPlano({ corte="",hoje, contas, itens: existentes, faturas,
     for (const g of objetivos) {
       const id = "meta_" + g.id + "_" + m;
       const falta = faltas.get(g.id) ?? 0;
-      if (ehReserva(g) || g.situacao === "encerrada" || falta <= 0 || g.primeiroMes > m || g.prazoMes < m || excluidos.has(id)) continue;
+      if (!g.prazoMes || ehReserva(g) || g.situacao === "encerrada" || falta <= 0 || g.primeiroMes > m || g.prazoMes < m || excluidos.has(id)) continue;
       const atual = itens.find(l => l.id === id);
       if (atual) {
         faltas.set(g.id, falta - atual.abertoCentavos);

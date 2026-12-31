@@ -1,10 +1,13 @@
+import { AporteOpcional } from "../componentes/AporteOpcional";
+import { ValorProtegido } from "../componentes/ValorProtegido";
+import { formatarCentavos } from "../utilidades/dinheiro";
 import { Favoritos } from "../componentes/Atalhos";
 import { useLocation } from "react-router";
 import { useUsuarioAtual } from "../api/usuario";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Auditoria } from "../componentes/Auditoria";
-import { useCategorias, useFaturasDoMes, useLancamentos } from "../api/financeiro";
+import { useCategorias, useFaturasDoMes, useLancamentos, useMetas } from "../api/financeiro";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
@@ -37,7 +40,7 @@ export function Lancamentos() {
   const filtros = salvo ? new URLSearchParams(salvo) : parametros;
   const prazo = ["atraso","hoje"].find(t=>t===filtros.get("prazo")) ?? "";
   const noPrazo = (data:string) => !prazo || (prazo==="hoje" ? data===hoje : data<hoje);
-  const tipo = ["entrada","despesa","fatura"].find(t=>t===filtros.get("tipo")) ?? "";
+  const tipo = ["entrada","despesa","fatura","meta"].find(t=>t===filtros.get("tipo")) ?? "";
   const situacao = ["aberto","quitado"].find(t=>t===filtros.get("situacao")) ?? "";
   function filtrar(campos: Record<string, string>) {
     const novos = new URLSearchParams(filtros);
@@ -56,7 +59,15 @@ export function Lancamentos() {
     atualizar(novos, {replace:true});
   }
   const setMes = (mes: string) => filtrar({mes,prazo:""});
-  const lancamentos = useLancamentos({ familiaId: familia.id, mes });
+  const chaveOpcionais="sem-opcionais:"+uid+":"+familia.id;
+  const [ocultar,definirOculto]=useState(()=>{
+    try{return localStorage.getItem(chaveOpcionais)==="1"}catch{return false}
+  });
+  const [edicoes,editar]=useState<Record<string,number>>({});
+  const mostrarMetas=tipo==="meta" || (!ocultar && (!tipo || tipo==="despesa"));
+  const consultar=mostrarMetas && mes===mesAtual && !prazo && situacao!=="quitado";
+  const metas=useMetas({familiaId:familia.id,enabled:consultar});
+  const lancamentos = useLancamentos({ familiaId: familia.id, mes,enabled:!consultar || !metas.isPending });
   const categorias = useCategorias({ familiaId: familia.id });
   const faturas = useFaturasDoMes({ familiaId: familia.id, mes });
   const [busca, pesquisar] = useState<string>(estado?.familiaId===familia.id ? estado.busca ?? "" : "");
@@ -65,13 +76,26 @@ export function Lancamentos() {
   const aceita = (quitado: boolean) => !situacao || quitado === (situacao === "quitado");
   const nomes = new Map(categorias.data?.map(c => [c.id, c.nome]));
   const filtrados = (lancamentos.data ?? []).filter(l =>
-    (!tipo || l.tipo === tipo) && aceita(l.quitado) && noPrazo(l.vencimento) &&
-    normalizar([l.titulo, l.observacao, nomes.get(l.categoriaId ?? "")].join(" ")).includes(termo));
+    (l.metaId ? (tipo==="meta" || ((!tipo || tipo==="despesa") && (!ocultar || l.quitado))) : (!tipo || l.tipo === tipo)) && aceita(l.quitado) && noPrazo(l.vencimento) &&
+    normalizar([l.metaId?"meta":"",l.titulo, l.observacao, nomes.get(l.categoriaId ?? "")].join(" ")).includes(termo));
   const contasDoCartao = (faturas.data ?? []).filter(f =>
     (!tipo || tipo === "fatura") && aceita(f.abertoCentavos <= 0) && noPrazo(f.vencimento) &&
     normalizar(textos.cartoes.faturaDe(f.cartaoNome) + " cartao").includes(termo));
-  const total = filtrados.length + contasDoCartao.length;
+  const opcionais=consultar?(metas.data??[]).flatMap(meta=>{
+    const plano=meta.plano;
+    if(!plano || plano.mes!==mes || meta.prazoMes || meta.situacao!=="ativa" || !meta.faltaCentavos ||
+        !normalizar("meta "+meta.nome).includes(termo)) return [];
+    const restante=Math.min(meta.faltaCentavos,Math.max(0,plano.sugestaoCentavos-plano.guardadoNoMesCentavos));
+    if(!restante && plano.guardadoNoMesCentavos>0) return [];
+    const chave=mes+meta.id+":"+plano.guardadoNoMesCentavos;
+    return [{meta,chave,restante,valor:edicoes[chave]??restante}];
+  }):[];
+  const total = filtrados.length + contasDoCartao.length + opcionais.length;
   const emAberto = filtrados.filter((lancamento) => !lancamento.quitado);
+  const aPagar=emAberto.reduce((s,l)=>s+(l.tipo==="despesa" && !l.metaId?l.abertoCentavos:0),0)
+    +contasDoCartao.reduce((s,f)=>s+Math.max(0,f.abertoCentavos),0);
+  const aGuardar=emAberto.reduce((s,l)=>s+(l.metaId?l.abertoCentavos:0),0)
+    +opcionais.reduce((s,o)=>s+o.restante,0);
   const quitados = filtrados.filter((lancamento) => lancamento.quitado);
   return (
     <main className={classes.pagina}>
@@ -90,6 +114,7 @@ export function Lancamentos() {
         <input type="search" className={classes.campo + " col-span-2"} aria-label={textos.operacoes.pesquisar} placeholder="Descrição, categoria ou cartão" value={busca} onChange={e => pesquisar(e.target.value)} />
         <select className={classes.selecao} aria-label="Tipo" value={tipo} onChange={e => filtrar({tipo:e.target.value})}>
           <option value="">Todos os tipos</option><option value="despesa">{textos.geral.gasto}</option><option value="entrada">{textos.geral.entrada}</option>
+          <option value="meta">Metas</option>
           <option value="fatura">{textos.lancamentos.faturas}</option>
         </select>
         <select className={classes.selecao} aria-label="Situação" value={situacao} onChange={e => filtrar({situacao:e.target.value,prazo:""})}>
@@ -103,6 +128,24 @@ export function Lancamentos() {
           <button type="button" className={classes.linkDeAcao} onClick={() => { pesquisar(""); filtrar({tipo:"",situacao:"",prazo:""}); }}>Limpar filtros</button>
         </div>}
       </div>
+      {tipo!=="entrada" && tipo!=="fatura" && situacao!=="quitado" && <>
+        {tipo!=="meta" && <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+          <input type="checkbox" checked={ocultar} onChange={e=>{
+            const valor=e.target.checked;
+            definirOculto(valor);editar({});
+            try {localStorage.setItem(chaveOpcionais,valor?"1":"0")} catch { /* preferência da sessão */ }
+          }}/> Não mostrar opcionais
+        </label>}
+        {consultar && metas.isError && <button className={classes.botaoSecundario} onClick={()=>void metas.refetch()}>Recarregar metas para calcular o total</button>}
+      </>}
+      {tipo!=="entrada" && situacao!=="quitado" && lancamentos.isSuccess && faturas.isSuccess && (!consultar || metas.isSuccess) &&
+        <section className={classes.cartaoCompacto+" grid gap-1 text-sm"} aria-label="Resumo dos lançamentos em aberto">
+          <div className="flex flex-wrap justify-between gap-2 font-bold">
+            <span>{tipo==="meta"?"A guardar":aGuardar?"A pagar e guardar":"A pagar"}{filtrando?" · filtrado":""}</span>
+            <ValorProtegido>{formatarCentavos(aPagar+aGuardar)}</ValorProtegido>
+          </div>
+          {aGuardar>0 && tipo!=="meta" && <p className={classes.ajudaDoCampo}><ValorProtegido>{formatarCentavos(aPagar)} em contas e faturas + {formatarCentavos(aGuardar)} em metas opcionais.</ValorProtegido></p>}
+        </section>}
       {faturas.isPending && <EsqueletoDeLista linhas={1} />}
       {faturas.isError && <EstadoDeErro mensagem={textos.lancamentos.faturas + " — " + faturas.error.message} aoTentarDeNovo={() => void faturas.refetch()} />}
       {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={() => void categorias.refetch()} />}
@@ -121,11 +164,17 @@ export function Lancamentos() {
       )}
       {lancamentos.data && (
         <>
-          {(!filtrando || emAberto.length > 0) && <Secao titulo={textos.lancamentos.emAberto}>
-            {emAberto.length === 0 ? (
+          {(!filtrando || emAberto.length > 0 || opcionais.length>0) && <Secao titulo={textos.lancamentos.emAberto}>
+            {emAberto.length === 0 && !opcionais.length ? (
               <EstadoVazio icone="confirmar" titulo={textos.lancamentos.nadaEmAberto} texto={textos.lancamentos.nadaEmAbertoDetalhe} />
             ) : (
               <ul className="flex flex-col gap-2">
+                {opcionais.map(({meta,chave,valor,restante})=><AporteOpcional key={chave} meta={meta} restante={restante} valor={valor} hoje={hoje}
+                  alterar={n=>editar(anteriores=>{
+                    const novos={...anteriores};
+                    if(n===null) delete novos[chave];else novos[chave]=n;
+                    return novos;
+                  })}/>)}
                 {emAberto.map((lancamento) => (
                   <LinhaDeLancamento key={lancamento.id} lancamento={lancamento} categorias={categorias.data ?? []} />
                 ))}

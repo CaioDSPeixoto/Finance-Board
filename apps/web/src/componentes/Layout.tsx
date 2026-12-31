@@ -2,6 +2,7 @@ import { obterHojeNoFuso } from "../utilidades/datas";
 import { useIsMutating } from "@tanstack/react-query";
 import type { Lancamento } from "../api/financeiro";
 import { Atualizacao } from "./Atualizacao";
+import { EstadoDaRede } from "./EstadoDaRede";
 import { marcador } from "../versao";
 import { Anuncio } from "../paginas/Novidades";
 import { PasseioDaCaju } from "./GuiaDaCaju";
@@ -168,6 +169,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
               <SinoDeNotificacoes />
             </div>
           </div>
+          <EstadoDaRede familiaId={familia.id} privado={privado} />
           <div id="espaco-dica-caju" className="flow-root scroll-mt-14 empty:hidden" />
           {pathname !== "/comecar" && usuario.data && usuario.data.responsavelDaRecuperacao === null && (
             <Link to="/configuracoes" className={`mx-4 mt-3 flex items-center gap-2 md:mx-8 ${classes.alertaDeAtencao}`}>
@@ -176,12 +178,12 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
               <Icone nome="seguir" tamanho={18} />
             </Link>
           )}
-          <div key={familia.id} className="animate-[entrada-da-tela_450ms_ease-out]">
+          <div key={familia.id} className="min-w-0">
             {["/", "/menu", "/novidades"].includes(pathname) && !folhaAberta && <Atualizacao />}
             {!veioPorAviso && !["/comecar","/novidades"].includes(pathname) && !folhaAberta && usuario.data && <Anuncio key={usuario.data.uid} uid={usuario.data.uid} aoFechar={()=>atualizarMarcador(true)} />}
             {pathname !== "/novidades" && pathname !== "/comecar" && pathname !== "/planejamento" && pathname !== "/" && pathname !== "/metas" && !pathname.startsWith("/cartoes") && <div className="mx-4 mt-4 empty:hidden md:mx-8"><DicaDaCaju /></div>}
             {state?.resumoInicial && <Link className={classes.botaoSecundario} to="/comecar">← Voltar ao resumo</Link>}
-            <Outlet />
+            <div key={pathname} className="transicao-caju"><Outlet /></div>
           </div>
         </div>
         {familiaEmTransicao && (

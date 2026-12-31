@@ -1,5 +1,28 @@
 [
   {
+    "versao": "1.9.9",
+    "data": "2026-12-31",
+    "titulo": "Planeje seus objetivos no seu ritmo",
+    "novidades": [
+      "Crie metas sem prazo e guarde dinheiro aos poucos.",
+      "Em Metas, compare comprar agora, esperar, financiar ou poupar e acompanhe a projeção da reserva.",
+      "Ative o bloqueio de tela por biometria ou PIN nas configurações de aparelhos compatíveis.",
+      "Em Lançamentos, veja o total a pagar e guardar. Use Não mostrar opcionais para consultar só as contas e faturas."
+    ],
+    "melhorias": [
+      "Consulte o último resumo disponível na sessão se a conexão cair.",
+      "Acesse o planejamento pelas notificações em aparelhos compatíveis. As telas agora carregam em partes menores.",
+      "A Caju trouxe humor financeiro para os lembretes e as datas comemorativas."
+    ],
+    "correcoes": [
+      "Ao mudar o prazo de uma meta, os aportes já feitos são preservados e a previsão do mês é recalculada."
+    ],
+    "acao": {
+      "texto": "Simular um objetivo",
+      "rota": "/metas"
+    }
+  },
+  {
     "versao": "1.9.6",
     "data": "2026-12-30",
     "titulo": "A Caju avisa quando algo muda",

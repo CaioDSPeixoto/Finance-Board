@@ -20,7 +20,7 @@ const atualizar = registerSW({
   onRegisteredSW(_, registro) {
     if (!registro) return;
     setInterval(() => {
-      if (!document.hidden && navigator.onLine) registro.update().catch(()=>{});
+      if (!document.hidden && navigator.onLine && !(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData) registro.update().catch(()=>{});
     }, 3600000);
   },
 });
@@ -36,7 +36,7 @@ export function Atualizacao() {
   },[]);
   if (!disponivel) return null;
   return <aside className={classes.cartaoCompacto+" mx-4 mt-4 flex flex-wrap items-center justify-between gap-2 md:mx-8"}>
-    Nova versão disponível
+    Atualização disponível. Salve os formulários antes de recarregar.
     <button className={classes.linkDeAcao} disabled={salvando > 0} onClick={()=>{
       if (!window.confirm("A página será recarregada. Já salvou suas alterações?")) return;
       solicitada = true;

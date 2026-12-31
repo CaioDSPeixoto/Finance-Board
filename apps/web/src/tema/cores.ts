@@ -1,4 +1,4 @@
-import { montarCores } from "./temas";
+import { montarCores } from "./temas.ts";
 
 export type Cores = {
   fundo: string;

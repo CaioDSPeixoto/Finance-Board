@@ -11,6 +11,8 @@ self.addEventListener("push", evento => {
   const [body, destino] = destinos.get(tipo) ?? ["Você tem lembretes para conferir. Toque para abrir.", "/?avisos=1"];
   evento.waitUntil(self.registration.showNotification("Caju", {
     body: tipo==="diario" && typeof dados.saudacao==="string" ? dados.saudacao : body, icon: "/caju-192.png", tag: "caju-"+tipo, renotify: true,
+    actions: [{action:"abrir",title:tipo==="suporte"?"Ver chamado":tipo==="movimentos"?"Ver lançamentos":"Ver avisos"},
+      {action:"planejar",title:"Planejar"}],
     data: { origem: "caju", destino }
   }));
 });
@@ -18,6 +20,6 @@ self.addEventListener("push", evento => {
 self.addEventListener("notificationclick", evento => {
   if (evento.notification.data?.origem !== "caju") return;
   evento.notification.close();
-  const url = new URL(evento.notification.data.destino ?? "/?avisos=1", self.location.origin);
+  const url = new URL(evento.action==="planejar"?"/planejamento":evento.notification.data.destino ?? "/?avisos=1", self.location.origin);
   if (url.origin === self.location.origin) evento.waitUntil(self.clients.openWindow(url.href));
 });

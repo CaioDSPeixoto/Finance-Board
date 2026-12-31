@@ -1,4 +1,4 @@
-import { comemoracao } from "../dominio/comemoracoes.ts";
+import { comemoracao, humorFinanceiro } from "../dominio/comemoracoes.ts";
 import webpush from 'web-push';
 import { exigirDentroDoLimitePorConta } from "./limiteDeTentativas.ts";
 import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
@@ -185,7 +185,7 @@ export async function despacharPush() {
       return true;
     });
     if (!reserva) return;
-    const status = await entregar(doc,config,"diario",undefined,festa ? festa+(diario?" Confira também os lembretes de hoje.":"") : undefined);
+    const status = await entregar(doc,config,"diario",undefined,festa ? festa+(diario?" Confira também os lembretes de hoje.":"") : alertas.some(a=>a.endsWith(":atrasado")) ? undefined : humorFinanceiro(hoje)+" Confira os lembretes de hoje.");
     if (status===404 || status===410) {
       await db.runTransaction(async tx=>{
         if ((await tx.get(doc.ref)).get("destino")===d.destino) tx.delete(doc.ref);

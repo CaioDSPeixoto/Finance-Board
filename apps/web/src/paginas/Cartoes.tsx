@@ -1,5 +1,5 @@
 import { CalendarioCartoes } from "../componentes/CalendarioCartoes";
-import { TetoDoCartao } from "../componentes/Planejamento";
+import { TetoDoCartao } from "../componentes/TetoDoCartao";
 import { DicaDaCaju } from "../componentes/Caju";
 import { pode, useOperar } from "../api/financeiro";
 import { useState, type FormEvent } from "react";

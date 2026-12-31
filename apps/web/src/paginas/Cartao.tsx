@@ -1,4 +1,4 @@
-import { TetoDoCartao } from "../componentes/Planejamento";
+import { TetoDoCartao } from "../componentes/TetoDoCartao";
 import { AvisoDaCaju } from "../componentes/AvisoDaCaju";
 import { datasDaFatura } from "../utilidades/cicloFatura";
 import { OpcoesCartao } from "../componentes/OpcoesCartao";

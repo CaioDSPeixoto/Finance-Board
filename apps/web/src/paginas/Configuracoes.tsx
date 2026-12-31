@@ -1,3 +1,4 @@
+import { PreferenciaLocal } from "../componentes/PrivacidadeLocal";
 import { Link } from "react-router";
 import { versao } from "../versao";
 import { AvisosPush } from "../componentes/AvisosPush";
@@ -35,6 +36,7 @@ export function Configuracoes() {
       <CabecalhoDeSubpagina titulo={textos.configuracoes.titulo} />
       <PreferenciasDaCaju />
       <AvisosPush />
+      {usuario.data && <PreferenciaLocal uid={usuario.data.uid}/> }
       <Secao titulo={textos.configuracoes.conta}>
         <div className={`${classes.cartao} flex flex-col gap-1`}>
           <span className={classes.textoPequenoSuave}>{textos.configuracoes.email}</span>
@@ -48,6 +50,11 @@ export function Configuracoes() {
       <TrocaDeSenha />
       <RecuperacaoDaConta />
       <Sessoes />
+      <details className={classes.cartao+" text-sm"}>
+        <summary className="cursor-pointer py-2 font-semibold">Atualizar o aplicativo Android</summary>
+        <p>As telas são atualizadas pela web. Para atualizar o instalador, baixe o APK da versão mais recente e instale por cima do anterior. Use o mesmo navegador para manter as preferências locais.</p>
+        <a className={classes.linkDeAcao} href="https://github.com/CaioDSPeixoto/Finance-Board/releases/latest" target="_blank" rel="noopener noreferrer">Ver APK e notas no GitHub ↗</a>
+      </details>
       <Link to="/novidades" className={classes.linkDeAcao}>Versão {versao} · Ver novidades</Link>
     </main>
   );

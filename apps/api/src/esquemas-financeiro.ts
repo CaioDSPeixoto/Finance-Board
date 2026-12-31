@@ -441,6 +441,7 @@ export const esquemaResultadoDoPagamentoDaFatura = z
 export const esquemaNotificacao = z
   .object({
     id: z.string().openapi({ description: "Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho" }),
+    humor: z.string().optional(),
     tipo: z.enum(Object.values(TIPOS_DE_NOTIFICACAO) as [string, ...string[]]),
     titulo: z.string(),
     valorCentavos: z.number().int(),
@@ -491,18 +492,17 @@ export const esquemaDadosDaMeta = z
     reservaEmergencia:z.boolean().optional(),
     nome: esquemaTextoCurto.max(60),
     valorAlvoCentavos: esquemaCentavos,
-    prazoMes: esquemaMes.optional(),
+    prazoMes: esquemaMes.nullable().optional(),
     separarDoSaldo: z.boolean().optional(),
     jaGuardadoCentavos: z.number().int().min(0).max(VALOR_MAXIMO_EM_CENTAVOS).optional(),
     contaOrigemId: esquemaIdentificador.nullish(),
   })
-  .refine(d=>d.reservaEmergencia || !!d.prazoMes, {message:"Informe o prazo da meta.",path:["prazoMes"]})
   .openapi("DadosDaMeta");
 export const esquemaAlteracoesDaMeta = z
   .object({
     nome: esquemaTextoCurto.max(60).optional(),
     valorAlvoCentavos: esquemaCentavos.optional(),
-    prazoMes: esquemaMes.optional(),
+    prazoMes: esquemaMes.nullable().optional(),
     contaOrigemId: esquemaIdentificador.nullable().optional(),
   })
   .refine((alteracoes) => Object.keys(alteracoes).length > 0, "Informe ao menos um campo para alterar")

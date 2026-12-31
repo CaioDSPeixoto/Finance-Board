@@ -553,3 +553,31 @@ html:is([data-tema="natal"], [data-tema="verao"], [data-tema="aurora"], [data-te
   body:has(input:focus, textarea:focus) .navegacao-caju { display: none; }
   dialog[open] { max-height: calc(100dvh - env(safe-area-inset-top) - .5rem); }
 }
+
+/* Navegação por teclado e toque em telas estreitas. */
+@media (pointer: coarse) {
+  button, summary, nav a { min-height: 44px; touch-action: manipulation; }
+  input[type=checkbox], input[type=radio] { min-width: 20px; min-height: 20px; vertical-align: middle; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.reduzir-animacoes) .transicao-caju { animation: entrada-da-tela 180ms ease-out; }
+}
+
+/* WebView antigo sem suporte às camadas CSS das utilidades. */
+.aviso-navegador { display:none; }
+@supports not (height: 100dvh) {
+  .entrada-caju { box-sizing:border-box; width:100%; max-width:400px; margin:auto; padding:16px; }
+  .entrada-caju img { display:block; width:64px; height:64px; margin:auto; }
+  .entrada-caju h1 { margin:8px 0; font-size:1.5rem; text-align:center; }
+  .entrada-caju p { margin:8px 0 14px; line-height:1.4; }
+  .entrada-caju .aviso-navegador { display:block; font-size:.875rem; color:var(--cor-texto-suave); }
+  .entrada-caju form { background:var(--cor-superficie); border:1px solid var(--cor-borda); border-radius:18px; padding:16px; }
+  .entrada-caju label, .entrada-caju a { display:block; margin:0 0 12px; }
+  .entrada-caju input, .entrada-caju button {
+    box-sizing:border-box; display:block; width:100%; min-height:46px; padding:10px; margin:5px 0 12px;
+    font:inherit; color:var(--cor-texto); background:var(--cor-superficie-alta);
+    border:1px solid var(--cor-borda-do-campo); border-radius:12px;
+  }
+  .entrada-caju button[type=submit] { background:var(--cor-destaque); color:var(--cor-texto-sobre-destaque); font-weight:bold; }
+  .entrada-caju a { text-align:center; color:var(--cor-destaque-claro); }
+}

@@ -108,7 +108,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
             {formatarDataCurta({ data: lancamento.vencimento })}
             {textos.formato.separador}
             {nomeDaCategoria}
-            {ehMeta && `${textos.formato.separador}${textos.linha.meta}`}
+            {ehMeta && `${textos.formato.separador}${lancamento.quitado?textos.linha.meta:"meta opcional"}`}
             {lancamento.fixoId && `${textos.formato.separador}${textos.linha.fixa}`}
             {lancamento.valorEstimado && `${textos.formato.separador}${textos.linha.valorAproximado}`}
           </span>
@@ -233,7 +233,7 @@ export function LinhaDeLancamento({ lancamento, categorias }: { lancamento: Lanc
 }
 
 function obterSituacao({ lancamento, hoje, textos }: { lancamento: Lancamento; hoje: string; textos: Textos }): { texto: string; classe: string; tom: TomVisual } {
-  if (lancamento.quitado) return { texto: lancamento.tipo === "entrada" ? textos.linha.recebido : textos.linha.pago, classe: classes.etiquetaSucesso, tom: "sucesso" };
+  if (lancamento.quitado) return { texto: lancamento.metaId ? "Guardado" : lancamento.tipo === "entrada" ? textos.linha.recebido : textos.linha.pago, classe: classes.etiquetaSucesso, tom: "sucesso" };
   if (lancamento.pagoCentavos > 0) return { texto: textos.linha.parcial(formatarCentavos(lancamento.abertoCentavos)), classe: classes.etiquetaAviso, tom: "aviso" };
   if (lancamento.vencimento < hoje) return { texto: textos.linha.vencido, classe: classes.etiquetaPerigo, tom: "perigo" };
   if (lancamento.vencimento === hoje) return { texto: textos.linha.venceHoje, classe: classes.etiquetaAviso, tom: "aviso" };

@@ -1,5 +1,24 @@
 # Histórico de versões
 
+## v1.9.9 · 2026-12-31 — Planeje seus objetivos no seu ritmo
+
+### Novidades
+
+- Crie metas sem prazo e guarde dinheiro aos poucos.
+- Em Metas, compare comprar agora, esperar, financiar ou poupar e acompanhe a projeção da reserva.
+- Ative o bloqueio de tela por biometria ou PIN nas configurações de aparelhos compatíveis.
+- Em Lançamentos, veja o total a pagar e guardar. Use Não mostrar opcionais para consultar só as contas e faturas.
+
+### Melhorias
+
+- Consulte o último resumo disponível na sessão se a conexão cair.
+- Acesse o planejamento pelas notificações em aparelhos compatíveis. As telas agora carregam em partes menores.
+- A Caju trouxe humor financeiro para os lembretes e as datas comemorativas.
+
+### Correções
+
+- Ao mudar o prazo de uma meta, os aportes já feitos são preservados e a previsão do mês é recalculada.
+
 ## v1.9.6 · 2026-12-30 — A Caju avisa quando algo muda
 
 ### Novidades

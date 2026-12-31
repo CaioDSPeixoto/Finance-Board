@@ -1,7 +1,8 @@
+import { PrivacidadeLocal } from "./componentes/PrivacidadeLocal";
 import { Novidades } from "./paginas/Novidades";
-import { Financas } from "./paginas/Financas";
+
 import { CarregamentoCaju } from "./componentes/CarregamentoCaju";
-import { Planejamento } from "./componentes/Planejamento";
+
 import { lazy, Suspense } from "react";
 import { useEffect, useState } from "react";
 import { Navigate, Route, Routes, useNavigate } from "react-router";
@@ -11,19 +12,19 @@ import { usePreferencias, useUsuarioAtual, useSair } from "./api/usuario";
 import { AguardandoAcesso } from "./componentes/AguardandoAcesso";
 import { Layout } from "./componentes/Layout";
 import { Cartoes } from "./paginas/Cartoes";
-import { ConfigurarFamilia } from "./paginas/ConfigurarFamilia";
-import { Configuracoes } from "./paginas/Configuracoes";
-import { ConvidarPessoas } from "./paginas/ConvidarPessoas";
+
+
+
 import { Convite } from "./paginas/Convite";
 import { CriarFamilia } from "./paginas/CriarFamilia";
 import { Entrar } from "./paginas/Entrar";
 import { Familia } from "./paginas/Familia";
-import { Fixos } from "./paginas/Fixos";
+
 import { Inicio } from "./paginas/Inicio";
 import { Menu, Exportar } from "./paginas/Menu";
-import { Metas } from "./paginas/Metas";
+
 import { RecuperarConta } from "./paginas/RecuperarConta";
-import { UsuariosDoSistema } from "./paginas/UsuariosDoSistema";
+
 import { aplicarPreferencias } from "./tema/aplicarPreferencias";
 import { classes } from "./tema/classes";
 import { useTextos } from "./textos";
@@ -40,11 +41,19 @@ export function App() {
     aplicarPreferencias({ preferencias: preferencias.data });
     guardarPreferencias({ preferencias: preferencias.data });
   }, [preferencias.data]);
+  const [offline,desconectado]=useState(!navigator.onLine);
+  useEffect(()=>{
+    const atualizar=()=>desconectado(!navigator.onLine);
+    window.addEventListener("online",atualizar);
+    window.addEventListener("offline",atualizar);
+    return ()=>{window.removeEventListener("online",atualizar);window.removeEventListener("offline",atualizar)};
+  },[]);
+  if(offline && !usuario) return <main className={classes.paginaCentralizada}>Sem conexão. Reconecte para abrir a sessão.</main>;
   if (isPending) return <CarregamentoCaju modo="inicio" />;
   if (isError) return <p className={`m-6 ${classes.alertaDeErro}`}>{textos.geral.servidorIndisponivel}</p>;
 
-  return (
-    <Suspense fallback={<progress />}><Routes>
+  const paginas=(
+    <Suspense fallback={<CarregamentoCaju modo="lista" />}><Routes>
       <Route path="/convite/:codigo" element={<Convite usuario={usuario ?? null} />} />
       <Route path="/entrar" element={usuario ? <Navigate to="/" replace /> : <Entrar />} />
       <Route path="/recuperar" element={usuario ? <Navigate to="/" replace /> : <RecuperarConta />} />
@@ -77,6 +86,7 @@ export function App() {
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes></Suspense>
   );
+  return usuario?<PrivacidadeLocal key={usuario.uid} uid={usuario.uid}>{paginas}</PrivacidadeLocal>:paginas;
 }
 
 function PortaDaFamilia() {
@@ -136,3 +146,19 @@ const Jornada = lazy(() => import("./paginas/Jornada").then(m=>({default:m.Jorna
 
 const Chamados = lazy(()=>import("./paginas/Chamados"));
 const Comecar = lazy(() => import("./paginas/Comecar"));
+
+const Financas=lazy(()=>import("./paginas/Financas").then(m=>({default:m.Financas})));
+
+const Planejamento=lazy(()=>import("./componentes/Planejamento").then(m=>({default:m.Planejamento})));
+
+const Metas=lazy(()=>import("./paginas/Metas").then(m=>({default:m.Metas})));
+
+const UsuariosDoSistema=lazy(()=>import("./paginas/UsuariosDoSistema").then(m=>({default:m.UsuariosDoSistema})));
+
+const ConvidarPessoas=lazy(()=>import("./paginas/ConvidarPessoas").then(m=>({default:m.ConvidarPessoas})));
+
+const ConfigurarFamilia=lazy(()=>import("./paginas/ConfigurarFamilia").then(m=>({default:m.ConfigurarFamilia})));
+
+const Fixos=lazy(()=>import("./paginas/Fixos").then(m=>({default:m.Fixos})));
+
+const Configuracoes=lazy(()=>import("./paginas/Configuracoes").then(m=>({default:m.Configuracoes})));

@@ -1,6 +1,11 @@
+import { useQueryClient } from "@tanstack/react-query";
+import type { Resumo } from "../api/financeiro";
+import { formatarCentavos } from "../utilidades/dinheiro";
+import { classes } from "../tema/classes";
 import { useEffect, useState } from "react";
 
-export function EstadoDaRede() {
+export function EstadoDaRede({familiaId,privado}:{familiaId:string;privado:boolean}) {
+  const cache=useQueryClient();
   const [offline, definir] = useState(!navigator.onLine);
   useEffect(() => {
     const atualizar = () => definir(!navigator.onLine);
@@ -12,7 +17,16 @@ export function EstadoDaRede() {
     };
   }, []);
   if (!offline) return null;
-  return <div role="status" className="bg-superficie-alta px-4 py-2 text-center text-sm text-texto">
-    Sem conexão. Dados podem estar desatualizados. Confira os lançamentos antes de tentar salvar novamente.
-  </div>;
+  const estado=cache.getQueryState<Resumo>(["familia",familiaId,"resumo"]);
+  const dados=estado?.data;
+  return <aside className={classes.cartao+" mx-4 mt-3 text-sm"}>
+    <p role="status">Sem conexão. Alterações não serão enviadas.</p>
+    {dados && !privado && estado?<details>
+      <summary className="cursor-pointer py-2">Último resumo · {new Date(estado.dataUpdatedAt).toLocaleString("pt-BR")}</summary>
+      <p>Disponível nas contas · {formatarCentavos(dados.saldoDisponivelCentavos)}</p>
+      <p>Vencidos · {formatarCentavos(dados.vencidos.totalCentavos)}</p>
+      <p>A pagar em 7 dias · {formatarCentavos(dados.aPagarNosProximosDiasCentavos)}</p>
+      <p>A receber em 7 dias · {formatarCentavos(dados.aReceberNosProximosDiasCentavos)}</p>
+    </details>:<p>Conecte-se para atualizar as informações.</p>}
+  </aside>;
 }

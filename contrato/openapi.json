@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.9.6"
+    "version": "1.9.9"
   },
   "components": {
     "securitySchemes": {
@@ -2142,6 +2142,9 @@
             "type": "string",
             "description": "Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho"
           },
+          "humor": {
+            "type": "string"
+          },
           "tipo": {
             "type": "string",
             "enum": [
@@ -3866,6 +3869,7 @@
           },
           "prazoMes": {
             "type": "string",
+            "nullable": true,
             "example": "2026-12"
           },
           "separarDoSaldo": {
@@ -3904,6 +3908,7 @@
           },
           "prazoMes": {
             "type": "string",
+            "nullable": true,
             "example": "2026-12"
           },
           "contaOrigemId": {

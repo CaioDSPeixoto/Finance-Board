@@ -24,8 +24,9 @@ export function Entrar() {
   const mensagemDeErro = entrar.error instanceof ErroDaApi ? entrar.error.message : entrar.error ? textos.erros.erro_desconhecido : null;
 
   return (
-    <main className={classes.paginaCentralizada}>
+    <main className={classes.paginaCentralizada+" entrada-caju"}>
       <MarcaDoApp subtitulo={textos.entrar.subtitulo} />
+      <p className="aviso-navegador">Para usar todos os recursos, atualize o navegador e o Android System WebView.</p>
       <form onSubmit={aoEnviar} className={`${classes.cartao} flex flex-col gap-4 p-5`}>
         <label className={classes.rotuloDeCampo}>
           {textos.entrar.email}

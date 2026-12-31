@@ -66,7 +66,10 @@ export function useVersaoDaFamilia({ familiaId }: { familiaId: string }) {
   return useQuery({
     queryKey: ["versao", familiaId],
     queryFn: async () => (await chamarApi<components["schemas"]["VersaoDaFamilia"]>({ caminho: `/api/familias/${familiaId}/versao`, metodo: "GET" })).versao,
-    refetchInterval: INTERVALO_DA_CONSULTA_DE_VERSAO_EM_MS,
+    refetchInterval: () => {
+      const rede=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection;
+      return rede?.saveData ? 300_000 : INTERVALO_DA_CONSULTA_DE_VERSAO_EM_MS;
+    },
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: "always",
   });
@@ -370,6 +373,7 @@ export function useEstornarPagamentoDaFatura({ familiaId }: { familiaId: string 
 export function useMetas({ familiaId, enabled = true }: { familiaId: string; enabled?: boolean }) {
   return useQuery({
     enabled,
+    staleTime: 60_000,
     queryKey: ["familia", familiaId, "metas"],
     queryFn: async () => (await chamarApi<components["schemas"]["ListaDeMetas"]>({ caminho: `/api/familias/${familiaId}/metas`, metodo: "GET" })).metas,
   });

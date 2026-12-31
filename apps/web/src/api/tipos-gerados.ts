@@ -7994,6 +7994,7 @@ export interface components {
         Notificacao: {
             /** @description Fica igual enquanto o aviso for o mesmo; serve para marcar como visto no aparelho */
             id: string;
+            humor?: string;
             /** @enum {string} */
             tipo: "contaVencendo" | "contaAtrasada" | "faturaVencendo" | "faturaAtrasada" | "limiteAlto" | "comemoracao" | "tetoMensal" | "lancamentoAdiado" | "lancamentoExcluido";
             titulo: string;
@@ -8400,7 +8401,7 @@ export interface components {
             /** @description Valor em centavos */
             valorAlvoCentavos: number;
             /** @example 2026-12 */
-            prazoMes?: string;
+            prazoMes?: string | null;
             separarDoSaldo?: boolean;
             jaGuardadoCentavos?: number;
             contaOrigemId?: string | null;
@@ -8410,7 +8411,7 @@ export interface components {
             /** @description Valor em centavos */
             valorAlvoCentavos?: number;
             /** @example 2026-12 */
-            prazoMes?: string;
+            prazoMes?: string | null;
             contaOrigemId?: string | null;
         };
         DadosDaConfiguracaoDaRecuperacao: {

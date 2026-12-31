@@ -197,6 +197,7 @@ function ItemDeNotificacao({ notificacao, aoAbrir }: { notificacao: Notificacao;
         <span className="min-w-0 flex-1">
           <span className="block font-medium"><ValorProtegido>{titulo}</ValorProtegido></span>
           <span className={`block ${classes.textoPequenoSuave}`}><ValorProtegido>{detalhe}</ValorProtegido></span>
+          {notificacao.humor && <span className="mt-1 block text-xs">{notificacao.humor}</span>}
         </span>
         <span className="text-texto-apagado">
           <Icone nome="seguir" tamanho={18} />
