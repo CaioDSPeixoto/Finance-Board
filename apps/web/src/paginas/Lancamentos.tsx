@@ -1,3 +1,4 @@
+import { FolhaDeLancar } from "../componentes/FolhaDeLancar";
 import { AporteOpcional } from "../componentes/AporteOpcional";
 import { ValorProtegido } from "../componentes/ValorProtegido";
 import { formatarCentavos } from "../utilidades/dinheiro";
@@ -7,7 +8,7 @@ import { useUsuarioAtual } from "../api/usuario";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { Auditoria } from "../componentes/Auditoria";
-import { useCategorias, useFaturasDoMes, useLancamentos, useMetas } from "../api/financeiro";
+import { pode, useCategorias, useFaturasDoMes, useLancamentos, useMetas } from "../api/financeiro";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
 import { LinhaDeFatura } from "../componentes/LinhaDeFatura";
 import { LinhaDeLancamento } from "../componentes/LinhaDeLancamento";
@@ -26,6 +27,7 @@ function normalizar(valor: string) {
 export function Lancamentos() {
   const textos = useTextos();
   const { familia } = useFamiliaAtual();
+  const [aporte,abrirAporte]=useState(false);
   const mesAtual = obterMesDaData({ data: obterHojeNoFuso({ fuso: familia.fuso }) });
   const [parametros, atualizar] = useSearchParams();
   const mesDoEndereco = parametros.get("mes");
@@ -86,7 +88,7 @@ export function Lancamentos() {
     if(!plano || plano.mes!==mes || meta.prazoMes || meta.situacao!=="ativa" || !meta.faltaCentavos ||
         !normalizar("meta "+meta.nome).includes(termo)) return [];
     const restante=Math.min(meta.faltaCentavos,Math.max(0,plano.sugestaoCentavos-plano.guardadoNoMesCentavos));
-    if(!restante && plano.guardadoNoMesCentavos>0) return [];
+
     const chave=mes+meta.id+":"+plano.guardadoNoMesCentavos;
     return [{meta,chave,restante,valor:edicoes[chave]??restante}];
   }):[];
@@ -100,7 +102,12 @@ export function Lancamentos() {
   return (
     <main className={classes.pagina}>
       <header className="flex flex-col gap-4">
-        <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1><Favoritos/>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className={classes.tituloDaPagina}>{textos.lancamentos.titulo}</h1>
+          {mes===mesAtual && pode(familia,"pagar") && <button className={classes.botaoSecundario} onClick={()=>abrirAporte(true)}>Guardei</button>}
+        </div>
+        {aporte && <FolhaDeLancar key={familia.id} aporte rapido aoFechar={()=>abrirAporte(false)}/>}
+        <Favoritos/>
         <NavegacaoMensal guia mes={mes} mesAtual={mesAtual} setMes={setMes}/>
       </header>
       <div className="flex flex-wrap gap-2">

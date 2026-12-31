@@ -4,7 +4,7 @@ import { ConferirRepeticao } from "./AvisoDaCaju";
 import { DataDaBaixa } from "./DataDaBaixa";
 import { PreviaDeParcelas } from "./PreviaDeParcelas";
 import { Link } from "react-router";
-import { pode } from "../api/financeiro";
+import { pode, useMetas, usePagarLancamento } from "../api/financeiro";
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type SyntheticEvent } from "react";
 import {
   useCartoes,
@@ -32,7 +32,7 @@ const QUANTIDADE_DE_CATEGORIAS_RAPIDAS = 6;
 const PARCELAS_MAXIMAS_NO_CARTAO = 24;
 const OPCOES_DE_PARCELAS = Array.from({ length: PARCELAS_MAXIMAS_NO_CARTAO }, (_, indice) => indice + 1);
 
-export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:string; rapido?:boolean; modelo?:Modelo; renda?:"13º salário"|"PPR";aoFechar: () => void }) {
+export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes,aporte=false }: { aporte?:boolean; mes?:string; rapido?:boolean; modelo?:Modelo; renda?:"13º salário"|"PPR";aoFechar: () => void }) {
   const textos = useTextos();
   const { familia, mostrarAviso } = useFamiliaAtual();
   const categorias = useCategorias({ familiaId: familia.id });
@@ -50,7 +50,21 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
   const chaveDaCriacao = useRef<{ assinatura: string; chave: string } | null>(null);
   const soCartao=!pode(familia,"lancar","fixos") && pode(familia,"comprar");
   const fixoObrigatorio=!pode(familia,"lancar") && pode(familia,"fixos");
-  const protegido = useValoresOcultos() && !!modelo;
+  const ocultos=useValoresOcultos();
+  const protegido=ocultos && !!modelo;
+  const permiteAporte=!modelo && !renda && (!mes || mes===hoje.slice(0,7)) && pode(familia,"pagar");
+  const [guardar,selecionarAporte]=useState(aporte);
+  const metas=useMetas({familiaId:familia.id,enabled:guardar && permiteAporte && !ocultos});
+  const pagamento=usePagarLancamento({familiaId:familia.id});
+  const [metaId,escolherMeta]=useState("");
+  const opcoes=(metas.data??[]).filter(m=>m.situacao==="ativa" && m.faltaCentavos>0 &&
+    m.plano?.mes===hoje.slice(0,7) && m.plano.lancamentoId &&
+    (!m.prazoMes || m.plano.sugestaoCentavos>m.plano.guardadoNoMesCentavos));
+  const destino=opcoes.find(m=>m.id===metaId);
+  const limite=destino?.prazoMes && destino.plano?Math.min(destino.faltaCentavos,
+    destino.plano.sugestaoCentavos-destino.plano.guardadoNoMesCentavos):destino?.faltaCentavos??0;
+  const origem=useContaPreferida(familia.id,contas.data,destino?.contaOrigemId??undefined);
+  const tentativa=useRef<{dados:string;chave:string}|null>(null);
   const [simples, simplificar] = useState(!!rapido && !mes);
   const [tipo, setTipo] = useState<"despesa" | "entrada">(modelo?.tipo ?? (renda?"entrada":"despesa"));
   const [centavos, setCentavos] = useState(modelo?.valorCentavos ?? 0);
@@ -71,7 +85,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
     .filter((categoria) => categoria.tipo === tipo && !categoria.sistema)
     .sort((a, b) => b.usosRecentes - a.usosRecentes || a.nome.localeCompare(b.nome, textos.formato.localidade));
   const sugestoesDoTipo = (sugestoes.data ?? []).filter((sugestao) => sugestao.tipo === tipo);
-  const ocupado = criar.isPending || criarFixo.isPending || registrarCompra.isPending;
+  const ocupado = pagamento.isPending || criar.isPending || criarFixo.isPending || registrarCompra.isPending;
   const autorizado = pode(familia, tipo === "despesa" && cartaoId ? "comprar" : repeteTodoMes ? "fixos" : "lancar");
   const noCartao = tipo === "despesa" && cartaoId !== "";
   const podeSalvar=!protegido && autorizado && (noCartao || pronta) && (!jaPago || (!!recebidoEm && recebidoEm<=hoje));
@@ -84,7 +98,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
     const origem = document.activeElement;
     const elemento = janela.current;
     elemento?.showModal();
-    if (rapido && !protegido) elemento?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus();
+    if (rapido && !aporte && !protegido) elemento?.querySelector<HTMLInputElement>('input[inputmode="decimal"]')?.focus();
     const rolagemAnterior = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
@@ -138,6 +152,18 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
 
   async function aoSalvar(evento: FormEvent) {
     evento.preventDefault();
+    if(guardar){
+      const lancamentoId=destino?.plano?.lancamentoId;
+      if(!permiteAporte || ocultos || ocupado || !lancamentoId || !origem.pronta || centavos<=0 || centavos>limite) return;
+      const dados=JSON.stringify([lancamentoId,hoje,centavos,origem.contaId]);
+      if(tentativa.current?.dados!==dados) tentativa.current={dados,chave:crypto.randomUUID()};
+      pagamento.mutate({lancamentoId,data:hoje,valorCentavos:centavos,contaId:origem.contaId||null,
+        chaveDeIdempotencia:tentativa.current.chave},{onSuccess:()=>{
+          mostrarAviso({texto:"Aporte registrado na meta.",reacao:"muda"});
+          aoFechar();
+        }});
+      return;
+    }
     if (!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo) return;
     setErro(null);
     try {
@@ -226,7 +252,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
   return (
     <dialog
       ref={janela}
-      aria-label={simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}
+      aria-label={guardar ? "Guardar na meta" : simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}
       onCancel={aoApertarEsc}
       onClick={aoClicarNoFundo}
       className="m-0 mt-auto max-h-[92dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-borda bg-fundo p-0 text-texto backdrop:bg-sobreposicao md:m-auto md:max-w-xl md:rounded-3xl"
@@ -237,7 +263,7 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
       >
         <div className="mx-auto h-1.5 w-12 rounded-full bg-superficie-alta md:hidden" />
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 break-words"><h2 className="text-lg font-bold">{simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}</h2><p className="text-sm">Família · {familia.nome} · #{familia.id.slice(-4)}</p></div>
+          <div className="min-w-0 break-words"><h2 className="text-lg font-bold">{guardar ? "Guardar na meta" : simples ? modelo ? "Repetir hoje" : "Lançamento rápido" : textos.navegacao.novoLancamento}</h2><p className="text-sm">Família · {familia.nome} · #{familia.id.slice(-4)}</p></div>
           <button type="button" onClick={aoFechar} aria-label={textos.geral.fechar} className={classes.botaoDeIcone}>
             <Icone nome="fechar" />
           </button>
@@ -248,15 +274,40 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
               <button
                 key={opcao}
                 type="button"
-                onClick={() => trocarTipo(opcao)}
-                aria-pressed={tipo === opcao}
-                className={`${classes.opcaoDoSegmentado} flex items-center justify-center gap-2 ${opcao === "despesa" ? (tipo === opcao ? "bg-perigo-fundo text-perigo ring-1 ring-perigo" : "text-perigo") : (tipo === opcao ? "bg-destaque-fundo text-destaque-claro ring-1 ring-destaque" : "text-destaque-claro")}`}
+                onClick={() => {selecionarAporte(false);trocarTipo(opcao)}}
+                aria-pressed={!guardar && tipo === opcao}
+                className={`${classes.opcaoDoSegmentado} flex min-w-0 items-center justify-center gap-1 max-[360px]:flex-col ${opcao === "despesa" ? (!guardar && tipo === opcao ? "bg-perigo-fundo text-perigo ring-1 ring-perigo" : "text-perigo") : (!guardar && tipo === opcao ? "bg-destaque-fundo text-destaque-claro ring-1 ring-destaque" : "text-destaque-claro")}`}
               >
                 <Icone nome={opcao === "despesa" ? "queda" : "alta"} />
                 {opcao === "despesa" ? textos.geral.gasto : textos.geral.entrada}
               </button>
             ))}
+            {permiteAporte && <button type="button" aria-pressed={guardar} onClick={()=>selecionarAporte(true)}
+              className={classes.opcaoDoSegmentado+" min-h-11 text-destaque-claro "+(guardar?"bg-destaque-fundo ring-1 ring-destaque":"")}>Guardei</button>}
           </div>
+          {guardar ? <>{ocultos?<p>Mostre os valores no Início para guardar dinheiro.</p>:
+            metas.isPending?<p role="status">Buscando metas…</p>:metas.error?<button type="button" onClick={()=>void metas.refetch()}>Recarregar metas</button>:<>
+            {opcoes.length>0?<label className={classes.rotuloDeCampo}>Meta ou reserva de emergência
+              <select className={classes.selecao+" w-full"} value={metaId} onChange={e=>{escolherMeta(e.target.value);pagamento.reset()}}>
+                <option value="">Escolha onde guardar</option>
+                {opcoes.map(m=><option key={m.id} value={m.id}>{m.nome}</option>)}
+              </select>
+            </label>:<p>Nenhuma meta disponível para receber aportes neste mês.</p>}
+            {destino && <>
+              <label>Quanto você guardou hoje?
+                <CampoDeValor centavos={centavos} aoMudar={n=>{setCentavos(n);pagamento.reset()}} tamanho="normal"/>
+              </label>
+              <p className={classes.ajudaDoCampo}>Até {formatarCentavos(limite)} {destino.prazoMes?"neste mês":"para concluir a meta"}. O valor sai da conta e fica reservado.</p>
+              {centavos>limite && <p role="alert">O valor ultrapassa o que falta guardar.</p>}
+              {contas.error?<button type="button" onClick={()=>void contas.refetch()}>Recarregar contas</button>:
+                <SeletorDeConta contas={contas.data??[]} valor={origem.contaId} aoMudar={origem.setContaId} rotulo="Conta de origem"/>}
+              {pagamento.error && <p role="alert">{pagamento.error.message}</p>}
+              <button className={classes.botaoPrimario} type="submit" disabled={!origem.pronta || !!contas.error || centavos<=0 || centavos>limite}>
+                {pagamento.isPending?"Guardando…":"Confirmar aporte"}
+              </button>
+            </>}
+            <Link to="/metas" onClick={aoFechar} className={classes.linkDeAcao}>Ver metas e configurar reserva</Link>
+          </>}</> : <>
           {!simples && tipo==="entrada" && pode(familia,"lancar") && <div className="flex flex-wrap gap-2">
             {["13º salário","13º · 1ª parcela","13º · 2ª parcela","PPR","Férias"].map(nome=>
               <button type="button" key={nome} aria-pressed={titulo===nome}
@@ -424,7 +475,9 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
               {!simples && jaPago && !repeteTodoMes && <DataDaBaixa entrada={tipo==="entrada"} data={recebidoEm} mudar={definirRecebimento}/>}
             </>
           )}
+          </>}
         </fieldset>
+        {!guardar && <>
         {protegido && <p role="alert">Mostre os valores no Início antes de repetir.</p>}
         {erro && (
           <p role="alert" className={classes.alertaDeErro}>
@@ -434,10 +487,11 @@ export function FolhaDeLancar({ aoFechar,renda,rapido,modelo,mes }: { mes?:strin
         {faltaNomeDoFixo && <p role="status" className={classes.textoSuave}>Dê um nome ao lançamento mensal.</p>}
         {soCartao && cartoes.data?.length===0 && <p role="status">Peça ao dono da família para cadastrar um cartão.</p>}
         {!autorizado && !soCartao && <p role="status" className={classes.textoSuave}>Sua permissão permite registrar {pode(familia,"comprar") ? "compras no cartão" : "lançamentos mensais"}. Confira a forma de pagamento e a repetição.</p>}
-        <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={classes.botaoPrimario+" min-h-14 text-base "+(simples?"sticky bottom-0":"")}>
+        <button type="submit" disabled={!podeSalvar || ocupado || centavos <= 0 || faltaNomeDoFixo} className={classes.botaoPrimario+" min-h-14 text-base"}>
           {ocupado ? <span aria-hidden="true" className="carregando-acao"/> : <Icone nome="confirmar" />}
           {rotuloDoSalvar}
         </button>
+        </>}
       </form>
     </dialog>
   );

@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## v1.10.4 · 2026-12-31 — Guarde dinheiro direto em Lançamentos
+
+### Novidades
+
+- Use Guardei em Lançar rápido ou em Lançamentos para escolher uma meta ou reserva e a conta de origem.
+
+### Melhorias
+
+- Nas metas sem prazo, continue guardando mesmo depois de atingir a sugestão do mês.
+
+### Correções
+
+- O botão Salvar acompanha a rolagem e deixa os campos livres quando o teclado abre.
+
 ## v1.10.3 · 2026-12-31 — Seu ritmo de gastos e os próximos 24 meses
 
 ### Novidades

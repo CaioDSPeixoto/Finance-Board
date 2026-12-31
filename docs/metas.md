@@ -88,3 +88,11 @@ Estão listadas em `decisoes.md`, na seção "Em aberto".
 | O que da v1 virou o quê | `paridade-com-a-v1.md` |
 | Defeitos da v1 e o comportamento correto | `requisitos-herdados-da-v1.md` |
 | Ideias que surgiram e seu destino | `legado-v1/ideias-e-melhorias.md` |
+
+## Guardei no mês atual
+
+Em Lançar rápido ou Lançamentos, selecione Guardei, escolha a meta ou reserva e confirme o valor e a conta de origem. O aporte usa o pagamento da meta com a data de hoje no fuso familiar. É necessário ter permissão de pagamento e exibir valores. O atalho em Lançamentos independe dos filtros. A opção de configurar a reserva leva a Metas.
+
+Metas sem prazo aceitam novos aportes até o valor restante do objetivo, mesmo após atingir a sugestão do mês. Metas com prazo respeitam o saldo da parcela mensal. O botão de salvar agora acompanha a rolagem do formulário para deixar os campos acessíveis com altura reduzida.
+
+Validação com Auth e Firestore locais, dados fictícios e Edge. Dois aportes de R$ 25 e R$ 10 na mesma reserva totalizaram R$ 35. Conferência visual em 360 × 395 (altura reduzida simulando teclado) e 1366 × 768. Sem teclado físico Android ou testes unitários.
