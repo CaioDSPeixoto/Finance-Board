@@ -2,6 +2,7 @@ import type { Registro } from "../repositorios/financeiro.ts";
 import type { montarPlano } from "./plano.ts";
 
 type Periodo = {
+  recebido:number; pago:number; ajustes:number; aportes:number; variacaoPatrimonial:number;
   entradasCentavos: number; despesasCentavos: number; fluxoRealizadoCentavos: number;
   porCategoriaCentavos: Record<string, number>;
 };
@@ -12,7 +13,7 @@ export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagam
   function acumular(data: string, aplicar: (p: Periodo) => void) {
     if (!data) return;
     for (const [mapa, chave] of [[mensal, data.slice(0,7)], [anual, data.slice(0,4)]] as const) {
-      aplicar(mapa[chave] ??= { entradasCentavos: 0, despesasCentavos: 0, fluxoRealizadoCentavos: 0, porCategoriaCentavos: Object.create(null) });
+      aplicar(mapa[chave] ??= { recebido:0, pago:0, ajustes:0, aportes:0, variacaoPatrimonial:0, entradasCentavos: 0, despesasCentavos: 0, fluxoRealizadoCentavos: 0, porCategoriaCentavos: Object.create(null) });
     }
   }
   for (const l of dados.lancamentos) {
@@ -28,9 +29,28 @@ export function resumirPeriodos(dados: Record<"lancamentos" | "faturas" | "pagam
     });
   }
   for (const f of dados.faturas)
-    acumular(f.vencimento, p => { p.despesasCentavos += f.totalCentavos - (f.roladoCentavos ?? 0); });
-  for (const d of [...dados.pagamentos, ...dados.ajustes])
-    acumular(d.data, p => { p.fluxoRealizadoCentavos += d.contaDestinoId ? 0 : d.efeitoNoSaldoCentavos ?? 0; });
+    acumular(f.vencimento, p => {
+      const liquido = f.totalCentavos - (f.roladoCentavos ?? 0);
+      p.despesasCentavos += liquido;
+      p.variacaoPatrimonial -= liquido;
+    });
+  for (const d of dados.pagamentos) acumular(d.data, p => {
+    const efeito = d.efeitoNoSaldoCentavos ?? 0;
+    if (d.contaDestinoId) {
+      p.aportes -= efeito;
+      return;
+    }
+    p.fluxoRealizadoCentavos += efeito;
+    if (!d.faturaId) p.variacaoPatrimonial += efeito;
+    if (efeito>0) p.recebido += efeito;
+    else p.pago -= efeito;
+  });
+  for (const d of dados.ajustes) acumular(d.data, p => {
+    const valor = d.contaDestinoId ? 0 : d.efeitoNoSaldoCentavos ?? 0;
+    p.ajustes += valor;
+    p.fluxoRealizadoCentavos += valor;
+    p.variacaoPatrimonial += valor;
+  });
   return { mensal, anual };
 }
 

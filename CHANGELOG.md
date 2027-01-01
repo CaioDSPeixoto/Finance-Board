@@ -1,5 +1,23 @@
 # Histórico de versões
 
+## v1.11.4 · 2027-01-01 — Gastos de hoje e fechamento do mês
+
+### Novidades
+
+- Veja a cota de hoje e simule uma compra à vista em Ver cálculo.
+- Escolha um mês passado no Início para conferir entradas, saídas e a comparação com o mês anterior.
+
+### Melhorias
+
+- A Caju destaca reajustes, pressão das faturas e oportunidades de economia.
+- A importação organiza os arquivos e identifica parcelas seguintes no lote. PDFs aceitam mais formatos de data.
+
+### Correções
+
+- O Início evita mostrar uma estimativa incompleta quando falha uma consulta essencial.
+- A regularidade considera o valor transferido para a próxima fatura.
+- Avisos adiados no horário de silêncio toleram duas execuções simultâneas do agendador.
+
 ## v1.10.10 · 2027-01-01 — Novas expressões da Caju Radical
 
 ### Novidades

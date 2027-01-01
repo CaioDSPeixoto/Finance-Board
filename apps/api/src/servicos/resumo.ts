@@ -26,6 +26,7 @@ export type ResumoDoMesDto = {
 };
 
 export type ResumoDto = {
+  sinais: { antesDaEntrada:number; faturasMes:number; reajuste:number; maiorAssinatura:number };
   proximaEntradaMes:string|null;
   avulsosHojeCentavos:number;
   hoje: string;
@@ -85,7 +86,8 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
   const vencidos = emAberto.filter((lancamento) => lancamento.vencimento < hoje);
   const naJanela = emAberto.filter((lancamento) => lancamento.vencimento >= hoje && lancamento.vencimento <= fimDaJanela);
 
-  const mes = calcularResumoDoMes({ hoje, assinaturasCentavos: projetarAssinaturas(mesAtual, recorrencias,corte?.inicio).previsto(mesAtual),
+  const previsao = projetarAssinaturas(mesAtual, recorrencias,corte?.inicio);
+  const mes = calcularResumoDoMes({ hoje, assinaturasCentavos: previsao.previsto(mesAtual),
     mes: mesAtual, intervaloDoMes, lancamentos, lancamentosDeMetas, faturas, saldoTotalCentavos: saldoDisponivelCentavos });
   if (leitor) {
     // Um leitor pode ser a primeira pessoa a abrir a família no mês.
@@ -99,10 +101,20 @@ export async function obterResumo({ familiaId, uid }: { familiaId: string; uid: 
     mes.livreCentavos = plano.livreCentavos;
     mes.saldoPrevistoNoFimDoMesCentavos = atual.saldo;
   }
+  const proximaEntradaMes = emAberto.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.startsWith(mesAtual))
+    .map(l=>l.vencimento).sort()[0]??null;
+  const assinaturas = previsao.assinaturas.filter(a=>!a.pausada);
+  const antesDaEntrada = proximaEntradaMes ? [...todosOsLancamentos.filter(l=>l.tipo==="despesa"),...faturas]
+    .reduce((s,l)=>s+(l.vencimento<proximaEntradaMes?Math.max(0,l.abertoCentavos):0),0) +
+    previsao.previsoes.reduce((s,a)=>s+(a.vencimento<proximaEntradaMes?a.valorCentavos:0),0) : 0;
   return {
-    hoje,
-    proximaEntradaMes:emAberto.filter(l=>l.tipo==="entrada" && l.abertoCentavos>0 && l.vencimento>=hoje && l.vencimento.startsWith(mesAtual))
-      .map(l=>l.vencimento).sort()[0]??null,
+    hoje, proximaEntradaMes,
+    sinais: {
+      antesDaEntrada,
+      faturasMes:faturas.reduce((s,f)=>s+(f.vencimento.startsWith(mesAtual)?Math.max(0,f.totalCentavos-f.roladoCentavos):0),0),
+      reajuste:assinaturas.reduce((s,a)=>s+Math.max(0,a.valorCentavos-(a.anteriorCentavos??a.valorCentavos)),0),
+      maiorAssinatura:assinaturas.reduce((v,a)=>Math.max(v,a.valorCentavos),0),
+    },
     avulsosHojeCentavos:lancamentos.reduce((s,l)=>s+(l.tipo==="despesa" && !l.fixoId && l.vencimento===hoje?
       Math.max(0,l.pagoCentavos-l.noCreditoCentavos):0),0),
     saldoTotalCentavos, saldoReservadoCentavos, saldoDisponivelCentavos,

@@ -1,6 +1,6 @@
 {
   "name": "finance-board-web",
-  "version": "1.10.10",
+  "version": "1.11.4",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,3 +1,4 @@
+import { datasDaFatura, mesDoFechamento } from "../utilidades/cicloFatura";
 import { useCallback } from "react";
 import { ehEstorno } from "../utilidades/conciliarFatura";
 import { formatarCentavos as moedaLote } from "../utilidades/dinheiro";
@@ -38,10 +39,10 @@ export function Importar({cartao=false}:{cartao?:boolean}) {
   if (cartao && !alvo) return <Navigate replace to="/cartoes"/>;
   return <>
     {cartao && params.get("passos")==="1" && <Link className={classes.botaoSecundario} to="/comecar">Voltar aos primeiros passos</Link>}
-    <Arquivo key={familia.id+cartao+id} cartaoId={alvo?.id ?? ""} nome={alvo?.nome} cartao={cartao} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/></>;
+    <Arquivo key={familia.id+cartao+id} ciclo={alvo} cartaoId={alvo?.id ?? ""} nome={alvo?.nome} cartao={cartao} familiaId={familia.id} hoje={obterHojeNoFuso({fuso:familia.fuso})}/></>;
 }
 
-function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:string;familiaId:string;hoje:string;cartao:boolean}) {
+function Arquivo({familiaId,hoje,cartao,cartaoId,nome,ciclo}:{ciclo?:Parameters<typeof datasDaFatura>[1];cartaoId:string;nome?:string;familiaId:string;hoje:string;cartao:boolean}) {
   const contas = useContas({familiaId,enabled:!cartao});
   const [referencia,definirReferencia]=useState("");
   const [mesPdf,fixarMesPdf]=useState("");
@@ -69,12 +70,16 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     return v?{n:s.n+v.n,valor:s.valor+v.valor,futuras:s.futuras+v.futuras}:s;
   },{n:0,valor:0,futuras:0});
   async function ler(f:File) {
-      if(cartao && /.pdf$/i.test(f.name)){
+      if(cartao && /\.pdf$/i.test(f.name)){
         if(f.size>8*1024*1024)throw Error("Use um PDF de até 8 MB.");
         const {lerPdf}=await import("../utilidades/faturaPdf");
-        const resultado=await lerPdf(await f.arrayBuffer(),referencia,senhaPdf.current?.value??"");
+        const dataArquivo = f.name.match(/20\d{2}-(?:0[1-9]|1[0-2])-[0-3]\d/)?.[0];
+        const mesArquivo = dataArquivo?.slice(0,7);
+        const confere = ciclo && mesArquivo && datasDaFatura(mesDoFechamento(mesArquivo,ciclo),ciclo).vencimento===dataArquivo;
+        const mesBase = referencia || (confere ? mesArquivo : "");
+        const resultado=await lerPdf(await f.arrayBuffer(),mesBase,senhaPdf.current?.value??"");
         fixarMesPdf(referencia);
-        relatar(v=>[...v,f.name+" · "+resultado.itens.length+" movimentos reconhecidos · linhas com data ignoradas: "+resultado.ignoradas]);
+        relatar(v=>[...v,f.name+(mesBase?" · referência "+mesBase:"")+" · "+resultado.itens.length+" movimentos reconhecidos · linhas com data ignoradas: "+resultado.ignoradas]);
         return {arquivo:f.name,linhas:resultado.itens.map(m=>({...m,chave:crypto.randomUUID()})),saldoOfx:null};
       }
       if (!/\.(csv|ofx)$/i.test(f.name) || f.size>1024*1024) throw Error("Use CSV ou OFX de até 1 MB.");
@@ -108,17 +113,20 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     try {
       if(resto.length && [f,...resto].some(file=>/\.pdf$/i.test(file.name)) && referencia) throw Error("Com mês de referência, escolha apenas um PDF por vez.");
       if(resto.length>=12) throw Error("Escolha até 12 arquivos de cada vez.");
-      const arquivos=[];
+      const arquivos:Awaited<ReturnType<typeof ler>>[]=[];
       const vistos=new Set<string>();
       for(const file of [f,...resto]){
         const dados=await ler(file);
-        const marca=JSON.stringify(dados.linhas.map(m=>[m.data,m.titulo,m.valor,m.referencia]));
+        const marca=JSON.stringify(dados.linhas.map(m=>JSON.stringify([m.data,m.titulo.trim().toLowerCase(),Math.abs(m.valor)])).sort());
         if(vistos.has(marca)) throw Error("Há arquivos com movimentos idênticos. Selecione apenas uma cópia de cada fatura.");
         vistos.add(marca);
         arquivos.push(dados);
       }
       editar("");
-      if(resto.length) return setLote(arquivos);
+      if(resto.length) {
+        const ordem=(a:typeof arquivos[number])=>a.arquivo.match(/20\d{2}-\d{2}-\d{2}/)?.[0] ?? a.linhas.map(m=>m.data).sort().at(-1)!;
+        return setLote(arquivos.sort((a,b)=>ordem(a).localeCompare(ordem(b))));
+      }
       const dados=arquivos[0]!;
       identificar(dados.arquivo);
       definirSaldo(dados.saldoOfx);
@@ -174,14 +182,14 @@ function Arquivo({familiaId,hoje,cartao,cartaoId,nome}:{cartaoId:string;nome?:st
     {!!lote.length && <section aria-live="polite" className={classes.cartaoCompacto}>
       <strong>Seleção pendente · {previa.n} {previa.n===1?"compra":"compras"} · {formatarCentavos(previa.valor)}</strong>
       <p>Parcelas futuras selecionadas · {formatarCentavos(previa.futuras)}</p>
-      <p className={classes.ajudaDoCampo}>Confira uma fatura por vez, da mais antiga à mais recente. Evite projetar parcelas já selecionadas em outro arquivo.</p>
+      <p className={classes.ajudaDoCampo}>Confira uma fatura por vez, da mais antiga à mais recente. Se uma parcela seguinte já estiver no lote, importe cada uma pelo arquivo correspondente.</p>
     </section>}
-    {lote.map(a=><details onToggle={e=>{
+    {lote.map((a,indice)=><details onToggle={e=>{
       const id=a.linhas[0]!.chave;
       if(e.currentTarget.open && !abertos.includes(id)) abrirPainel(lista=>[...lista,id]);
     }} key={a.linhas[0]!.chave} className="grid gap-2 min-w-0">
       <summary className={classes.cartao+" cursor-pointer break-all"}>{a.arquivo} · {a.linhas.length} {a.linhas.length===1?"movimento":"movimentos"}</summary>
-      {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura informar={informar} {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
+      {abertos.includes(a.linhas[0]!.chave) && <ImportarFatura posteriores={lote.slice(indice+1).flatMap(outro=>outro.linhas)} informar={informar} {...a} cartaoId={cartaoId} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(a.arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     </details>)}
     {cartao && linhas.length>0 && <ImportarFatura referenciaPdf={mesPdf} cartaoId={cartaoId} arquivo={arquivo} saldoOfx={saldoOfx} key={linhas[0]!.chave} linhas={linhas} familiaId={familiaId} hoje={hoje} ofx={/\.ofx$/i.test(arquivo)} ocupado={ocupado} bloquear={bloquear}/>}
     {!!feitos.length && <p role="status">Importados neste arquivo · {feitos.length} · <Link className={classes.linkDeAcao} to="/contas">Ver contas</Link></p>}

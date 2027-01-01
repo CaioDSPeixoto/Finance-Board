@@ -5,7 +5,7 @@ import { RecorrenciasImportadas } from "../componentes/RecorrenciasImportadas";
 import { useCategoriasImportadas } from "../componentes/CategoriasImportadas";
 import { deslocarMes } from "../utilidades/datas";
 import { PagamentosImportados } from "./PagamentosImportados";
-import { ehEstorno, ehPagamento, conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
+import { lerParcela, ehEstorno, ehPagamento, conciliarFatura, compraImportada } from "../utilidades/conciliarFatura";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
@@ -18,6 +18,7 @@ import type { Movimento } from "../utilidades/importarExtrato";
 type Linha = Movimento & {chave:string};
 type Props = {
   referenciaPdf?:string;
+  posteriores?:Linha[];
   informar?:(id:string,valor:number,futuras:number,n:number)=>void;
   cartaoId:string;
   arquivo:string; linhas:Linha[]; familiaId:string; hoje:string; ofx:boolean; saldoOfx:number|null;
@@ -61,7 +62,7 @@ export function ImportarFatura(props:Props) {
   </>;
 }
 
-function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
+function Conferir({posteriores,informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOfx,hoje,familiaId,ocupado,bloquear,iniciar}:Props & {
   anterior:number;id:string;mes:string;nome:string;negativo:boolean;iniciar:()=>void;
 }) {
   const {familia}=useFamiliaAtual();
@@ -77,6 +78,13 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
   const ativo = useRef(true);
   useEffect(()=>{ativo.current=true;return ()=>{ativo.current=false}},[]);
   const detalhe = consulta.data;
+  const seguintes = new Map<string,number>();
+  for(const m of posteriores??[]){
+    const p = lerParcela(m.titulo);
+    if(!p) continue;
+    const serie = p.base.trim().toLowerCase()+"|"+p.total;
+    seguintes.set(serie, Math.max(seguintes.get(serie)??0,p.numero));
+  }
   const revisao = detalhe?conciliarFatura(linhas,negativo,detalhe,hoje,feitas):[];
   const lote = revisao.filter(r=>!r.motivo && selecionadas.includes(r.m.chave));
   const total = lote.reduce((s,r)=>s+r.valor,0);
@@ -153,7 +161,7 @@ function Conferir({informar,anterior,arquivo,id,mes,nome,negativo,linhas,saldoOf
       </label>
       {!motivo && selecionadas.includes(m.chave) && categorias.campo(m)}
       {!motivo && parcela && selecionadas.includes(m.chave) && <div className="ml-6 mt-2 text-sm">
-        {!parcela.futuras ? <p>Última parcela</p> : parcela.futuras>=24 || valor*(1+parcela.futuras)>10000000000 ?
+        {!parcela.futuras ? <p>Última parcela</p> : (seguintes.get(parcela.base.trim().toLowerCase()+"|"+parcela.total)??0)>parcela.numero ? <p>Próxima parcela encontrada no lote. Importe só esta agora.</p> : parcela.futuras>=24 || valor*(1+parcela.futuras)>10000000000 ?
           <p>Acima do limite para reconstrução. Apenas esta parcela será lançada.</p> :
           <label><input type="checkbox" checked={projetadas.includes(m.chave)} onChange={e=>{
             aceitar(false);

@@ -36,6 +36,9 @@ export function alertasCaju(p:Plano){
   const atual=p.meses[0]!;
   const texto=ateEntrada(p.livreCentavos+atual.comprometidoCentavos,p.recebimentos.map(e=>e.data),p.compromissos);
   if(texto) avisos.push({texto,mes:atual.mes,risco:true});
+  const base=p.despesasAnterioresCentavos;
+  if(base && atual.despesas>=base*1.2 && atual.despesas-base>=5000)
+    avisos.push({texto:"As saídas previstas superam o mês anterior em "+moeda(atual.despesas-base)+". Confira quais despesas mudaram.",mes:atual.mes,risco:true});
   for(const a of p.assinaturas){
     const anterior=a.anteriorCentavos;
     if(!a.pausada && anterior && anterior<a.valorCentavos)

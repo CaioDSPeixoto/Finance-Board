@@ -536,6 +536,7 @@ export const esquemaResumoDoMes = z
 export const esquemaResumo = z
   .object({
     hoje: z.string(),
+    sinais: z.object({antesDaEntrada:z.number(), faturasMes:z.number(), reajuste:z.number(), maiorAssinatura:z.number()}).optional(),
     proximaEntradaMes: esquemaData.nullable().optional(),
     avulsosHojeCentavos: z.number().int().optional(),
     saldoDisponivelCentavos: z.number().int(),
@@ -599,6 +600,7 @@ export const esquemaAnalise = z.object({
   ateHoje: z.record(z.string(),z.number()),
   orcamentos: z.array(z.object({ mes: z.string(), categoriaId: z.string(), valorCentavos: z.number() })),
   mensal: z.record(z.string(), z.object({
+    recebido:z.number(), pago:z.number(), ajustes:z.number(), aportes:z.number(), variacaoPatrimonial:z.number(),
     entradasCentavos: z.number(), despesasCentavos: z.number(), fluxoRealizadoCentavos: z.number(),
     porCategoriaCentavos: z.record(z.string(), z.number()),
   })),

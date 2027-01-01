@@ -379,9 +379,16 @@ const cronPush = async (autorizado=true)=>{
   return r.json();
 };
 await cronPush(false);
-const push = {endpoint:"https://push.invalid/"+segredo(),acao:"ativar",preferencias:{contas:true,faturas:false,antecedencia:1}};
+// Mantém o envio simulado fora do silêncio em qualquer horário da máquina.
+const horaPush = Number(new Intl.DateTimeFormat("pt-BR",{hour:"2-digit",hourCycle:"h23",timeZone:familia.fuso}).format(new Date()));
+const push = {endpoint:"https://push.invalid/"+segredo(),acao:"ativar",preferencias:{contas:true,faturas:false,antecedencia:1,silencioInicio:(horaPush+6)%24,silencioFim:(horaPush+7)%24}};
 if (!(await chamar("/push")).disponivel) throw Error("Push local desligado");
 await chamar("/push",{...push,endpoint:"https://example.invalid/recusar"},"POST",400);
+const silencioso = {...push,preferencias:{...push.preferencias,silencioInicio:(horaPush+23)%24,silencioFim:(horaPush+2)%24}};
+await chamar("/push",silencioso);
+const adiados = await Promise.all([cronPush(),cronPush()]);
+if (adiados.some(x=>x.enviados || x.falhas)) throw Error("Falha no adiamento em silêncio");
+await chamar("/push",{endpoint:push.endpoint,acao:"desativar"});
 await chamar("/push",push);
 if (!(await chamar("/push",{endpoint:push.endpoint,acao:"consultar"})).preferencias.contas) throw Error("Inscrição ausente");
 await chamar("/lancamentos",{tipo:"despesa",titulo:"Pendência push",valorCentavos:1200,vencimento:data});

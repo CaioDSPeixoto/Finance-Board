@@ -7904,6 +7904,11 @@ export interface components {
             }[];
             mensal: {
                 [key: string]: {
+                    recebido: number;
+                    pago: number;
+                    ajustes: number;
+                    aportes: number;
+                    variacaoPatrimonial: number;
                     entradasCentavos: number;
                     despesasCentavos: number;
                     fluxoRealizadoCentavos: number;
@@ -7923,6 +7928,21 @@ export interface components {
                 /** @example 2026-12-31 */
                 data: string;
                 valorCentavos: number;
+            }[];
+            meses: {
+                /** @example 2026-12 */
+                mes: string;
+                recebido: number;
+                pago: number;
+                comprometidoCentavos: number;
+                assinaturas: number;
+                entradas: number;
+                despesas: number;
+                faturas: number;
+                metas: number;
+                saldo: number;
+                variacao: number;
+                comprometimento: number | null;
             }[];
             despesasAnterioresCentavos: number | null;
         };
@@ -8060,6 +8080,12 @@ export interface components {
         };
         Resumo: {
             hoje: string;
+            sinais?: {
+                antesDaEntrada: number;
+                faturasMes: number;
+                reajuste: number;
+                maiorAssinatura: number;
+            };
             /** @example 2026-12-31 */
             proximaEntradaMes?: string | null;
             avulsosHojeCentavos?: number;

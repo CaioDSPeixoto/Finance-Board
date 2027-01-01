@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Finance Board API",
-    "version": "1.10.10"
+    "version": "1.11.4"
   },
   "components": {
     "securitySchemes": {
@@ -1086,6 +1086,21 @@
             "additionalProperties": {
               "type": "object",
               "properties": {
+                "recebido": {
+                  "type": "number"
+                },
+                "pago": {
+                  "type": "number"
+                },
+                "ajustes": {
+                  "type": "number"
+                },
+                "aportes": {
+                  "type": "number"
+                },
+                "variacaoPatrimonial": {
+                  "type": "number"
+                },
                 "entradasCentavos": {
                   "type": "number"
                 },
@@ -1103,6 +1118,11 @@
                 }
               },
               "required": [
+                "recebido",
+                "pago",
+                "ajustes",
+                "aportes",
+                "variacaoPatrimonial",
                 "entradasCentavos",
                 "despesasCentavos",
                 "fluxoRealizadoCentavos",
@@ -1159,6 +1179,66 @@
               ]
             }
           },
+          "meses": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "mes": {
+                  "type": "string",
+                  "example": "2026-12"
+                },
+                "recebido": {
+                  "type": "integer"
+                },
+                "pago": {
+                  "type": "integer"
+                },
+                "comprometidoCentavos": {
+                  "type": "integer"
+                },
+                "assinaturas": {
+                  "type": "integer"
+                },
+                "entradas": {
+                  "type": "integer"
+                },
+                "despesas": {
+                  "type": "integer"
+                },
+                "faturas": {
+                  "type": "integer"
+                },
+                "metas": {
+                  "type": "integer"
+                },
+                "saldo": {
+                  "type": "integer"
+                },
+                "variacao": {
+                  "type": "integer"
+                },
+                "comprometimento": {
+                  "type": "number",
+                  "nullable": true
+                }
+              },
+              "required": [
+                "mes",
+                "recebido",
+                "pago",
+                "comprometidoCentavos",
+                "assinaturas",
+                "entradas",
+                "despesas",
+                "faturas",
+                "metas",
+                "saldo",
+                "variacao",
+                "comprometimento"
+              ]
+            }
+          },
           "despesasAnterioresCentavos": {
             "type": "integer",
             "nullable": true
@@ -1167,6 +1247,7 @@
         "required": [
           "recebimentos",
           "compromissos",
+          "meses",
           "despesasAnterioresCentavos"
         ]
       },
@@ -1711,6 +1792,29 @@
         "properties": {
           "hoje": {
             "type": "string"
+          },
+          "sinais": {
+            "type": "object",
+            "properties": {
+              "antesDaEntrada": {
+                "type": "number"
+              },
+              "faturasMes": {
+                "type": "number"
+              },
+              "reajuste": {
+                "type": "number"
+              },
+              "maiorAssinatura": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "antesDaEntrada",
+              "faturasMes",
+              "reajuste",
+              "maiorAssinatura"
+            ]
           },
           "proximaEntradaMes": {
             "type": "string",

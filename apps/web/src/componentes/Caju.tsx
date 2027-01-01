@@ -69,8 +69,16 @@ function useDicas({ resumo, metas, cartoes, plano }: Contexto): Dica[] {
     const planejamento = { nome: t.planejamento, destino: "/planejamento" };
     const progresso = { nome: t.verMetas, destino: "/metas" };
     if (resumo.vencidos.quantidade > 0) dicas.push({ tipo: "preocupada", titulo: t.alerta, texto: t.vencidas });
-    const aviso=avisoInicio(resumo);
-    if(aviso) dicas.push({tipo:"preocupada",titulo:t.alerta,texto:aviso,acao:planejamento});
+    const sinais=resumo.sinais;
+    const falta=(sinais?.antesDaEntrada??0)-resumo.saldoDisponivelCentavos;
+    const aviso=resumo.proximaEntradaMes && falta>0
+      ? "Podem faltar "+formatarCentavos(falta)+" antes da próxima entrada prevista. Confira os vencimentos." : avisoInicio(resumo);
+    if (sinais && sinais.reajuste>0) dicas.push({tipo:"atenta",titulo:t.analise,texto:"Os reajustes das assinaturas somam "+formatarCentavos(sinais.reajuste)+" a mais por mês. Revise as cobranças.",acao:planejamento});
+    if (sinais && resumo.mes.entradasCentavos>0 && sinais.faturasMes>=resumo.mes.entradasCentavos*0.4)
+      dicas.push({tipo:"preocupada",titulo:t.alerta,texto:"As faturas equivalem a "+Math.round(sinais.faturasMes*100/resumo.mes.entradasCentavos)+"% das entradas do mês. Confira antes de parcelar.",acao:{nome:t.verCartao,destino:"/cartoes"}});
+    if (sinais && sinais.maiorAssinatura>0 && !sinais.reajuste)
+      dicas.push({tipo:"pensando",titulo:t.analise,texto:"Sua maior assinatura custa "+formatarCentavos(sinais.maiorAssinatura)+" por mês. Se não a usa, cancelar evitaria até "+formatarCentavos(12*sinais.maiorAssinatura)+" em 12 meses.",acao:planejamento});
+    if(aviso) dicas.unshift({tipo:"preocupada",titulo:t.alerta,texto:aviso,acao:planejamento});
     if (resumo.mes.saldoPrevistoNoFimDoMesCentavos < 0)
       dicas.push({ tipo: "pensando", titulo: t.analise, texto: t.falta, acao: planejamento });
     if (resumo.aPagarNosProximosDiasCentavos > 0)

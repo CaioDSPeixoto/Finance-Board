@@ -362,11 +362,11 @@ export const rotasDeFamilias = new OpenAPIHono<AmbienteDaRequisicao>()
     method:"get", path:"/api/familias/{familiaId}/ritmo", security:seguranca,
     request:{params:esquemaParametrosDaFamilia},
     responses:{200:{description:"Fluxo diário sem carregar as compras individuais",content:{"application/json":{
-      schema:esquemaPlano.pick({recebimentos:true,compromissos:true,despesasAnterioresCentavos:true}).openapi("Ritmo")
+      schema:esquemaPlano.pick({recebimentos:true,compromissos:true,meses:true,despesasAnterioresCentavos:true}).openapi("Ritmo")
     }}},...respostasPadrao},
   }),async c=>{
-    const {recebimentos,compromissos,despesasAnterioresCentavos}=await planejar(c.req.valid("param").familiaId,c.get("usuario").uid,12,true);
-    return c.json({recebimentos,compromissos,despesasAnterioresCentavos},200);
+    const {recebimentos,compromissos,meses,despesasAnterioresCentavos}=await planejar(c.req.valid("param").familiaId,c.get("usuario").uid,12,true);
+    return c.json({recebimentos,compromissos,meses:meses.slice(0,4),despesasAnterioresCentavos},200);
   })
   .openapi(createRoute({
     method: "get", path: "/api/familias/{familiaId}/plano", security: seguranca,

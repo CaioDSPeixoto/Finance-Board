@@ -146,6 +146,16 @@ export async function despacharPush() {
   const fila = await db.collection("dispositivosPush").where("proxima","<=",agora).orderBy("proxima").limit(100).get();
   const processar = async (doc:FirebaseFirestore.QueryDocumentSnapshot) => {
     const d = doc.data();
+    async function reagendar(atualizacao:{proxima:number;grupo?:string}) {
+      try {
+        await doc.ref.update(atualizacao,{lastUpdateTime:doc.updateTime});
+      } catch (erro) {
+        // Outra execução ou alteração de preferências já mudou a inscrição.
+        if (!(erro instanceof Error && "code" in erro && (erro.code===9 || erro.code===5))) throw erro;
+        const atual=await doc.ref.get();
+        if (atual.updateTime?.isEqual(doc.updateTime)) throw erro;
+      }
+    }
     const familia = db.collection("familias").doc(d.familiaId);
     const membro = familia.collection("membros").doc(d.uid);
     const [f,m] = await Promise.all([familia.get(),membro.get()]);
@@ -162,7 +172,7 @@ export async function despacharPush() {
     const prefs = canais.parse(d.preferencias);
     const festa=prefs.comemoracoes!==false && d.ultimaFesta!==hoje && d.chaves ? comemoracao(hoje) : undefined;
     if ((!prefs.contas && !prefs.faturas && !festa) || silencioso(fuso,prefs,agora)) {
-      await doc.ref.update({proxima:agora+3600000},{lastUpdateTime:doc.updateTime});
+      await reagendar({proxima:agora+3600000});
       return;
     }
     if ((prefs.contas || prefs.faturas) && !cache.has(familia.id)) cache.set(familia.id,pendencias(familia,hoje));
@@ -173,7 +183,7 @@ export async function despacharPush() {
     const proxima = agora+12*3600000;
     const diario=alertas.length>0 && d.ultimo!==hoje && !(grupo===d.grupo && d.ultimo>somarDias({data:hoje,dias:-3}));
     if (!diario && !festa) {
-      await doc.ref.update({proxima,...(!alertas.length?{grupo:""}:{})},{lastUpdateTime:doc.updateTime});
+      await reagendar({proxima,...(!alertas.length?{grupo:""}:{})});
       return;
     }
     // Reserva antes da entrega. Duas execuções simultâneas não enviam o mesmo lote.

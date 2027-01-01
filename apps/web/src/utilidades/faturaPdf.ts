@@ -7,6 +7,16 @@ const meses=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","
 const inicio=/^(\d{1,2})(?:[\/.-](\d{2})(?:[\/.-](\d{4}|\d{2}))?|\s+([a-z]{3})\.?(?:\s+(20\d{2}))?)\s+(.+)$/i;
 const fim=/^(.+?)\s+([-+−]?)\s*(?:R\$\s*)?([-+−]?)\s*((?:\d{1,3}(?:\.\d{3})+|\d+),\d{2})\s*([CD-]?)$/i;
 
+const extensos = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+function normalizarData(linha:string) {
+  return linha.replace(/^(20\d{2})-(\d{2})-(\d{2})\s+/,"$3/$2/$1 ")
+    .replace(/^(\d{1,2})[ /.-](?:de )?([a-zç]{3,9})\.?(?:[ /.-](?:de )?(20\d{2}))?\s+/i,
+      (original,dia,nome,ano)=>{
+        const indice=extensos.indexOf(nome.toLowerCase());
+        const mes=indice<0?meses.indexOf(nome.toLowerCase()):indice;
+        return mes<0?original:dia+"/"+String(mes+1).padStart(2,"0")+(ano?"/"+ano:"")+" ";
+      });
+}
 function movimento(linha:string,referencia:string):Movimento|undefined {
   const data=inicio.exec(linha);
   if(!data)return;
@@ -47,7 +57,7 @@ export async function lerPdf(bytes:ArrayBuffer,referencia:string,password:string
         else linhas.push([t]);
       }
       for(const grupo of linhas){
-        const linha=grupo.sort((a,b)=>a.x-b.x).map(t=>t.s).join(" ").replace(/\s+/g," ").trim();
+        const linha=normalizarData(grupo.sort((a,b)=>a.x-b.x).map(t=>t.s).join(" ").replace(/\s+/g," ").trim());
         if(linha.length>400){ignoradas++;continue}
         const item=movimento(linha,referencia);
         if(item)itens.push(item);

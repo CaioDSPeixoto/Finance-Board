@@ -10,11 +10,11 @@ export function ehEstorno(m:Movimento) {
 }
 
 export function ehPagamento(m:Movimento) {
-  return /^(pagamento|pagto|pgto)\b/.test(normalizar(m.titulo));
+  return /^(pagamento|pagto|pgto|pag fatura)\b/.test(normalizar(m.titulo));
 }
 
 export function lerParcela(titulo:string) {
-  const trecho = /(?:\bparc(?:ela)?\.?\s*|\s+[-\u2013\u2014]\s*)(\d{1,3})\s*(?:\/|de)\s*(\d{1,3})\s*$/i.exec(titulo);
+  const trecho = /(?:\bparc(?:ela)?\.?\s*|\s+(?=\d{1,3}\s+de\s+\d{1,3}$)|\s+[-\u2013\u2014]\s*)(\d{1,3})\s*(?:\/|de)\s*(\d{1,3})\s*$/i.exec(titulo);
   if (!trecho) return null;
   const numero = Number(trecho[1]), total = Number(trecho[2]);
   if (numero<1 || total<2 || numero>total || total>120) return null;
@@ -48,7 +48,7 @@ export function conciliarFatura(linhas:(Movimento & {chave:string})[], negativo:
         normalizar(anterior?.base??i.titulo??"")===normalizar(parcela.base);
     });
     const existe = (m.referencia && itens.some(i=>i.referenciaOfx===m.referencia)) || candidatos.some(i=>normalizar(i.titulo??"")===titulo && (i.competencia===m.data || !!parcela));
-    const ignorar = ehEstorno(m) || (m.valor<0)!==negativo || /^(pagamento|pagto|pgto|estorno|credito|saldo anterior|total da fatura)\b/.test(titulo);
+    const ignorar = ehPagamento(m) || ehEstorno(m) || (m.valor<0)!==negativo || /^(saldo anterior|total da fatura)\b/.test(titulo);
     if (!ignorar) {
       vistos.add(chave);
       if (m.referencia) vistos.add("ofx:"+m.referencia);

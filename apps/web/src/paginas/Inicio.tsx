@@ -1,3 +1,4 @@
+import { CampoDeValor } from "../componentes/CampoDeValor";
 import { Fala, IconeCaju } from "../componentes/Radical";
 import { protegerVirada } from "../utilidades/alertasCaju";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
@@ -51,7 +52,11 @@ export function Inicio() {
   const entrada=r?.proximaEntradaMes??plano.data?.recebimentos.map(e=>e.data).filter(d=>r && d>=r.hoje).sort()[0];
   const virada=r?.proximaEntradaMes?0:entrada?plano.data!.compromissos.reduce((s,c)=>s+(c.data.slice(0,7)>atual && c.data<=entrada?c.valorCentavos:0),0):r?protegerVirada(r):0;
   const calculando=!ocultos && ((!r?.proximaEntradaMes && plano.isPending) || (!sem && metas.isPending));
+  const falha = !ocultos && ((!r?.proximaEntradaMes && plano.isError) || (!sem && metas.isError));
   const livre=(r?.mes.livreCentavos??0)-virada-extras;
+  const fim = entrada ?? deslocarMes({mes:atual,deslocamento:1})+"-01";
+  const dias = Math.max(1,(Date.parse(fim)-Date.parse(r?.hoje??fim))/86400000);
+  const diario = Math.floor(Math.max(0,livre)/dias);
   const categorias = useCategorias({ familiaId: familia.id });
 
   return (
@@ -81,17 +86,17 @@ export function Inicio() {
           <section className={classes.cartaoDestaque+" grid gap-4 [overflow-wrap:anywhere]"}>
             <Link data-guia="saldo" to="/contas" className="grid gap-1">
               <span className="flex items-center justify-between gap-2 text-sm font-bold">
-                Quanto posso gastar?
+                Quanto posso gastar hoje?
                 <span className="flex items-center text-destaque-claro">{textos.inicio.verContas}<Icone nome="seguir" tamanho={16}/></span>
               </span>
               <strong className={"text-3xl font-black tabular-nums sm:text-4xl "+(livre<0?classes.valorDeFalta:"")}>
-                <ValorProtegido>{calculando?"Calculando…":formatarCentavos(Math.max(0,livre))}</ValorProtegido>
+                <ValorProtegido>{falha?"Indisponível":calculando?"Calculando…":formatarCentavos(diario)}</ValorProtegido>
               </strong>
             </Link>
-            {!calculando && <Ritmo resumo={resumo.data} familiaId={familia.id} livre={livre} entrada={entrada} extras={extras} sem={sem} mudar={alterar}/>}
-            {!ocultos && (plano.error || (!sem && metas.error)) && <p role="alert">Estimativa parcial. Confira o plano e as metas.</p>}
+            {!falha && !calculando && <Ritmo dias={dias} resumo={resumo.data} familiaId={familia.id} livre={livre} entrada={entrada} extras={extras} sem={sem} mudar={alterar}/>}
+            {falha && <p role="alert">Não foi possível conferir todos os compromissos. <button className={classes.linkDeAcao} onClick={()=>{if(!r?.proximaEntradaMes && plano.isError) void plano.refetch(); if(!sem && metas.isError) void metas.refetch()}}>Tentar novamente</button></p>}
             <div className={classes.textoPequenoSuave}>
-              {!calculando && livre<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-livre)}</ValorProtegido> para cobrir o plano selecionado.</p>}
+              {!falha && !calculando && livre<0 && <p className={classes.valorDeFalta}>Faltam <ValorProtegido>{formatarCentavos(-livre)}</ValorProtegido> para cobrir o plano selecionado.</p>}
               Saldo em contas · <ValorProtegido>{formatarCentavos(resumo.data.saldoDisponivelCentavos)}</ValorProtegido>
               <p>Descontamos as contas do mês e as metas incluídas. Entradas futuras e crédito ficam de fora.</p>
             </div>
@@ -116,6 +121,7 @@ export function Inicio() {
           <Agenda resumo={resumo.data} categorias={categorias.data ?? []}/>
           {categorias.isError && <EstadoDeErro mensagem={categorias.error.message} aoTentarDeNovo={()=>void categorias.refetch()}/>}
           <ResumoDoMes mes={resumo.data.mes}/>
+          {!ocultos && <button className={classes.botaoSecundario} onClick={()=>{selecionar(deslocarMes({mes:atual,deslocamento:-1}));window.scrollTo(0,0)}}>Ver fechamento do mês anterior</button>}
           <div className="empty:hidden"><DicaDaCaju resumo={resumo.data} /></div>
         </>
       )}
@@ -138,12 +144,36 @@ function Previsao({familiaId,mes}:Periodo){
 }
 function Historico({familiaId,mes}:Periodo){
   const consulta=useAnalise(familiaId,mes);
+  const privado=useValoresOcultos();
   if(consulta.error) return <EstadoDeErro mensagem="Não foi possível carregar o histórico." aoTentarDeNovo={()=>void consulta.refetch()}/>;
   if(!consulta.data) return <EsqueletoDeLista linhas={3}/>;
   const m=consulta.data.mensal[mes];
   if(!m) return <p>Sem registros neste mês.</p>;
-  return <Balanco titulo="Movimentação líquida" valor={m.fluxoRealizadoCentavos} detalhe="Recebimentos menos pagamentos realizados no mês."
-    linhas={[["Entradas por vencimento",m.entradasCentavos],["Despesas por vencimento",m.despesasCentavos]]}/>;
+  if(privado || m.recebido===undefined) return <Balanco titulo="Movimentação líquida" valor={m.fluxoRealizadoCentavos} detalhe="Fluxo do mês com ajustes." linhas={[]}/>;
+  const anterior=consulta.data.mensal[deslocarMes({mes,deslocamento:-1})];
+  const economia=m.recebido-m.pago;
+  const diferenca=anterior ? economia-(anterior.recebido-anterior.pago) : null;
+  const destaque=m.aportes>0?"Você guardou "+formatarCentavos(m.aportes)+" em metas.":
+    diferenca!==null && diferenca>0?"Seu resultado melhorou em "+formatarCentavos(diferenca)+".":
+    economia>0?"Você terminou o mês com folga.":"";
+  const conselho=economia<0?"As saídas ultrapassaram as entradas. Confira os vencimentos do próximo mês.":
+    diferenca!==null && diferenca<0?"A sobra diminuiu. Compare as maiores despesas antes de assumir novas parcelas.":
+    economia>0?"Confira as contas em aberto antes de reforçar a reserva.":"Confira se todos os recebimentos e pagamentos foram registrados.";
+  return <>
+    <Balanco titulo={economia<0?"Faltou no mês":"Sobrou no mês"} valor={economia}
+      detalhe="Entradas menos saídas efetivas, incluindo estornos. Transferências entre contas ficam de fora."
+      linhas={[["Entrou",m.recebido],["Saiu",m.pago],["Aportes líquidos em metas",m.aportes],["Ajustes de saldo",m.ajustes],["Variação patrimonial estimada",m.variacaoPatrimonial]]}/>
+    <section className={classes.cartao+" grid gap-2 text-sm"}>
+      <div className="flex items-center gap-2"><IconeCaju classe="w-12" arte={economia>0?"trofeu":"aviso"}/><h2 className="font-bold">Fechamento da Caju</h2></div>
+      <p><Fala tom={economia>0?"conquista":"aviso"}/>{destaque} {conselho}</p>
+      {diferenca===null?<p>Sem registros no mês anterior para comparar.</p>:<p>Resultado em relação ao mês anterior · {diferenca===0?"igual":formatarCentavos(Math.abs(diferenca))+(diferenca>0?" a mais":" a menos")}</p>}
+      <details><summary className={classes.linkDeAcao}>Como o patrimônio variou?</summary>
+        <p>Estimativa das contas e cartões cadastrados. Inclui ajustes e desconta faturas líquidas no mês do vencimento, em vez de contar o pagamento delas de novo. Parcelas futuras entram quando vencem. Não representa o patrimônio total.</p>
+        <p>Por vencimento · Entradas {formatarCentavos(m.entradasCentavos)} · Despesas {formatarCentavos(m.despesasCentavos)}</p>
+        {anterior && <p>Variação anterior · {formatarCentavos(anterior.variacaoPatrimonial)}</p>}
+      </details>
+    </section>
+  </>;
 }
 function Balanco({titulo,valor,detalhe,linhas}:{titulo:string;valor:number;detalhe:string;linhas:[string,number][]}){
   return <section className={classes.cartaoDestaque+" grid gap-3"}>
@@ -186,12 +216,10 @@ function GastosDoMes({familiaId,mes,categorias}:{familiaId:string;mes:string;cat
   </section>;
 }
 
-function Ritmo({resumo,familiaId,livre,entrada,extras,sem,mudar}:{resumo:Resumo;familiaId:string;livre:number;entrada?:string;extras:number;sem:boolean;mudar:(v:boolean)=>void}){
+function Ritmo({dias,resumo,familiaId,livre,entrada,extras,sem,mudar}:{dias:number;resumo:Resumo;familiaId:string;livre:number;entrada?:string;extras:number;sem:boolean;mudar:(v:boolean)=>void}){
   const [abrir,alternar]=useState(false);
   const plano=useRitmo(familiaId,abrir);
-  const fim=entrada??deslocarMes({mes:resumo.mes.mes,deslocamento:1})+"-01";
-  const dias=Math.max(1,(Date.parse(fim)-Date.parse(resumo.hoje))/86400000);
-  const diario=Math.floor(Math.max(0,livre)/dias);
+  const [preco,alterar]=useState(0);
   const semana=Math.min(7,dias);
   const ocultos=useValoresOcultos();
   const hoje=resumo.avulsosHojeCentavos??0;
@@ -200,7 +228,7 @@ function Ritmo({resumo,familiaId,livre,entrada,extras,sem,mudar}:{resumo:Resumo;
   const delta=resumo.mes.saidasCentavos-(anterior??0);
   return <div className="grid gap-2 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <strong><ValorProtegido>{formatarCentavos(diario)}</ValorProtegido> por dia · {dias===1?"só hoje":dias+" dias"}</strong>
+      <strong><ValorProtegido>{formatarCentavos(Math.max(0,livre))}</ValorProtegido> livres para {dias===1?"hoje":dias+" dias"}</strong>
       <button className={classes.linkDeAcao} aria-expanded={abrir} onClick={()=>alternar(!abrir)}>{abrir?"Fechar detalhes":"Ver cálculo"}</button>
     </div>
     <p>{semana>1 && formatarCentavos(Math.floor(Math.max(0,livre)*semana/dias))+" em "+semana+" dias · "}{entrada?"Próxima entrada em "+formatarDataCurta({data:entrada}):"Até o fim do mês"}</p>
@@ -209,6 +237,17 @@ function Ritmo({resumo,familiaId,livre,entrada,extras,sem,mudar}:{resumo:Resumo;
       <p>Saldo {formatarCentavos(resumo.saldoDisponivelCentavos)} menos {formatarCentavos(resumo.saldoDisponivelCentavos-livre-extras)} em contas, faturas e metas com prazo. Protegemos o mês inteiro e vencimentos posteriores até a próxima entrada prevista.</p>
       <label><input type="checkbox" checked={!sem} onChange={e=>mudar(!e.target.checked)}/> Incluir metas opcionais · {formatarCentavos(extras)}</label>
       <p>Dividimos o restante por {dias} {dias===1?"dia":"dias"}, sem antecipar receitas.</p>
+      <label className="grid gap-1 font-semibold">E se eu comprar à vista hoje?
+        <CampoDeValor rotulo="Preço à vista" tamanho="normal" centavos={preco} aoMudar={alterar}/>
+      </label>
+      {preco>0 && <div className="grid gap-2" aria-live="polite">
+        <p>{preco>livre?"Faltariam "+formatarCentavos(preco-livre)+" para cobrir o plano.":"Restariam "+formatarCentavos(livre-preco)+" livres neste período."}</p>
+        {plano.data?.meses?.map(m=><div key={m.mes} className="flex flex-wrap justify-between gap-1">
+          <span>{formatarNomeDoMes({mes:m.mes})}</span>
+          <strong className={m.saldo-extras-preco<0?classes.valorDeFalta:""}>{formatarCentavos(m.saldo-extras)} → {formatarCentavos(m.saldo-extras-preco)}</strong>
+        </div>)}
+        <p className={classes.textoPequenoSuave}>Saldo no fim de cada mês antes e depois da compra. Inclui as entradas previstas e as metas opcionais selecionadas deste mês. Nada será salvo.</p>
+      </div>}
       {plano.error?<button onClick={()=>void plano.refetch()}>Tentar novamente</button>:!plano.data?"Calculando…":anterior==null?"Sem histórico do mês anterior.":<>
         <p>Despesas por vencimento</p>
         <ValorProtegido>{formatarCentavos(anterior)} no mês anterior · {formatarCentavos(resumo.mes.saidasCentavos)} neste mês</ValorProtegido>
