@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { TetoDoCartao } from "../componentes/TetoDoCartao";
 import { AvisoDaCaju } from "../componentes/AvisoDaCaju";
 import { datasDaFatura } from "../utilidades/cicloFatura";
@@ -152,7 +153,7 @@ function PainelDaFatura({ cartao, mes }: { cartao: DadosDoCartao; mes: string })
           {Object.entries({"Compras e encargos": fatura.totalCentavos + creditos, "Créditos": creditos, "Total líquido": fatura.totalCentavos, "Já pago": fatura.pagoCentavos}).map(([nome, valor]) =>
             <div key={nome}><dt className={classes.textoPequenoSuave}>{nome}</dt><dd><ValorProtegido>{formatarCentavos(valor)}</ValorProtegido></dd></div>)}
         </dl>
-        {depois && depois.length > 0 && <p className={classes.textoSuave}>Caju · Compras após o pagamento de {formatarDataCurta({data: ultimo})} neste ciclo somam <ValorProtegido>{formatarCentavos(depois.reduce((s,i) => s+i.valorCentavos,0))}</ValorProtegido>.</p>}
+        {depois && depois.length > 0 && <p className={classes.textoSuave}><Fala tom="cartoes" normal="Caju · "/>Compras após o pagamento de {formatarDataCurta({data: ultimo})} neste ciclo somam <ValorProtegido>{formatarCentavos(depois.reduce((s,i) => s+i.valorCentavos,0))}</ValorProtegido>.</p>}
         {!cartao.arquivado && !pagando && !registrando && pode(familia,"comprar") && <Link className={classes.botaoSecundario} to={"/cartoes/importar?cartao="+encodeURIComponent(cartao.id)}>{itens.length ? "Atualizar" : "Importar"} fatura · CSV, OFX ou PDF</Link>}
         {fatura.roladoCentavos > 0 && <p className={classes.textoPequenoSuave}><ValorProtegido>{textos.cartoes.restanteLevado(formatarCentavos(fatura.roladoCentavos))}</ValorProtegido></p>}
         {!cartao.arquivado && (!pagando || !podePagar) && <RegistrarFatura cartao={cartao} fatura={fatura} aoAbrir={setRegistrando} />}

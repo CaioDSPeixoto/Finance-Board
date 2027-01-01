@@ -1,3 +1,4 @@
+import { Fala, IconeCaju } from "../componentes/Radical";
 import { obterHojeNoFuso } from "../utilidades/datas";
 import { useIsMutating } from "@tanstack/react-query";
 import type { Lancamento } from "../api/financeiro";
@@ -156,7 +157,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
         <div className="mx-auto min-w-0 w-full max-w-xl flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] md:max-w-3xl md:pb-12">
           <div className="cabecalho-caju sticky top-0 z-10 flex min-h-14 items-center justify-between gap-2 border-b border-borda bg-fundo/90 px-4 backdrop-blur md:px-8">
             <span className="flex min-w-0 items-center gap-2">
-              <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><img src="/caju-64.png" alt="" className="hidden h-9 w-9 max-md:peer-empty:block" /></span>
+              <span className="relative shrink-0"><span id="cantinho-caju" className="peer block empty:hidden" /><IconeCaju classe="hidden h-9 w-9 max-md:peer-empty:block" /></span>
               <AtalhoFamilia nome={familia.nome} celular />
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -215,7 +216,7 @@ export function Layout({ familia, escolherFamilia }: { familia: Familia; escolhe
             className="fixed inset-x-0 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-[92%] max-w-xl items-center justify-between gap-3 rounded-2xl border border-borda bg-superficie-alta p-3 text-sm shadow-lg md:bottom-6 md:left-64"
           >
             {aviso.reacao && !privado && modoCaju === "sempre" && <ExpressaoDaCaju pequena tipo={aviso.reacao} />}
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{aviso.comValor ? <ValorProtegido>{aviso.texto}</ValorProtegido> : aviso.texto}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{aviso.reacao && !privado && modoCaju==="sempre" && <Fala key={aviso.texto} tom={aviso.reacao==="selo" || aviso.reacao==="brilho"?"conquista":"feito"}/>}{aviso.comValor ? <ValorProtegido>{aviso.texto}</ValorProtegido> : aviso.texto}</span>
             {aviso.aoDesfazer && (
               <button type="button" disabled={desfazendo} onClick={desfazer} className={classes.linkDeAcao}>
                 <Icone nome="estornar" tamanho={16} />

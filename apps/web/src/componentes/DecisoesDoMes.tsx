@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useState } from "react";
 import { Link } from "react-router";
 import { usePainel, type Resumo } from "../api/financeiro";
@@ -55,7 +56,7 @@ export function DecisoesDoMes({ resumo }: { resumo:Resumo }) {
         <div className="flex items-center gap-3">
           <ExpressaoDaCaju pequena tipo={diferenca!=null && diferenca>0?"pensando":"livro"}/>
           <div><h3 className="font-bold">Saídas do mês</h3>
-            <p>{diferenca===null ? "Ainda não há registros do mês anterior para comparar." :
+            <p><Fala/>{diferenca===null ? "Ainda não há registros do mês anterior para comparar." :
               diferenca===0 ? "A previsão está igual ao mês anterior." :
               <>Previsão de {valor(Math.abs(diferenca))} {diferenca>0?"a mais":"a menos"} que as saídas registradas no mês anterior.</>}</p>
           </div>

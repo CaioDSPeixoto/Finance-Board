@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useState, type ReactNode } from "react";
 import { useValoresOcultos } from "../api/usuario";
 import { useFatura, useLancamentos, type Cartao } from "../api/financeiro";
@@ -12,7 +13,7 @@ export function AvisoDaCaju({children,atencao=false}:{children:ReactNode;atencao
   if(modo==="manual" || privado)return null;
   return <aside role="status" className="flex min-w-0 items-center gap-2 rounded-2xl bg-destaque-fundo p-3 text-sm">
     <ExpressaoDaCaju pequena tipo={atencao?"pensando":"livro"}/>
-    <div className="min-w-0 break-words">{children}</div>
+    <div className="min-w-0 break-words"><Fala tom={atencao?"aviso":"dica"}/>{children}</div>
   </aside>;
 }
 

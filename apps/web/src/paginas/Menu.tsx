@@ -12,7 +12,7 @@ import { useRef, useState } from "react";
 import { chamarApi } from "../api/cliente";
 import { pode } from "../api/financeiro";
 import { Link } from "react-router";
-import { useSair, useUsuarioAtual } from "../api/usuario";
+import { usePreferencias, useSair, useUsuarioAtual } from "../api/usuario";
 import { Icone, type NomeDoIcone } from "../componentes/Icone";
 import { IconeEmCirculo } from "../componentes/Visual";
 import { useFamiliaAtual } from "../contexto/familia";
@@ -78,7 +78,8 @@ export function Menu() {
   const lancar = filtro && pode(familia,"lancar") && (renda || combina("novo lançamento lançar registrar adicionar entrada gasto despesa receita"));
   const exibirSaida = combina("sair da conta encerrar sessão logout");
 
-  const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado chamados sugestões suporte tickets");
+  const codigos = usePreferencias({ativo:false}).data?.podeVerCodigos;
+  const admin = usuario.data?.ehAdministrador && combina(textos.admin+" "+textos.usuariosDoSistema.titulo+" bloqueado chamados sugestões suporte tickets"+(codigos?" códigos secretos":""));
   const guia = combina("Guia da Caju ajuda tutorial por onde começar primeiros passos");
   return <main className={classes.pagina}>
     <header className="grid gap-3">
@@ -109,7 +110,7 @@ export function Menu() {
 
     {admin && <section className="rounded-2xl border border-destaque bg-destaque-fundo p-3">
       <h2 className="mb-2 text-xs font-bold uppercase text-destaque-claro">{textos.admin}</h2>
-      <Lista itens={[{para:"/admin/chamados",icone:"ideia",titulo:"Gerenciar chamados",descricao:"Responder, finalizar ou encerrar solicitações."},{para:"/usuarios",icone:"familia",titulo:textos.usuariosDoSistema.titulo,descricao:textos.usuariosDoSistema.descricaoNoMenu}]} />
+      <Lista itens={[{para:"/admin/chamados",icone:"ideia",titulo:"Gerenciar chamados",descricao:"Responder, finalizar ou encerrar solicitações."},{para:"/usuarios",icone:"familia",titulo:textos.usuariosDoSistema.titulo,descricao:textos.usuariosDoSistema.descricaoNoMenu},...(codigos?[{para:"/admin/codigos",icone:"copiar" as const,titulo:"Códigos secretos",descricao:"Revelar e copiar códigos de ativação."}]:[])]} />
     </section>}
     {exibirSaida && <footer className="grid gap-2 text-center">
       <p className={classes.textoPequenoSuave+" break-all"}>{usuario.data?.email}</p>

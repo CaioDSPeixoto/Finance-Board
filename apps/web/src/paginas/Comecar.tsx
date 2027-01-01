@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { ResumoInicial } from "../componentes/ResumoInicial";
 import { FaturaInicial } from "../componentes/FaturaInicial";
 import type { Cartao } from "../api/financeiro";
@@ -78,7 +79,7 @@ function Roteiro({ usuario }: { usuario: string }) {
   };
   return <main className={classes.pagina}>
     <header className="flex items-center justify-between gap-2">
-      <span className="flex items-center gap-2 font-bold"><ExpressaoDaCaju pequena tipo={credito?"recibo":etapa?"livro":"festa"}/>Primeiros passos</span>
+      <span className="flex items-center gap-2 font-bold"><ExpressaoDaCaju pequena tipo={credito?"recibo":etapa?"livro":"festa"}/><span><Fala tom="guia"/>Primeiros passos</span></span>
       {!ocupado && etapa && <Link to="/" className={classes.linkDeAcao}>Ir ao Início</Link>}
     </header>
     {ultimo!==undefined && !editando && <div className={classes.cartaoCompacto+" flex flex-wrap justify-between gap-2"}>

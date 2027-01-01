@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useTextos } from "../textos";
 import { ExpressaoDaCaju } from "./ExpressaoDaCaju";
 
@@ -15,7 +16,7 @@ export function CarregamentoCaju({ modo }: { modo: "inicio" | "lista" | "plano" 
         {inicio && <><span className="caju-brilho" /><span className="caju-brilho" /></>}
       </div>
       <div className="grid gap-2">
-        <span className="text-sm font-semibold">{geral.carregando}</span>
+        <span className="text-sm font-semibold"><Fala tom="espera" normal={geral.carregando}/></span>
         <div aria-hidden="true" className="caju-indicador"><i /><i /><i /><i /><i /></div>
       </div>
     </div>

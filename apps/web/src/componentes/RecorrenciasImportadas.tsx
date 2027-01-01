@@ -1,3 +1,4 @@
+import { Fala } from "./Radical";
 import { useState } from "react";
 import { Link } from "react-router";
 import { pode, useFatura, useLancamentos, useOperar, usePainel } from "../api/financeiro";
@@ -14,7 +15,7 @@ type Props = { familiaId:string; mes:string; hoje:string; id:string; cartao:bool
 export function RecorrenciasImportadas(props:Props) {
   const [ativa,abrir] = useState(false);
   return <details onToggle={e=>abrir(e.currentTarget.open)} className="text-sm">
-    <summary className="cursor-pointer py-3 font-semibold">Caju · Conferir cobranças mensais</summary>
+    <summary className="cursor-pointer py-3 font-semibold"><Fala tom="cartoes" normal="Caju · "/>Conferir cobranças mensais</summary>
     {ativa && <Comparar {...props}/>}
   </details>;
 }

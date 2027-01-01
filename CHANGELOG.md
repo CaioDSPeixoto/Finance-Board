@@ -1,5 +1,17 @@
 # Histórico de versões
 
+## v1.10.10 · 2027-01-01 — Novas expressões da Caju Radical
+
+### Novidades
+
+- A Personalidade Radical ganhou quatro expressões e novas falas para dicas, lembretes, comemorações e conquistas.
+- Com esse modo ativo, as notificações push também podem exibir palavrões na tela bloqueada.
+
+### Melhorias
+
+- Em Configurações, o código é aplicado na hora. Use Remover código para voltar ao tom normal.
+- A lista de códigos secretos agora fica no menu do administrador autorizado.
+
 ## v1.10.9 · 2026-12-31 — Códigos e Personalidade Radical
 
 ### Novidades

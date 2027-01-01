@@ -1,3 +1,4 @@
+import { CodigosAdmin } from "./paginas/CodigosAdmin";
 import { PrivacidadeLocal } from "./componentes/PrivacidadeLocal";
 import { Novidades } from "./paginas/Novidades";
 
@@ -68,6 +69,8 @@ export function App() {
         <Route path="/cartoes" element={<Cartoes />} />
         <Route path="/cartoes/:cartaoId" element={<Cartao />} />
         <Route path="/chamados" element={<Chamados key="meus"/>} />
+        <Route path="/admin/codigos" element={usuario?.ehAdministrador && preferencias.isPending ? <CarregamentoCaju modo="lista"/> :
+          usuario?.ehAdministrador && preferencias.data?.podeVerCodigos ? <CodigosAdmin key={usuario.uid}/> : <Navigate to="/menu" replace/>} />
         <Route path="/admin/chamados" element={usuario?.ehAdministrador?<Chamados key="equipe" admin/>:<Navigate to="/menu" replace/>} />
         <Route path="/exportar" element={<Exportar />} />
         <Route path="/menu" element={<Menu />} />

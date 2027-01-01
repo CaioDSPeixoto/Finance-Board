@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useState } from "react";
 import { Link } from "react-router";
 import { chamarApi, ErroDaApi } from "../api/cliente";
@@ -62,7 +63,7 @@ function Conversa({familiaId}:{familiaId:string}) {
       <div role="log" className="grid gap-3 max-h-72 overflow-auto break-words">
         {[...estado.historico].reverse().map((item,i)=><article key={item.data+i} className="border-t border-borda pt-2">
           <strong>{item.pergunta}</strong>
-          <p>{item.texto}</p>
+          <p><Fala/>{item.texto}</p>
           {item.destino && <Link className={classes.linkDeAcao} to={destinos[item.destino][0]}>{destinos[item.destino][1]}</Link>}
         </article>)}
       </div>

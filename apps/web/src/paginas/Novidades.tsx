@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { useUsuarioAtual } from "../api/usuario";
@@ -28,7 +29,7 @@ export function Anuncio({ uid,aoFechar }: { uid: string; aoFechar:()=>void }) {
     className="m-auto max-h-[84dvh] w-[92vw] max-w-lg overflow-y-auto rounded-3xl border border-borda bg-superficie text-texto backdrop:bg-black/60">
     <header className="sticky top-0 flex items-center gap-3 border-b border-borda bg-superficie p-4">
       <ExpressaoDaCaju tipo="novidades"/>
-      <h1 id="titulo-novidades" className="flex-1 font-bold">Novidades da Caju</h1>
+      <h1 id="titulo-novidades" className="flex-1 font-bold"><Fala tom="festa"/>Novidades da Caju</h1>
       <button className={classes.botaoDeIcone} onClick={fechar} aria-label="Fechar novidades">✕</button>
     </header>
     <div className="grid gap-3 p-5">
@@ -58,7 +59,7 @@ export function Novidades() {
   return <main className={classes.pagina}>
     <header className="flex items-center gap-3">
       <ExpressaoDaCaju tipo="novidades" />
-      <h1 className={classes.tituloDaPagina}>Novidades da Caju</h1>
+      <h1 className={classes.tituloDaPagina}><Fala tom="festa"/>Novidades da Caju</h1>
     </header>
     <article className={classes.cartao}><Notas item={releases[0]!} /></article>
     {releases.slice(1).map(item=><details key={item.versao} className={classes.cartao}>

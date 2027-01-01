@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useUsuarioAtual } from "../api/usuario";
 import { ExpressaoDaCaju } from "../componentes/ExpressaoDaCaju";
 import { useState, type FormEvent } from "react";
@@ -26,7 +27,7 @@ export function CriarFamilia({ aoCriar }: { aoCriar: (familia: Familia) => void 
     <main className={classes.paginaCentralizada}>
       <div className="flex flex-col gap-4">
         <ExpressaoDaCaju pequena tipo="livro"/>
-        <h1 className={classes.tituloDaPagina}>Olá! Eu sou a Caju.</h1>
+        <h1 className={classes.tituloDaPagina}><Fala tom="guia" normal="Olá! "/>Eu sou a Caju.</h1>
         <p className={`mt-2 ${classes.textoSuave}`}>Vamos organizar seu dinheiro? Crie um espaço só seu ou compartilhado. Você pode pular as próximas etapas.</p>
       </div>
       <form onSubmit={aoEnviar} className={`${classes.cartao} flex flex-col gap-4 p-5`}>

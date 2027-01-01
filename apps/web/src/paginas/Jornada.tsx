@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { formatarCentavos as moeda } from "../utilidades/dinheiro";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
@@ -64,7 +65,7 @@ function Colecao({mes}:{mes:string}) {
       <div aria-hidden className="grid grid-cols-8 gap-1">
         {lista.map((s,i)=><span key={s.id} className={"h-2 rounded-full "+(i<ganhos?"bg-destaque-claro":"bg-superficie-alta")}/>)}
       </div>
-      <p className="text-sm">{proximo ? (ganhos%2?"Falta um selo":"Faltam dois selos")+" para chegar a "+proximo+"." :
+      <p className="text-sm"><Fala key={ganhos} tom={proximo?"missao":"conquista"}/>{proximo ? (ganhos%2?"Falta um selo":"Faltam dois selos")+" para chegar a "+proximo+"." :
         "Coleção completa! A Caju comemora com a família."}</p>
     </section>
     <div role="group" aria-label="Filtrar selos" className="flex flex-wrap gap-1 text-sm max-sm:[&>button]:grow max-sm:[&>button]:px-1 sm:gap-2">
@@ -79,7 +80,7 @@ function Colecao({mes}:{mes:string}) {
           <div><p className="text-sm text-texto-suave">{atual.completo?"Selo obtido":"Missão da família"}</p>
             <h2 className="text-lg font-semibold">{atual.nome}</h2></div>
         </div>
-        <p className="text-sm">{atual.descricao}</p>
+        <p className="text-sm"><Fala key={atual.id} tom={atual.completo?"conquista":"missao"}/>{atual.descricao}</p>
         {!atual.completo && !podeAgir && <p className={classes.ajudaDoCampo}>Quem tem permissão na família pode completar esta missão.</p>}
         <Link className={classes.linkDeAcao} to={atual.rota}>{atual.acao}</Link>
       </section>

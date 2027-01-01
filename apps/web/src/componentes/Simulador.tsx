@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { useState } from "react";
 import { useValoresOcultos } from "../api/usuario";
 import type { Cartao } from "../api/financeiro";
@@ -68,7 +69,7 @@ function Resultado({data,cenario,dividir,plano,cartoes,hoje,vista,credito,vezes}
     <section aria-live="polite" className={classes.cartaoDestaque+" grid gap-3"}>
       <div className="flex items-center gap-3">
         <ExpressaoDaCaju tipo={melhor?"pensando":"preocupada"}/>
-        <h2 className="min-w-0 break-words text-xl font-bold">{sugestao}</h2>
+        <h2 className="min-w-0 break-words text-xl font-bold"><Fala tom="aviso"/>{sugestao}</h2>
       </div>
       <p>Saldo estimado em {data.split("-").reverse().join("/")} antes da compra · {moeda(caixa.em(data))}</p>
       {!melhor ? <>

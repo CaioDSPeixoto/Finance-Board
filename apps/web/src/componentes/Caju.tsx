@@ -1,3 +1,4 @@
+import { Fala, IconeCaju, useRadical } from "../componentes/Radical";
 import { alertasCaju, avisoInicio } from "../utilidades/alertasCaju";
 import { createPortal } from "react-dom";
 import { useFrequenciaDaCaju } from "./PreferenciasDaCaju";
@@ -9,7 +10,7 @@ import { formatarCentavos } from "../utilidades/dinheiro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
 import type { Cartao, Meta, Resumo } from "../api/financeiro";
-import { usePreferencias, useUsuarioAtual, useValoresOcultos } from "../api/usuario";
+import { useUsuarioAtual, useValoresOcultos } from "../api/usuario";
 import { useTextos } from "../textos";
 import { evolucaoDasMetas } from "./Conquistas";
 import { Icone } from "./Icone";
@@ -19,7 +20,7 @@ import { PERCENTUAL_DE_ATENCAO_DO_LIMITE } from "./BarraDeLimite";
 import { classes } from "../tema/classes";
 
 export function RostoDaCaju({ grande = false }: { grande?: boolean }) {
-  return <img src="/caju-192.png" width={grande ? 88 : 44} height={grande ? 88 : 44}
+  return <img src={useRadical()?"/caju-deboche.png":"/caju-192.png"} width={grande ? 88 : 44} height={grande ? 88 : 44}
     alt="" className={grande ? "caju-boas-vindas shrink-0" : "shrink-0"} />;
 }
 
@@ -141,24 +142,13 @@ function irPara(id: string) {
 // Assinatura da dica por conta e família. Sem texto financeiro no armazenamento.
 const sinalizadas = new Map<string, string>();
 
-const provocacoes: Record<string,string> = {
-  cartoes: "Limite não é salário, seu animal.",
-  lancamentos: "Anota essa porra antes que você esqueça de novo.",
-  metas: "Bora guardar alguma coisa, seu mão de alface.",
-  planejar: "Planeja essa merda antes de passar o cartão.",
-  inicio: "Abre o olho, seu desastre ambulante. O boleto não vai se pagar sozinho, porra!",
-};
-
 export function DicaDaCaju(contexto: Contexto) {
   const dicas = useDicas(contexto);
   const modo = useFrequenciaDaCaju();
   const { pathname } = useLocation();
   const { familia } = useFamiliaAtual();
   const uid = useUsuarioAtual().data?.uid;
-  const radical = usePreferencias({ ativo: Boolean(uid) }).data?.radical;
-  const rota = pathname.split("/")[1] || "inicio";
-  const prefixo = provocacoes[rota] ?? "Presta atenção nessa porra.";
-  const [dica,...outras] = radical ? dicas.map((d,i)=>({...d,texto:(i ? "E tem mais, criatura. " : prefixo+" ")+d.texto})) : dicas;
+  const [dica,...outras] = dicas;
   const guiando = useGuiaAtivo();
   if (guiando || !dica) return null;
   const tela = "caju-dica-v2:"+uid+":"+familia.id+":"+(pathname.split("/")[1] || "inicio");
@@ -236,7 +226,7 @@ function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: s
           destacar(false);
           mudar(true);
         }}>
-        <img src="/caju-64.png" alt="" className="h-9 w-9" />
+        <IconeCaju classe="h-9 w-9" />
         {brilho && <Icone nome="ideia" tamanho={18} />}
       </button>, alvos.icone)}
     {aberta && createPortal(
@@ -244,7 +234,7 @@ function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: s
         className="caju-dica mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-borda bg-superficie p-3 md:mx-8">
         <ExpressaoDaCaju pequena tipo={dica.tipo} />
         <div className="min-w-0 flex-1 text-sm leading-snug [overflow-wrap:anywhere]">
-          <p aria-live="polite">{dica.texto}</p>
+          <p aria-live="polite"><Fala key={dica.texto} tom={rota==="cartoes"?"cartoes":"dica"}/>{dica.texto}</p>
           {acao && (acao.destino.startsWith("/") ?
             <Link className={classes.linkDeAcao} to={acao.destino}>{acao.nome}</Link> :
             <button type="button" className={classes.linkDeAcao}
@@ -252,7 +242,7 @@ function DicaNoCabecalho({ tela, sinal, dica, outras }: { outras:Dica[]; tela: s
           {outras.length>0 && <details>
             <summary className="cursor-pointer py-2 font-semibold">Outros avisos ({outras.length})</summary>
             {outras.map((item,i)=><div key={i} className="border-t border-borda py-2">
-              <p>{item.texto}</p>
+              <p><Fala/>{item.texto}</p>
               {item.acao && (item.acao.destino.startsWith("/") ?
                 <Link className={classes.linkDeAcao} to={item.acao.destino}>{item.acao.nome}</Link> :
                 <button type="button" className={classes.linkDeAcao} onClick={()=>{mudar(false);requestAnimationFrame(()=>irPara(item.acao!.destino))}}>{item.acao.nome}</button>)}

@@ -1,3 +1,4 @@
+import { Fala } from "../componentes/Radical";
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { pode } from "../api/financeiro";
@@ -153,7 +154,7 @@ function Etapa({ alvo, titulo, texto, pronta, indice, total, ir, fechar }: {
       <div className="my-4 flex items-start gap-3" aria-live="polite">
         <ExpressaoDaCaju tipo={final ? "muda" : "livro"} />
         <div><h2 className="text-lg font-black" id="titulo-guia">{titulo}</h2>
-          <p className="mt-1 text-sm" id="texto-guia">{estado === "espera" ? textos.geral.carregando : estado === "ausente" ? t.indisponivel : texto}</p>
+          <p className="mt-1 text-sm" id="texto-guia">{estado === "espera" ? textos.geral.carregando : estado === "ausente" ? t.indisponivel : <><Fala tom="guia"/>{texto}</>}</p>
         </div>
       </div>
       <div className="flex flex-wrap gap-2">

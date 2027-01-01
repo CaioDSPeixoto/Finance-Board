@@ -1,3 +1,4 @@
+import { Fala, IconeCaju } from "../componentes/Radical";
 import { useQuery } from "@tanstack/react-query";
 import { useUsuarioAtual } from "../api/usuario";
 import { chamarApi } from "../api/cliente";
@@ -154,7 +155,7 @@ function PainelDeNotificacoes({ ler, vistas, lidos, avisos:todosAvisos, erroSupo
           {total>0 && <button className={classes.botaoPrimario} onClick={()=>{ler(novas.map(n=>n.id),pendentes.map(chaveAviso));mostrar(false)}}>Marcar todas como lidas</button>}
           {itens.length+todosAvisos.length>total && <button className={classes.botaoSecundario} onClick={()=>mostrar(!historico)}>{historico?"Só não lidas":"Mostrar também as lidas"}</button>}
         </div>
-        {consulta.data && !historico && total===0 && <p role="status">Nenhuma notificação nova.</p>}
+        {consulta.data && !historico && total===0 && <p role="status"><Fala tom="feito"/>Nenhuma notificação nova.</p>}
         <Link className={classes.linkDeAcao} to="/configuracoes#push" onClick={aoFechar}>Configurar avisos neste aparelho</Link>
         {erroSuporte && <p role="alert">Não foi possível verificar os chamados.</p>}
         {avisos.length>0 && <section className="grid gap-2">
@@ -193,10 +194,10 @@ function ItemDeNotificacao({ notificacao, aoAbrir }: { notificacao: Notificacao;
   return (
     <li>
       <Link to={destino} onClick={aoAbrir} className={classes.linhaClicavel}>
-        {notificacao.tipo==="comemoracao"?<img src="/caju-64.png" width="40" alt=""/>:<IconeEmCirculo icone={visual.icone} tom={visual.tom} tamanho="pequeno" />}
+        {notificacao.tipo==="comemoracao"?<IconeCaju classe="w-10" arte="trofeu"/>:<IconeEmCirculo icone={visual.icone} tom={visual.tom} tamanho="pequeno" />}
         <span className="min-w-0 flex-1">
           <span className="block font-medium"><ValorProtegido>{titulo}</ValorProtegido></span>
-          <span className={`block ${classes.textoPequenoSuave}`}><ValorProtegido>{detalhe}</ValorProtegido></span>
+          <span className={`block ${classes.textoPequenoSuave}`}><ValorProtegido><Fala tom={notificacao.tipo==="comemoracao"?"festa":"lembrete"}/>{detalhe}</ValorProtegido></span>
           {notificacao.humor && <span className="mt-1 block text-xs">{notificacao.humor}</span>}
         </span>
         <span className="text-texto-apagado">

@@ -100,9 +100,9 @@ export async function dispositivo(familiaId:string,uid:string,pedido?:z.infer<ty
 }
 
 // Inscrições antigas recebem apenas um sinal até a renovação.
-async function enviar(endpoint:string, config:Config,tipo:string,keys?:z.infer<typeof chaves>,chamado?:string,saudacao?:string) {
+async function enviar(endpoint:string, config:Config,tipo:string,keys?:z.infer<typeof chaves>,chamado?:string,saudacao?:string,radical=false,festa=false) {
   const url = validarDestino(endpoint,config);
-  const corpo=keys?webpush.encrypt(keys.p256dh,keys.auth,JSON.stringify({tipo,chamado,saudacao}),"aes128gcm").cipherText:undefined;
+  const corpo=keys?webpush.encrypt(keys.p256dh,keys.auth,JSON.stringify({tipo,chamado,saudacao,radical,festa}),"aes128gcm").cipherText:undefined;
   if (!config.real) return url.pathname==="/expirado"?410:201;
   const codificar = (valor:object)=>Buffer.from(JSON.stringify(valor)).toString("base64url");
   const token = codificar({typ:"JWT",alg:"ES256"})+"."+codificar({
@@ -185,7 +185,7 @@ export async function despacharPush() {
       return true;
     });
     if (!reserva) return;
-    const status = await entregar(doc,config,"diario",undefined,festa ? festa+(diario?" Confira também os lembretes de hoje.":"") : alertas.some(a=>a.endsWith(":atrasado")) ? undefined : humorFinanceiro(hoje)+" Confira os lembretes de hoje.");
+    const status = await entregar(doc,config,"diario",undefined,festa ? festa+(diario?" Confira também os lembretes de hoje.":"") : alertas.some(a=>a.endsWith(":atrasado")) ? undefined : humorFinanceiro(hoje)+" Confira os lembretes de hoje.",Boolean(festa));
     if (status===404 || status===410) {
       await db.runTransaction(async tx=>{
         if ((await tx.get(doc.ref)).get("destino")===d.destino) tx.delete(doc.ref);
@@ -252,10 +252,12 @@ export async function avisarEvento(evento:Evento) {
   if(falhas) console.warn("Falhas de entrega push",falhas);
 }
 
-function entregar(doc:FirebaseFirestore.DocumentSnapshot,config:Config,tipo:string,chamado?:string,saudacao?:string){
+async function entregar(doc:FirebaseFirestore.DocumentSnapshot,config:Config,tipo:string,chamado?:string,saudacao?:string,festa=false){
   const contexto=doc.ref.path,chave=config.chave;
   const endpoint=String(decifrarValor({chave,valor:doc.get("destino"),contexto}));
   const valor=doc.get("chaves");
   const keys=valor ? chaves.parse(decifrarValor({chave,valor,contexto:contexto+"/keys"})) : undefined;
-  return enviar(endpoint,config,tipo,keys,chamado,saudacao);
+  // A escolha é do destinatário, inclusive em eventos gerados por outra pessoa.
+  const radical = !!keys && (await obterBanco().collection("usuarios").doc(doc.get("uid")).get()).get("recursos.radical") === true;
+  return enviar(endpoint,config,tipo,keys,chamado,saudacao,radical,festa);
 }

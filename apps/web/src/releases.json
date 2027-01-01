@@ -1,5 +1,23 @@
 [
   {
+    "versao": "1.10.10",
+    "data": "2027-01-01",
+    "titulo": "Novas expressões da Caju Radical",
+    "novidades": [
+      "A Personalidade Radical ganhou quatro expressões e novas falas para dicas, lembretes, comemorações e conquistas.",
+      "Com esse modo ativo, as notificações push também podem exibir palavrões na tela bloqueada."
+    ],
+    "melhorias": [
+      "Em Configurações, o código é aplicado na hora. Use Remover código para voltar ao tom normal.",
+      "A lista de códigos secretos agora fica no menu do administrador autorizado."
+    ],
+    "correcoes": [],
+    "acao": {
+      "texto": "Abrir configurações",
+      "rota": "/configuracoes"
+    }
+  },
+  {
     "versao": "1.10.9",
     "data": "2026-12-31",
     "titulo": "Códigos e Personalidade Radical",

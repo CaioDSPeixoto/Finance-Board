@@ -1,3 +1,4 @@
+import { Fala, IconeCaju } from "../componentes/Radical";
 import { protegerVirada } from "../utilidades/alertasCaju";
 import { NavegacaoMensal } from "../componentes/NavegacaoMensal";
 import { pode, usePainel, useMetas, useRitmo } from "../api/financeiro";
@@ -243,7 +244,7 @@ function Agenda({ resumo, categorias }: { resumo: Resumo; categorias: Categoria[
       <h2 className="text-lg font-extrabold">Hoje · {formatarDataCurta({data:resumo.hoje})}</h2>
       <Link to="/lancamentos" className={classes.linkDeAcao}>Ver lançamentos <Icone nome="seguir" tamanho={16}/></Link>
     </div>
-    {prioridade && <p className="flex items-center gap-2 text-sm font-semibold"><img src="/caju-64.png" alt="Caju" width={32} height={32}/>{prioridade}</p>}
+    {prioridade && <p className="flex items-center gap-2 text-sm font-semibold"><IconeCaju classe="w-8 shrink-0"/><span><Fala tom="aviso"/>{prioridade}</span></p>}
     {atrasos.length>0 && <details className="rounded-2xl border border-perigo/40 bg-perigo-fundo p-3">
       <summary className="cursor-pointer font-bold text-perigo">Em atraso ({atrasos.length}) · <ValorProtegido>{formatarCentavos(resumo.vencidos.totalCentavos)}</ValorProtegido></summary>
       {lista(atrasos)}
